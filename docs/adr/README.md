@@ -19,7 +19,7 @@ issuing); its task ADRs become [0007](0007-job-reporting.md).
 | #                                                 | Decision                                                            |
 | ------------------------------------------------- | ------------------------------------------------------------------- |
 | [0001](0001-one-shell-two-backends.md)            | One shell for two backends, each gated by its status                |
-| [0002](0002-navigation-partner-tenant-company.md) | Navigation follows partner → tenant → company; the URL carries them |
+| [0002](0002-navigation-partner-tenant-company.md) | Navigation follows tenant → company; the URL carries them           |
 | [0003](0003-public-and-authenticated-routes.md)   | Public routes never need a session; the rest always do              |
 | [0004](0004-identity-and-permissions.md)          | Keycloak owns users; actions the user can't run are disabled        |
 | [0005](0005-spanish-ui.md)                        | The UI is in Spanish (es-PE), with no i18n library                  |

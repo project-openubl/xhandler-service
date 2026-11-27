@@ -1,1 +1,0 @@
-export { CreatePartnerTenantModal } from "./CreatePartnerTenantModal";

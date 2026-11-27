@@ -2,12 +2,12 @@ package io.github.projectopenubl.xhandler.managers;
 
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 
-/** Company and partner logos: PNG or JPEG up to 200 KB, re-encoded before they are stored. */
+/** Company logos: PNG or JPEG up to 200 KB, re-encoded before they are stored. */
 public final class LogoManager {
 
     private LogoManager() {}
 
-    /** A logo upload (company or partner): PNG or JPEG, up to 200 KB, re-encoded as PNG. */
+    /** A company logo upload: PNG or JPEG, up to 200 KB, re-encoded as PNG. */
     public static byte[] normalize(byte[] image) {
         boolean png = image != null && image.length > 8 && (image[0] & 0xff) == 0x89 && image[1] == 'P' && image[2] == 'N' && image[3] == 'G';
         boolean jpeg = image != null && image.length > 3 && (image[0] & 0xff) == 0xFF && (image[1] & 0xff) == 0xD8;

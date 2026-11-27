@@ -50,16 +50,8 @@ public class TenantAccess {
 
     private Role roleOf(UUID tenantId, Actor actor) {
         String role = membership.getMemberRole(tenantId, actor.kind(), actor.subject()).orElse(null);
-        // Partners manage their tenants (DESIGN.md §1.2): partner admins administer, viewers see.
-        // The more privileged of the tenant and partner roles applies.
-        String partnerRole = membership.getPartnerRole(tenantId, actor.kind(), actor.subject()).orElse(null);
-        Role tenantRole = role == null ? null : Role.fromDb(role);
-        Role viaPartner = partnerRole == null ? null : Role.fromDb(partnerRole);
-        if (tenantRole != null || viaPartner != null) {
-            if (tenantRole == null) {
-                return viaPartner;
-            }
-            return viaPartner != null && viaPartner.ordinal() < tenantRole.ordinal() ? viaPartner : tenantRole;
+        if (role != null) {
+            return Role.fromDb(role);
         }
         return null;
     }

@@ -1,13 +1,8 @@
 package io.github.projectopenubl.xhandler.models;
 
 import java.time.Instant;
-import java.util.UUID;
 
 public interface TenantModel extends Model {
-
-    UUID getPartnerId();
-
-    void setPartnerId(UUID partnerId);
 
     String getName();
 

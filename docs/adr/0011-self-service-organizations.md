@@ -11,8 +11,8 @@ status: Accepted
 xhandler-service lets a person sign up on their own (DESIGN.md §6): `POST /tenants` creates a
 tenant with them as owner, only with a verified email. Plans and how many organizations a person
 may have are decided outside the service (DESIGN.md §14), so the UI shows no plan.
-Partners create tenants for their clients from the partner console (ADR 0002), but a person who
-belongs to no organization, a platform admin included, had no way into the tenant console.
+Without it, a person who belongs to no organization, a platform admin included, has no way into
+the tenant console.
 
 ## Rules
 
@@ -27,6 +27,6 @@ belongs to no organization, a platform admin included, had no way into the tenan
 
 ## Consequences
 
-- Platform admins and new users reach the tenant console without a partner or an invitation.
+- Platform admins and new users reach the tenant console without an invitation.
 - The UI doesn't know how many organizations a user may create: a limit enforced outside the
   service reaches the user as that refusal.

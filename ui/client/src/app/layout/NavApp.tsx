@@ -9,7 +9,6 @@ import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
 import { usePlatformRoles } from "@app/hooks/usePlatformRoles";
 import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useMyPartnersQuery } from "@app/queries/xhandler/partners";
 import { useMyTenantsQuery } from "@app/queries/xhandler/tenants";
 import { useLastTenantStore } from "@app/stores/useLastTenantStore";
 
@@ -20,7 +19,6 @@ interface INavAppProps {
 /** Top-level URL segment → sidebar group (ADR 0001, 0002). */
 const GROUP_OF_SEGMENT: Record<string, string> = {
   organizaciones: "comprobantes",
-  socios: "comprobantes",
   estado: "comprobantes",
   plataforma: "plataforma",
   padron: "padron",
@@ -57,11 +55,6 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
     tenants?.find((tenant) => tenant.id === lastTenantId)?.id ||
     (tenants?.length === 1 ? (tenants[0].id ?? "") : "");
 
-  // Partner console (U3): only for members of a partner. GET /partners is unpaged (one row per
-  // partner membership): read whole.
-  const { data: partners } = useMyPartnersQuery({
-    options: { enabled: xhandler.isAvailable && auth.isAuthenticated() },
-  });
   // Company pages (U4) carry the company in the URL; their links show only there.
   const companyMatch = matchRoute({
     to: "/organizaciones/$tenantId/empresas/$companyId",
@@ -109,7 +102,6 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   // Platform console (ADR 0012): only for platform admins, while xhandler answers.
   const platformLinks = [
     { to: "/plataforma/organizaciones", label: "Organizaciones" },
-    { to: "/plataforma/socios", label: "Socios" },
     { to: "/plataforma/envios", label: "Envío a SUNAT" },
     { to: "/plataforma/pse", label: "PSE" },
     { to: "/plataforma/sire", label: "SIRE" },
@@ -153,13 +145,6 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
               >
                 <Link to="/organizaciones">Organizaciones</Link>
               </NavItem>
-              {partners?.length ? (
-                <NavItem
-                  isActive={!!matchRoute({ to: "/socios", fuzzy: true })}
-                >
-                  <Link to="/socios">Socios</Link>
-                </NavItem>
-              ) : null}
               {tenantId ? (
                 <>
                   <NavItem

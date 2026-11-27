@@ -43,14 +43,6 @@ const accessToken = async (page: Page): Promise<string> => {
   return token!;
 };
 
-/** The `sub` claim of a JWT (no verification: it only names the user to the admin API). */
-const subject = (token: string): string =>
-  (
-    JSON.parse(
-      Buffer.from(token.split(".")[1], "base64url").toString("utf8"),
-    ) as { sub: string }
-  ).sub;
-
 const ok = async (response: APIResponse, what: string) => {
   if (!response.ok()) {
     throw new Error(
@@ -71,8 +63,7 @@ const SIGN_UP_REFUSALS = new Set([400, 403, 409, 422, 429]);
  * - a company (a random RUC; every company starts on the SUNAT fake) when it has none;
  * - a factura the company issues to itself (the fake accepts it), whose buyer link is the
  *   public portal's, and whose XML the company then receives as a reception;
- * - a webhook, when the organization has none;
- * - a partner the user belongs to, when they belong to none and are a platform admin.
+ * - a webhook, when the organization has none.
  *
  * Writes the ids to `FIXTURES_PATH`.
  */
@@ -192,30 +183,6 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
       },
     );
     await ok(created, "POST a webhook");
-  }
-
-  // A partner (the admin API is for platform admins: anyone else's partner specs skip)
-  const partners = await get<unknown[]>("/partners");
-  if (partners.length === 0) {
-    const created = await page.request.post("/api/xhandler/admin/v1/partners", {
-      headers,
-      data: { name: `Socio E2E ${E2E_USERNAME}` },
-    });
-    if (created.ok()) {
-      const { id } = (await created.json()) as { id: string };
-      await ok(
-        await page.request.put(
-          `/api/xhandler/admin/v1/partners/${id}/members`,
-          {
-            headers,
-            data: { kind: "user", subject: subject(token), role: "admin" },
-          },
-        ),
-        "PUT the partner member",
-      );
-    } else if (created.status() !== 403) {
-      await ok(created, "POST a partner");
-    }
   }
 
   return {

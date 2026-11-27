@@ -1,1 +1,0 @@
-export { PartnerBrandingForm } from "./PartnerBrandingForm";

@@ -36,8 +36,6 @@ comment at the call):
 
 - searchpe `GET /versions` (the clean-up job keeps few versions);
 - xhandler `GET /tenants` (one row per membership of the user);
-- xhandler `listMyPartners` (one row per partner membership of the user);
-- xhandler `listPartnerTenants` (one row per tenant of the partner, filtered by month);
 - xhandler `listAdapterTokens` (a company has a few adapter tokens);
 - xhandler `listCredentials` (one row per credential kind);
 - xhandler `listPseAuthorizations` (a handful per company, newest first);
@@ -50,8 +48,6 @@ comment at the call):
 - xhandler `listWebhooks` (a tenant has a few subscriptions);
 - admin `adminListTenantCompanies` (one tenant's companies, read on demand);
 - admin `adminListPlans` (the service's four plans);
-- admin `adminListPartners` (the platform has a few partners);
-- admin `adminListPartnerMembers` (one row per member of the partner);
 - admin `adminListEndpoints` (one row per SUNAT environment and service);
 - admin `adminListMigrations` (the database migrations, a few dozen);
 - admin `adminListPseSolUsers` (the PSE pool, a handful of SOL users);

@@ -27,13 +27,7 @@ public class JpaPlatformProvider implements PlatformProvider {
     }
 
 
-    @Override
-    public void createPartner(UUID id, String name) {
-        em.createNativeQuery("SELECT xhandler.create_partner(:id, :n)").setParameter("id", id).setParameter("n", name)
-                .getSingleResult();
-    }
-
-    private static final String TENANT_COLUMNS = "id, name, status, partner_id, partner_name, created_by, created_at, "
+    private static final String TENANT_COLUMNS = "id, name, status, created_by, created_at, "
             + "sending_paused, audit_hold, archive_plan, delete_after, companies";
 
     @Override
@@ -49,47 +43,10 @@ public class JpaPlatformProvider implements PlatformProvider {
         return getTenants(id.toString(), 1, 0).stream().filter(t -> t.id().equals(id)).findFirst();
     }
 
-    @Override
-    public List<PartnerRow> getPartners() {
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT id, name, status, created_at, members, tenants FROM xhandler.admin_partners()")
-                .getResultList();
-        return rows.stream().map(r -> new PartnerRow((UUID) r[0], (String) r[1], (String) r[2], Times.toInstant(r[3]),
-                ((Number) r[4]).longValue(), ((Number) r[5]).longValue())).toList();
-    }
-
-    @Override
-    public boolean existsPartner(UUID id) {
-        return !em.createNativeQuery("SELECT 1 FROM xhandler.partner WHERE id = :id").setParameter("id", id).getResultList().isEmpty();
-    }
-
-    @Override
-    public List<PartnerMemberRow> getPartnerMembers(UUID partnerId) {
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery(
-                        "SELECT kind, subject, role, created_at FROM xhandler.partner_member WHERE partner_id = :p ORDER BY created_at, subject")
-                .setParameter("p", partnerId).getResultList();
-        return rows.stream().map(r -> new PartnerMemberRow((String) r[0], (String) r[1], (String) r[2], Times.toInstant(r[3]))).toList();
-    }
-
     private static TenantRow tenant(Object[] r) {
-        return new TenantRow((UUID) r[0], (String) r[1], (String) r[2], (UUID) r[3], (String) r[4],
-                (String) r[5], Times.toInstant(r[6]), Boolean.TRUE.equals(r[7]), Boolean.TRUE.equals(r[8]), Boolean.TRUE.equals(r[9]),
-                Times.toInstant(r[10]), ((Number) r[11]).longValue());
-    }
-
-    @Override
-    public boolean setPartnerMember(UUID partnerId, String kind, String subject, String role) {
-        Object set = em.createNativeQuery("SELECT xhandler.set_partner_member(:p, :k, :s, :r)")
-                .setParameter("p", partnerId).setParameter("k", kind).setParameter("s", subject).setParameter("r", role).getSingleResult();
-        return Boolean.TRUE.equals(set);
-    }
-
-    @Override
-    public boolean removePartnerMember(UUID partnerId, String kind, String subject) {
-        Object removed = em.createNativeQuery("SELECT xhandler.remove_partner_member(:p, :k, :s)")
-                .setParameter("p", partnerId).setParameter("k", kind).setParameter("s", subject).getSingleResult();
-        return Boolean.TRUE.equals(removed);
+        return new TenantRow((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], Times.toInstant(r[4]),
+                Boolean.TRUE.equals(r[5]), Boolean.TRUE.equals(r[6]), Boolean.TRUE.equals(r[7]), Times.toInstant(r[8]),
+                ((Number) r[9]).longValue());
     }
 
     @Override

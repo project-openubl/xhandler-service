@@ -7,33 +7,28 @@ import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.lessThanOrEqualTo;
-import static org.hamcrest.Matchers.notNullValue;
 
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.keycloak.client.KeycloakTestClient;
-import java.util.Base64;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import tools.jackson.databind.json.JsonMapper;
 
-/** The admin reads behind the platform console (DESIGN.md §15): tenants, partners, the PSE certificate. */
+/** The admin reads behind the platform console (DESIGN.md §15): tenants, the PSE certificate. */
 @QuarkusTest
 class PlatformConsoleTest {
 
     @Test
     void only_platform_admins_read_the_platform() {
-        for (String path : new String[] {"/api/admin/v1/tenants", "/api/admin/v1/partners"}) {
+        for (String path : new String[] {"/api/admin/v1/tenants"}) {
             as("alice").get(path).then().statusCode(403);
             given().get(path).then().statusCode(401);
         }
     }
 
     @Test
-    void lists_and_finds_tenants_of_any_partner() {
+    void lists_and_finds_tenants() {
         String name = "Consola plataforma " + UUID.randomUUID();
-        UUID partner = newPartner("Socio " + UUID.randomUUID());
-        UUID tenant = UUID.fromString(as("alice").body(Map.of("name", name)).post("/api/v1/partners/" + partner + "/tenants")
+        UUID tenant = UUID.fromString(as("alice").body(Map.of("name", name)).post("/api/v1/tenants")
                 .then().statusCode(201).extract().path("id"));
         String ruc = randomRuc();
         UUID company = createCompany("alice", tenant, ruc);
@@ -42,7 +37,6 @@ class PlatformConsoleTest {
         as("olga").queryParam("q", name.substring(10).toUpperCase()).get("/api/admin/v1/tenants").then().statusCode(200)
                 .body("items", hasSize(1))
                 .body("items[0].id", equalTo(tenant.toString()))
-                .body("items[0].partner_id", equalTo(partner.toString()))
                 .body("items[0]", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("plan")))
                 .body("items[0].status", equalTo("active"))
                 .body("items[0].companies", equalTo(1))
@@ -54,7 +48,6 @@ class PlatformConsoleTest {
 
         as("olga").get("/api/admin/v1/tenants/" + tenant).then().statusCode(200)
                 .body("name", equalTo(name))
-                .body("partner_name", notNullValue())
                 .body("sending_paused", equalTo(false))
                 .body("audit_hold", equalTo(false));
         as("olga").get("/api/admin/v1/tenants/" + UUID.randomUUID()).then().statusCode(404);
@@ -67,49 +60,9 @@ class PlatformConsoleTest {
     }
 
     @Test
-    void lists_partners_with_their_members_and_tenants() {
-        String name = "Socio consola " + UUID.randomUUID();
-        UUID partner = newPartner(name);
-        as("alice").body(Map.of("name", "Cliente de " + name)).post("/api/v1/partners/" + partner + "/tenants").then().statusCode(201);
-
-        as("olga").get("/api/admin/v1/partners").then().statusCode(200)
-                .body("find { it.id == '" + partner + "' }.name", equalTo(name))
-                .body("find { it.id == '" + partner + "' }.status", equalTo("active"))
-                .body("find { it.id == '" + partner + "' }.members", equalTo(1))
-                .body("find { it.id == '" + partner + "' }.tenants", equalTo(1));
-
-        as("olga").get("/api/admin/v1/partners/" + partner + "/members").then().statusCode(200)
-                .body("subject", equalTo(java.util.List.of(subject("alice"))))
-                .body("[0].kind", equalTo("user"))
-                .body("[0].role", equalTo("admin"))
-                .body("[0].created_at", notNullValue());
-        as("olga").get("/api/admin/v1/partners/" + UUID.randomUUID() + "/members").then().statusCode(404);
-
-        // Defaults: a person, as admin
-        as("olga").body(Map.of("subject", "someone-else")).put("/api/admin/v1/partners/" + partner + "/members").then().statusCode(200)
-                .body("kind", equalTo("user"))
-                .body("role", equalTo("admin"));
-        as("olga").delete("/api/admin/v1/partners/" + partner + "/members/user/someone-else").then().statusCode(204);
-    }
-
-    @Test
     void reads_the_platform_certificate() {
         // The platform certificate: 404 until imported, never the key
         int pse = as("olga").get("/api/admin/v1/pse/certificate").then().extract().statusCode();
         org.junit.jupiter.api.Assertions.assertTrue(pse == 200 || pse == 404, "pse certificate: " + pse);
-    }
-
-    private static UUID newPartner(String name) {
-        String partner = as("olga").body(Map.of("name", name)).post("/api/admin/v1/partners").then().statusCode(200)
-                .body("name", equalTo(name)).extract().path("id");
-        as("olga").body(Map.of("kind", "user", "subject", subject("alice"), "role", "admin"))
-                .put("/api/admin/v1/partners/" + partner + "/members").then().statusCode(200);
-        return UUID.fromString(partner);
-    }
-
-    private static String subject(String user) {
-        String token = new KeycloakTestClient().getAccessToken(user);
-        String payload = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]));
-        return new JsonMapper().readTree(payload).get("sub").asString();
     }
 }

@@ -66,7 +66,7 @@ const TAB_TITLES: Record<CompanyDetailTab, string> = {
   credenciales: "Credenciales",
 };
 
-/** One company (RUC) of the tenant in the URL: the bottom of partner → tenant → company. */
+/** One company (RUC) of the tenant in the URL: the bottom of tenant → company. */
 export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
   const tenantId = useSelectedTenantId();
   const { addNotification } = useNotifications();

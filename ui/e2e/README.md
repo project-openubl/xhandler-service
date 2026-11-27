@@ -68,8 +68,7 @@ npm run test:ui -w e2e          # Playwright UI mode
 read, so they run instead of skipping on a fresh stack (`ensureFixtures` in
 `support/helpers/tenants.ts`): an organization (it signs the e2e user up), a company on the SUNAT
 fake, a factura the company issues to itself and receives back (the documents and receptions
-lists, and the buyer link for `tests/public/`), a webhook and a partner (the dev realm's olga is a
-platform admin). It writes their ids to `.auth/fixtures.json`; the `public` project depends on
+lists, and the buyer link for `tests/public/`) and a webhook. It writes their ids to `.auth/fixtures.json`; the `public` project depends on
 the setup for the buyer link, while its browser still has no session.
 
 On this stack the whole suite runs; the only skip is the padrón import (`E2E_SEARCHPE_IMPORT`).

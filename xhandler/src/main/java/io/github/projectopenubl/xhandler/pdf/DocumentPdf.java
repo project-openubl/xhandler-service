@@ -1,6 +1,5 @@
 package io.github.projectopenubl.xhandler.pdf;
 
-import io.github.projectopenubl.xhandler.models.TenantProvider;
 import io.github.projectopenubl.xhandler.models.DocumentFileProvider;
 import io.github.projectopenubl.xhandler.models.DocumentProvider;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
@@ -10,9 +9,7 @@ import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.utils.Qr;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.models.TenantModel;
 import jakarta.enterprise.context.ApplicationScoped;
-import io.github.projectopenubl.xhandler.models.DocumentPdfProvider;
 import jakarta.transaction.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -22,7 +19,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import tools.jackson.core.JacksonException;
 
 /**
  * The PDF of a document (DESIGN.md §11.6): rendered from its enriched JSON (totals and legends come
@@ -31,8 +27,6 @@ import tools.jackson.core.JacksonException;
  */
 @ApplicationScoped
 public class DocumentPdf {
-
-    private final TenantProvider tenantProvider;
 
     private final DocumentProvider documentProvider;
 
@@ -52,17 +46,14 @@ public class DocumentPdf {
     private final FileStore files;
     private final PdfRenderer renderer;
     private final ObjectMapper json;
-    private final DocumentPdfProvider documentPdfProvider;
 
-    public DocumentPdf(FileStore files, PdfRenderer renderer, ObjectMapper json, DocumentPdfProvider documentPdfProvider, CompanyProvider companyProvider, DocumentFileProvider documentFileProvider, DocumentProvider documentProvider, TenantProvider tenantProvider) {
-        this.tenantProvider = tenantProvider;
+    public DocumentPdf(FileStore files, PdfRenderer renderer, ObjectMapper json, CompanyProvider companyProvider, DocumentFileProvider documentFileProvider, DocumentProvider documentProvider) {
         this.documentProvider = documentProvider;
         this.documentFileProvider = documentFileProvider;
         this.companyProvider = companyProvider;
         this.files = files;
         this.renderer = renderer;
         this.json = json;
-        this.documentPdfProvider = documentPdfProvider;
     }
 
     /** PDF bytes; {@code accessUrl} (the buyer link) is printed when given. */
@@ -141,41 +132,18 @@ public class DocumentPdf {
         };
     }
 
-    /** Partner branding (white-label): color, footer, name. */
+    /** The company's PDF color, else the default. */
     private Map<String, Object> branding(CompanyModel company) {
-        Map<String, Object> brand = new HashMap<>(Map.of("color", "#1f4e79", "footer", ""));
-        TenantModel tenant = tenantProvider.getTenant(company.getTenantId()).orElse(null);
-        if (tenant != null && tenant.getPartnerId() != null) {
-            String raw = documentPdfProvider.getPartnerBranding(tenant.getPartnerId()).orElse(null);
-            if (raw != null) {
-                try {
-                    JsonNode node = json.readTree(raw);
-                    if (node.hasNonNull("color") && node.get("color").asString().matches("#[0-9a-fA-F]{6}")) {
-                        brand.put("color", node.get("color").asString());
-                    }
-                    if (node.hasNonNull("footer")) {
-                        brand.put("footer", node.get("footer").asString());
-                    }
-                } catch (JacksonException e) {
-                    // Bad branding never blocks a PDF
-                }
-            }
-        }
+        Map<String, Object> brand = new HashMap<>(Map.of("color", "#1f4e79"));
         if (company.getPdfOptions() != null && company.getPdfOptions().get("color") instanceof String color && color.matches("#[0-9a-fA-F]{6}")) {
             brand.put("color", color);
         }
         return brand;
     }
 
-    /** The company's logo, else its partner's (white-label), else none. */
+    /** The company's logo, else none. */
     private String logo(CompanyModel company) {
         String ref = company.getLogoRef();
-        if (ref == null) {
-            TenantModel tenant = tenantProvider.getTenant(company.getTenantId()).orElse(null);
-            if (tenant != null && tenant.getPartnerId() != null) {
-                ref = documentPdfProvider.getPartnerLogoRef(tenant.getPartnerId()).orElse(null);
-            }
-        }
         if (ref == null) {
             return null;
         }

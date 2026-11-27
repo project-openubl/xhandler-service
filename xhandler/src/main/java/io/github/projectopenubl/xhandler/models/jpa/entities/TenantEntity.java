@@ -16,7 +16,6 @@ public class TenantEntity extends PanacheEntityBase {
     @Id
     private UUID id;
 
-    private UUID partnerId;
     private String name;
     private String status = "active";
     private int retentionYears = 10;
@@ -45,14 +44,6 @@ public class TenantEntity extends PanacheEntityBase {
 
     public void setId(UUID id) {
         this.id = id;
-    }
-
-    public UUID getPartnerId() {
-        return partnerId;
-    }
-
-    public void setPartnerId(UUID partnerId) {
-        this.partnerId = partnerId;
     }
 
     public String getName() {

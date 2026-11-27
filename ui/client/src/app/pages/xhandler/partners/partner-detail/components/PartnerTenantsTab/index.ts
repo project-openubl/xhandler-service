@@ -1,1 +1,0 @@
-export { PartnerTenantsTab } from "./PartnerTenantsTab";

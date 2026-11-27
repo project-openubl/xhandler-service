@@ -287,15 +287,10 @@ class DraftTest {
         });
     }
 
-    /** A second tenant owned by alice (users have one each; more come through a partner). */
+    /** A second tenant owned by alice. */
     static UUID newTenant() {
-        String partner = as("olga").body(Map.of("name", "Partner " + UUID.randomUUID())).post("/api/admin/v1/partners")
-                .then().statusCode(200).extract().path("id");
-        String sub = subject("alice");
-        as("olga").body(Map.of("kind", "user", "subject", sub, "role", "admin")).put("/api/admin/v1/partners/" + partner + "/members")
-                .then().statusCode(200);
-        return UUID.fromString(as("alice").body(Map.of("name", "Borradores " + UUID.randomUUID(), "owner_kind", "user", "owner_subject", sub))
-                .post("/api/v1/partners/" + partner + "/tenants").then().statusCode(201).extract().path("id"));
+        return UUID.fromString(as("alice").body(Map.of("name", "Borradores " + UUID.randomUUID())).post("/api/v1/tenants")
+                .then().statusCode(201).extract().path("id"));
     }
 
     static String subject(String user) {

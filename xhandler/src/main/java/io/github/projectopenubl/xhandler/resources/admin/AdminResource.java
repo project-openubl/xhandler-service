@@ -22,18 +22,12 @@ import io.github.projectopenubl.xhandler.representations.idm.JobStateRepresentat
 import io.github.projectopenubl.xhandler.representations.idm.MigrationRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.AdminCompanyRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.admin.AdminPartnerRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.AdminTenantRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.CompanySendingRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.EmailSuppressionRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.JobSummaryRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.KeyRotationRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.admin.NewPartnerRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.PartitionsRepairedRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.admin.PartnerCreatedRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.admin.PartnerMemberAssignmentRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.admin.PartnerMemberRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.admin.PartnerMemberRequestRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.TenantSendingRepresentation;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.security.Actor;
@@ -42,25 +36,20 @@ import io.github.projectopenubl.xhandler.security.Role;
 import io.github.projectopenubl.xhandler.security.TenantAccess;
 import io.github.projectopenubl.xhandler.security.TenantScope;
 import io.github.projectopenubl.xhandler.utils.Deadlines;
-import io.github.projectopenubl.xhandler.utils.Ids;
 import jakarta.transaction.Transactional;
-import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
-import jakarta.ws.rs.core.Response;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
-import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
  * Platform administration for operators (DESIGN.md §15, §24.1; docs/runbooks). Every call needs the
@@ -228,83 +217,6 @@ public class AdminResource {
         emailProvider.suppressEmail(tenantId, address, reason);
         auditor.record(scope, "email.suppressed", "email", null, Map.of("address", address, "reason", reason));
         return new EmailSuppressionRepresentation(address, reason);
-    }
-
-    // --- partners (§1.2) ---------------------------------------------
-
-    @Operation(operationId = "adminListPartners", summary = "Socios de la plataforma con sus miembros y organizaciones")
-    @GET
-    @Path("/partners")
-    @Transactional
-    public List<AdminPartnerRepresentation> partners() {
-        admin.require();
-        return platform.getPartners().stream()
-                .map(p -> new AdminPartnerRepresentation(p.id(), p.name(), p.status(), p.createdAt(), p.members(), p.tenants()))
-                .toList();
-    }
-
-    @Operation(operationId = "adminCreatePartner", summary = "Crea un socio")
-    @POST
-    @Path("/partners")
-    @Transactional
-    public PartnerCreatedRepresentation createPartner(NewPartnerRepresentation body) {
-        String who = admin.require();
-        String name = body == null ? null : body.name();
-        if (name == null || name.isBlank()) {
-            throw ApiException.invalid("invalid_request", "Indique el nombre del partner.", null);
-        }
-        UUID id = Ids.newId();
-        platform.createPartner(id, name.strip());
-        AdminLog.PLATFORM_AUDIT.infof("admin %s created partner %s (%s)", who, id, name.strip());
-        return new PartnerCreatedRepresentation(id, name.strip());
-    }
-
-    @Operation(operationId = "adminListPartnerMembers", summary = "Miembros de un socio")
-    @GET
-    @Path("/partners/{partnerId}/members")
-    @Transactional
-    public List<PartnerMemberRepresentation> partnerMembers(@PathParam("partnerId") UUID partnerId) {
-        admin.require();
-        if (!platform.existsPartner(partnerId)) {
-            throw ApiException.notFound();
-        }
-        return platform.getPartnerMembers(partnerId).stream()
-                .map(m -> new PartnerMemberRepresentation(m.kind(), m.subject(), m.role(), m.createdAt()))
-                .toList();
-    }
-
-    @Operation(operationId = "adminSetPartnerMember", summary = "Agrega o cambia el rol de un miembro de un socio")
-    @PUT
-    @Path("/partners/{partnerId}/members")
-    @Transactional
-    public PartnerMemberAssignmentRepresentation partnerMember(@PathParam("partnerId") UUID partnerId, PartnerMemberRequestRepresentation body) {
-        String who = admin.require();
-        String kind = body == null ? null : body.kind() == null ? "user" : body.kind();
-        String subject = body == null ? null : body.subject();
-        String role = body == null ? null : body.role() == null ? "admin" : body.role();
-        if (subject == null || !Set.of("user", "client").contains(kind) || !Set.of("admin", "viewer").contains(role)) {
-            throw ApiException.invalid("invalid_request", "Indique subject, kind (user|client) y role (admin|viewer).", null);
-        }
-        if (!platform.setPartnerMember(partnerId, kind, subject, role)) {
-            throw ApiException.notFound();
-        }
-        AdminLog.PLATFORM_AUDIT.infof("admin %s set %s:%s as %s of partner %s", who, kind, subject, role, partnerId);
-        return new PartnerMemberAssignmentRepresentation(partnerId, kind, subject, role);
-    }
-
-    @Operation(operationId = "adminRemovePartnerMember", summary = "Quita un miembro de un socio")
-    @APIResponse(responseCode = "204", description = "Miembro quitado.")
-    @DELETE
-    @Path("/partners/{partnerId}/members/{kind}/{subject}")
-    @Transactional
-    public Response removePartnerMember(@PathParam("partnerId") UUID partnerId, @PathParam("kind") String kind,
-            @PathParam("subject") String subject) {
-        String who = admin.require();
-        if (!platform.removePartnerMember(partnerId, kind, subject)) {
-            throw ApiException.notFound();
-        }
-        AdminLog.PLATFORM_AUDIT.infof("admin %s removed %s:%s from partner %s", who, kind, subject, partnerId);
-        return Response.noContent().build();
     }
 
     // --- endpoints (endpoint-status, hold/release per endpoint) ---------------------
@@ -486,7 +398,7 @@ public class AdminResource {
     }
 
     private static AdminTenantRepresentation tenant(PlatformProvider.TenantRow t) {
-        return new AdminTenantRepresentation(t.id(), t.name(), t.status(), t.partnerId(), t.partnerName(), t.createdBy(),
+        return new AdminTenantRepresentation(t.id(), t.name(), t.status(), t.createdBy(),
                 t.createdAt(), t.sendingPaused(), t.auditHold(), t.archivePlan(), t.deleteAfter(), t.companies());
     }
 }

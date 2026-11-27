@@ -41,7 +41,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * People and machine clients of a tenant. A machine client (an ERP using OAuth2 client
  * credentials) is added by its Keycloak client id.
  *
- * <p>Admins add members as admin, operator or viewer; owners come only from signup or a partner.
+ * <p>Admins add members as admin, operator or viewer; owners come only from creating the tenant.
  * Only an owner changes or removes an owner, and a tenant with owners always keeps one: member
  * changes lock the tenant row, so two owners demoting each other can't both succeed.
  */
@@ -167,7 +167,7 @@ public class MemberResource {
         return member;
     }
 
-    /** A tenant with owners keeps at least one (a partner's tenant may have none to begin with). */
+    /** A tenant with owners keeps at least one. */
     private void keepAnOwner(TenantMemberModel member) {
         if (Role.OWNER.json().equals(member.getRole()) && tenantMemberProvider.countTenantMembers(Role.OWNER.json()) <= 1) {
             throw ApiException.conflict("last_owner", "La cuenta debe conservar al menos un propietario.");

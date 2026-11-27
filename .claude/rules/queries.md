@@ -11,7 +11,7 @@ live in.
 ## Files
 
 One module per domain and backend: `queries/xhandler/<family>.ts` (`tenants`, `companies`,
-`jobs`, `status`, …), `queries/xhandler-admin/<family>.ts` (the admin API: `tenants`, `partners`,
+`jobs`, `status`, …), `queries/xhandler-admin/<family>.ts` (the admin API: `tenants`, `pse`,
 …) and `queries/searchpe/<family>.ts` (`contribuyentes`, `versions`, `whoami`, `health`).
 Shared types and helpers live in `queries/utils/`; the `QueryClient` in `queries/config.ts`. A module never imports the other backend's modules, except to invalidate
 what its write changes.

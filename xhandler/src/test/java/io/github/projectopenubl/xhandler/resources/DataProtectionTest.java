@@ -63,24 +63,10 @@ class DataProtectionTest {
         return new JobContext(UUID.randomUUID(), null, name, 1, new JsonMapper().createObjectNode(), null, () -> false);
     }
 
-    /** Users have one tenant each; more come through a partner, with alice as owner. */
+    /** A fresh tenant with alice as owner. */
     UUID newTenant(String name) {
-        String partner = as("olga").body(Map.of("name", "Partner " + UUID.randomUUID())).post("/api/admin/v1/partners")
-                .then().statusCode(200).extract().path("id");
-        String sub = subject("alice");
-        as("olga").body(Map.of("kind", "user", "subject", sub, "role", "admin")).put("/api/admin/v1/partners/" + partner + "/members")
-                .then().statusCode(200);
-        return UUID.fromString(as("alice").body(Map.of("name", name, "owner_kind", "user", "owner_subject", sub))
-                .post("/api/v1/partners/" + partner + "/tenants").then().statusCode(201)
-                .body("keySet()", containsInAnyOrder("id", "name", "partner_id")).body("partner_id", equalTo(partner))
+        return UUID.fromString(as("alice").body(Map.of("name", name)).post("/api/v1/tenants").then().statusCode(201)
                 .extract().path("id"));
-    }
-
-    static String subject(String user) {
-        String token = new io.quarkus.test.keycloak.client.KeycloakTestClient().getAccessToken(user);
-        String payload = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]), java.nio.charset.StandardCharsets.UTF_8);
-        int i = payload.indexOf("\"sub\":\"") + 7;
-        return payload.substring(i, payload.indexOf('"', i));
     }
 
     void sql(String statement, Map<String, Object> params) {
