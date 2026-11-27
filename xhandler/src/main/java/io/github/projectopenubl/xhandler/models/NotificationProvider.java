@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Tenant notifications, their preferences and the scheduled notices' bookkeeping (DESIGN.md §26.6);
+ * Domain notifications, their preferences and the scheduled notices' bookkeeping (DESIGN.md §26.6);
  * every method joins the caller's transaction.
  */
 public interface NotificationProvider {
@@ -15,8 +15,8 @@ public interface NotificationProvider {
 
     record NotificationPreference(String kind, Boolean email, Boolean inApp) {}
 
-    /** A tenant certificate reaching an expiry-notice threshold ({@code xhandler.expiring_certificates}). */
-    record ExpiringCertificate(UUID tenantId, UUID companyId, UUID signingKeyId, Instant validUntil) {}
+    /** A domain certificate reaching an expiry-notice threshold ({@code xhandler.expiring_certificates}). */
+    record ExpiringCertificate(UUID domainId, UUID companyId, UUID signingKeyId, Instant validUntil) {}
 
     /** An active platform key expiring within 30 days. */
     record ExpiringPlatformKey(String purpose, Instant validUntil) {}
@@ -24,10 +24,10 @@ public interface NotificationProvider {
     /** A SUNAT endpoint whose outage notice is due: {@code state} is {@code down} or {@code up}. */
     record EndpointChange(String endpoint, String state) {}
 
-    /** The open tenant's preference for {@code kind}, if it set one. */
+    /** The open domain's preference for {@code kind}, if it set one. */
     Optional<NotificationPreference> getNotificationPreference(String kind);
 
-    void addNotification(UUID id, UUID tenantId, String kind, String title, String body, UUID documentId);
+    void addNotification(UUID id, UUID domainId, String kind, String title, String body, UUID documentId);
 
     /** Newest first; only unread ones when {@code unreadOnly}. */
     List<NotificationRow> getNotifications(boolean unreadOnly, int limit, int offset);
@@ -40,7 +40,7 @@ public interface NotificationProvider {
     /** Ordered by kind. */
     List<NotificationPreference> getNotificationPreferences();
 
-    void setNotificationPreference(UUID tenantId, String kind, boolean email, boolean inApp);
+    void setNotificationPreference(UUID domainId, String kind, boolean email, boolean inApp);
 
     /** {@code xhandler.expiring_certificates(days)}. */
     List<ExpiringCertificate> getExpiringCertificates(int days);
@@ -57,6 +57,6 @@ public interface NotificationProvider {
 
     void setEndpointAlertState(String endpoint, String state);
 
-    /** {@code xhandler.tenants_waiting_on(endpoint)}. */
-    List<UUID> getTenantsWaitingOn(String endpoint);
+    /** {@code xhandler.domains_waiting_on(endpoint)}. */
+    List<UUID> getDomainsWaitingOn(String endpoint);
 }

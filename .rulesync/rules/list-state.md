@@ -60,8 +60,8 @@ const [pagination, setPagination] = usePersistentState({
 - DataView's own state hooks (`useDataViewPagination`, `useDataViewFilters`, `useDataViewSort`)
   are lint-blocked: they keep a second copy of the state.
 - The hook already writes with `replace` (no Back step), leaves defaults out of the address, and
-  scopes session/local keys by route and tenant. Don't redo any of it: no own `navigate` for list
-  state, no tenant in `key`.
+  scopes session/local keys by route and domain. Don't redo any of it: no own `navigate` for list
+  state, no domain in `key`.
 
 ## Schemas (zod)
 
@@ -131,7 +131,7 @@ Pass/fail rubric for `/eval`. Check changed list pages, list components, hooks a
       cast in the params.
 - [ ] Filter, sort and page-size changes also set page 1.
 - [ ] The toolbar's values are the state; clearing sets the definition's `defaultValue`.
-- [ ] No own history writes, default values or tenant in keys for list state: the hook does them.
+- [ ] No own history writes, default values or domain in keys for list state: the hook does them.
 - [ ] A reused list is namespaced by its screen with `PersistentStateScopeProvider`.
 - [ ] A list's definitions are one `defineListState` `<LIST>_STATE` in `<list>State.ts` (no schema or default
       built in the component); a page's main URL list passes `listSearch(<LIST>_STATE)` to its

@@ -44,12 +44,12 @@ const CONFIRMATIONS: Record<
   },
   requeue: {
     title: "¿Reencolar los comprobantes atascados?",
-    body: "Todo comprobante sin respuesta definitiva que ningún intento automático tomaría, de todas las organizaciones, se intenta ahora.",
+    body: "Todo comprobante sin respuesta definitiva que ningún intento automático tomaría, de todos los dominios, se intenta ahora.",
     confirmLabel: "Reencolar",
   },
   rotate: {
     title: "¿Rotar las llaves?",
-    body: "Se vuelven a cifrar con la llave maestra actual todos los secretos y llaves de todas las organizaciones y de la plataforma. Puede tardar.",
+    body: "Se vuelven a cifrar con la llave maestra actual todos los secretos y llaves de todos los dominios y de la plataforma. Puede tardar.",
     confirmLabel: "Rotar llaves",
   },
 };
@@ -88,7 +88,7 @@ export const MaintenanceCard: React.FC = () => {
       addNotification({
         variant: "success",
         title: "Se rotaron las llaves",
-        description: `Organizaciones: ${(data.tenants ?? 0).toLocaleString("es-PE")}; credenciales: ${(data.credentials ?? 0).toLocaleString("es-PE")}; llaves de firma: ${(data.signing_keys ?? 0).toLocaleString("es-PE")}.`,
+        description: `Dominios: ${(data.domains ?? 0).toLocaleString("es-PE")}; credenciales: ${(data.credentials ?? 0).toLocaleString("es-PE")}; llaves de firma: ${(data.signing_keys ?? 0).toLocaleString("es-PE")}.`,
       }),
     onError: errorToast("No se pudieron rotar las llaves"),
   });

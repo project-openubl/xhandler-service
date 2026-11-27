@@ -43,10 +43,10 @@ import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { RENDER_DATE_FORMAT } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
-import { useTenantRole } from "@app/hooks/useTenantRole";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import { useDocumentDetailQuery } from "@app/queries/xhandler/documents";
 import {
@@ -102,7 +102,7 @@ const CONFLICT_MESSAGES: Record<DraftConflictKind, string> = {
  * signs and sends it like any document. An issued draft is shown read-only.
  */
 export const DraftEdit: React.FC<IDraftEditProps> = ({ draftId }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { data: draft } = useSuspenseDraftDetailQuery({ draftId });
   const { data: company } = useSuspenseCompanyDetailQuery({
     companyId: draft.company_id ?? "",
@@ -122,10 +122,7 @@ export const DraftEdit: React.FC<IDraftEditProps> = ({ draftId }) => {
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link
-              to="/organizaciones/$tenantId/borradores"
-              params={{ tenantId }}
-            >
+            <Link to="/dominios/$domain/borradores" params={{ domain }}>
               Emisión manual
             </Link>
           </BreadcrumbItem>
@@ -224,10 +221,10 @@ const DraftForm: React.FC<IDraftFormProps> = ({
   onConflict,
 }) => {
   const formId = useId();
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const [issueTarget, setIssueTarget] = useState<IDraftFormValues | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
@@ -655,8 +652,8 @@ const DraftForm: React.FC<IDraftFormProps> = ({
           deleteDraft.mutate(draft, {
             onSuccess: () =>
               navigate({
-                to: "/organizaciones/$tenantId/borradores",
-                params: { tenantId },
+                to: "/dominios/$domain/borradores",
+                params: { domain },
               }),
           })
         }

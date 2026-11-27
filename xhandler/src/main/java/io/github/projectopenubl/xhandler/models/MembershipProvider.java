@@ -5,21 +5,24 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Who belongs to which tenant, through the SECURITY DEFINER functions (they cross tenants), and
- * opening a tenant for row-level security (DESIGN.md §6). Every method joins the caller's transaction.
+ * Who belongs to which domain, through the SECURITY DEFINER functions (they cross domains), and
+ * opening a domain for row-level security (DESIGN.md §6). Every method joins the caller's transaction.
  */
 public interface MembershipProvider {
 
-    /** A tenant the caller belongs to, with the caller's role in it. */
-    record MemberTenant(UUID id, String name, String role) {}
+    /** A domain the caller belongs to, with the caller's role in it. */
+    record MemberDomain(UUID id, String name, String description, String role) {}
 
-    /** The caller's role in the tenant as a member ({@code xhandler.member_role}); empty if none. */
-    Optional<String> getMemberRole(UUID tenantId, String kind, String subject);
+    /** The caller's role in the domain as a member ({@code xhandler.member_role}); empty if none. */
+    Optional<String> getMemberRole(UUID domainId, String kind, String subject);
 
 
-    /** {@code set_config('app.tenant_id', tenantId, true)}: row-level security shows that tenant until the transaction ends. */
-    void setTenant(UUID tenantId);
+    /** {@code set_config('app.domain_id', domainId, true)}: row-level security shows that domain until the transaction ends. */
+    void setDomain(UUID domainId);
 
-    /** The tenants of the caller ({@code xhandler.tenants_of}). */
-    List<MemberTenant> getTenantsOf(String kind, String subject);
+    /** The live domain named {@code name} ({@code xhandler.domain_id_by_name}); empty if none. */
+    Optional<UUID> getDomainIdByName(String name);
+
+    /** The domains of the caller ({@code xhandler.domains_of}). */
+    List<MemberDomain> getDomainsOf(String kind, String subject);
 }

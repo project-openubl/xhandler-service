@@ -24,8 +24,8 @@ import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
@@ -46,7 +46,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Issuing and tracking documents (DESIGN.md §11, §12). */
-@Path("/api/v1/tenants/{tenantId}")
+@Path("/api/v1/domains/{domain}")
 public class DocumentResource {
 
     private final ModelToRepresentation modelToRepresentation;
@@ -59,7 +59,7 @@ public class DocumentResource {
 
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final VoidingManager voiding;
     private final EmitManager emit;
     private final DocumentControlManager control;
@@ -68,7 +68,7 @@ public class DocumentResource {
     private final AuditManager auditor;
     private final io.github.projectopenubl.xhandler.pdf.DocumentPdf pdf;
 
-    public DocumentResource(TenantAccess access, EmitManager emit, DocumentControlManager control, AccessLinkManager links, FileStore files,
+    public DocumentResource(DomainAccess access, EmitManager emit, DocumentControlManager control, AccessLinkManager links, FileStore files,
             AuditManager auditor, VoidingManager voiding, io.github.projectopenubl.xhandler.pdf.DocumentPdf pdf, DocumentEventProvider documentEventProvider, DocumentFileProvider documentFileProvider, DocumentProvider documentProvider, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.documentProvider = documentProvider;
@@ -96,12 +96,13 @@ public class DocumentResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "emitDocument", summary = "Emite un documento: lo numera, valida y firma; SUNAT lo recibe después")
     public Response create(
-            @PathParam("tenantId") UUID tenantId,
+            @PathParam("domain") String domainName,
             @PathParam("companyId") UUID companyId,
             @HeaderParam("Idempotency-Key") String idempotencyKey,
             @HeaderParam("X-Correlation-Id") String correlationId,
             EmitRequestRepresentation request) {
-        EmitManager.Emitted emitted = emit.emit(tenantId, companyId, idempotencyKey, request, Ids.correlation(correlationId));
+        UUID domainId = access.idOf(domainName);
+        EmitManager.Emitted emitted = emit.emit(domainId, companyId, idempotencyKey, request, Ids.correlation(correlationId));
         return Response.status(emitted.status()).entity(emitted.body()).build();
     }
 
@@ -110,7 +111,7 @@ public class DocumentResource {
     @Transactional
     @Operation(operationId = "listDocuments")
     public PageRepresentation<DocumentRepresentation> list(
-            @PathParam("tenantId") UUID tenantId,
+            @PathParam("domain") String domainName,
             @QueryParam("company_id") UUID companyId,
             @QueryParam("status") String status,
             @QueryParam("tipo_comprobante") String tipo,
@@ -124,7 +125,8 @@ public class DocumentResource {
                     String customerNombre,
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
-        access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         Map<String, String> labelFilters = new java.util.LinkedHashMap<>();
         for (String label : labels == null ? List.<String>of() : labels) {
             int colon = label.indexOf(':');
@@ -147,8 +149,9 @@ public class DocumentResource {
     @Path("/documents/{documentId}")
     @Transactional
     @Operation(operationId = "getDocument")
-    public DocumentRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        access.enter(tenantId, Role.VIEWER);
+    public DocumentRepresentation get(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         return modelToRepresentation.toRepresentation(find(documentId));
     }
 
@@ -156,8 +159,9 @@ public class DocumentResource {
     @Path("/documents/{documentId}/events")
     @Transactional
     @Operation(operationId = "listDocumentEvents", summary = "Línea de tiempo del documento")
-    public List<DocumentEventRepresentation> events(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        access.enter(tenantId, Role.VIEWER);
+    public List<DocumentEventRepresentation> events(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         find(documentId);
         List<DocumentEventModel> events = documentEventProvider.getDocumentEvents(documentId);
         return events.stream().map(e -> new DocumentEventRepresentation(e.getAt(), e.getStatus(), e.getCode(), e.getMessage(), e.getActor(), e.getCorrelationId())).toList();
@@ -174,9 +178,10 @@ public class DocumentResource {
             @Content(mediaType = "application/json", schema = @Schema(implementation = tools.jackson.databind.JsonNode.class))
     })
     @Operation(operationId = "downloadDocumentFile")
-    public Response file(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId,
+    public Response file(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId,
             @PathParam("kind") String kind) {
-        TenantScope scope = access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.VIEWER);
         DocumentModel doc = find(documentId);
         String stored = switch (kind) {
             case "xml" -> "xml_signed";
@@ -198,24 +203,27 @@ public class DocumentResource {
     @Path("/documents/{documentId}/retry")
     @Transactional
     @Operation(operationId = "retryDocument", summary = "Reintenta el envío ahora (exception: reenvía con el mismo número)")
-    public DocumentRepresentation retry(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        return modelToRepresentation.toRepresentation(control.retry(access.enter(tenantId, Role.OPERATOR), documentId));
+    public DocumentRepresentation retry(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        return modelToRepresentation.toRepresentation(control.retry(access.enter(domainId, Role.OPERATOR), documentId));
     }
 
     @POST
     @Path("/documents/{documentId}/hold")
     @Transactional
     @Operation(operationId = "holdDocument")
-    public DocumentRepresentation hold(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        return modelToRepresentation.toRepresentation(control.hold(access.enter(tenantId, Role.OPERATOR), documentId));
+    public DocumentRepresentation hold(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        return modelToRepresentation.toRepresentation(control.hold(access.enter(domainId, Role.OPERATOR), documentId));
     }
 
     @POST
     @Path("/documents/{documentId}/release")
     @Transactional
     @Operation(operationId = "releaseDocument")
-    public DocumentRepresentation release(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        return modelToRepresentation.toRepresentation(control.release(access.enter(tenantId, Role.OPERATOR), documentId));
+    public DocumentRepresentation release(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        return modelToRepresentation.toRepresentation(control.release(access.enter(domainId, Role.OPERATOR), documentId));
     }
 
     /**
@@ -227,9 +235,10 @@ public class DocumentResource {
     @APIResponse(responseCode = "202", description = "Anulación enviada: el documento queda en voiding hasta la respuesta de SUNAT.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DocumentRepresentation.class)))
     @Operation(operationId = "voidDocument", summary = "Anula un documento aceptado y no entregado (RA, RC o RR)")
-    public Response voidDocument(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId,
+    public Response voidDocument(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId,
             @HeaderParam("X-Correlation-Id") String correlationId, VoidRequestRepresentation request) {
-        DocumentModel voidingDocument = voiding.voidDocument(tenantId, documentId, request, Ids.correlation(correlationId));
+        UUID domainId = access.idOf(domainName);
+        DocumentModel voidingDocument = voiding.voidDocument(domainId, documentId, request, Ids.correlation(correlationId));
         return Response.status(202).entity(modelToRepresentation.toRepresentation(voidingDocument)).build();
     }
 
@@ -237,8 +246,9 @@ public class DocumentResource {
     @POST
     @Path("/documents/{documentId}/void/cancel")
     @Operation(operationId = "cancelVoid")
-    public DocumentRepresentation cancelVoid(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        return modelToRepresentation.toRepresentation(voiding.cancelVoid(tenantId, documentId));
+    public DocumentRepresentation cancelVoid(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        return modelToRepresentation.toRepresentation(voiding.cancelVoid(domainId, documentId));
     }
 
     /** The client attests the buyer received the document (§9.3): it can no longer be voided. */
@@ -246,8 +256,9 @@ public class DocumentResource {
     @Path("/documents/{documentId}/delivered")
     @Transactional
     @Operation(operationId = "markDocumentDelivered")
-    public DocumentRepresentation delivered(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+    public DocumentRepresentation delivered(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.OPERATOR);
         DocumentModel doc = control.lock(documentId);
         if (doc.getDeliveredAt() == null) {
             doc.setDeliveredAt(Instant.now());
@@ -264,8 +275,9 @@ public class DocumentResource {
     @Path("/documents/{documentId}/access-link")
     @Transactional
     @Operation(operationId = "createDocumentAccessLink")
-    public AccessLinkRepresentation accessLink(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+    public AccessLinkRepresentation accessLink(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.OPERATOR);
         DocumentModel doc = find(documentId);
         auditor.record(scope, "document.access_link_created", "document", doc.getId());
         return new AccessLinkRepresentation(links.url(links.create(doc)));
@@ -277,8 +289,9 @@ public class DocumentResource {
     @Transactional
     @APIResponse(responseCode = "204", description = "Enlaces revocados.")
     @Operation(operationId = "revokeDocumentAccessLinks")
-    public Response revokeAccessLinks(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+    public Response revokeAccessLinks(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.OPERATOR);
         DocumentModel doc = find(documentId);
         int revoked = documentProvider.revokeAccessLinks(doc.getId());
         auditor.record(scope, "document.access_links_revoked", "document", doc.getId(), Map.of("count", revoked));

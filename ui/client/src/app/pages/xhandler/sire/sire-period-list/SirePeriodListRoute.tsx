@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { SirePeriodList } from "./SirePeriodList";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/empresas/$companyId_/sire_/periodos",
+  "/_authenticated/dominios/$domain/empresas/$companyId_/sire_/periodos",
 );
 
 export const SirePeriodListRoute: React.FC = () => {

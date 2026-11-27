@@ -470,7 +470,7 @@ func appConfig(cr *xhandlerv1alpha1.XHandler, component string) (*serverConfig, 
 		c.value("QUARKUS_OTEL_SDK_DISABLED", "true")
 	}
 	if xhEgressProxyEnabled(cr) {
-		// Webhooks to tenant-supplied hosts go through the proxy, which pins DNS
+		// Webhooks to user-supplied hosts go through the proxy, which pins DNS
 		c.value("XHANDLER_EGRESS_PROXY", xhEgressProxyAddress(cr))
 	}
 
@@ -752,7 +752,7 @@ func egressProxyDeployment(cr *xhandlerv1alpha1.XHandler, image string) *appsv1a
 	return rollingDeployment(cr, xhEgressProxyName(cr), xhEgressProxyLabel, componentEgressProxy, egressProxyReplicas(cr), pod)
 }
 
-// networkPolicies deny the xhandler pods everything they don't need. Tenant-supplied hosts are
+// networkPolicies deny the xhandler pods everything they don't need. User-supplied hosts are
 // reached on public addresses only; SUNAT through the egress proxy, when
 // proxy (which is true while the egress proxy runs, even disabled, until no pod uses it).
 func networkPolicies(cr *xhandlerv1alpha1.XHandler, proxy bool) ([]*networkingv1ac.NetworkPolicyApplyConfiguration, error) {
@@ -797,7 +797,7 @@ func networkPolicies(cr *xhandlerv1alpha1.XHandler, proxy bool) ([]*networkingv1
 				WithPodSelector(metav1ac.LabelSelector().WithMatchLabels(xhSelector(cr, xhEgressProxyLabel, componentEgressProxy)))).
 			WithPorts(tcpPort(egressProxyPort)))
 	}
-	// Keycloak, S3, webhooks (443), tenant SMTP (25, 465, 587, 2525)
+	// Keycloak, S3, webhooks (443), customer SMTP (25, 465, 587, 2525)
 	egress = append(egress, networkingv1ac.NetworkPolicyEgressRule().
 		WithTo(publicAddresses()).
 		WithPorts(tcpPort(443), tcpPort(25), tcpPort(465), tcpPort(587), tcpPort(2525)))

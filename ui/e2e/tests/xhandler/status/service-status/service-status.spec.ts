@@ -1,5 +1,5 @@
 import { expect, test } from "@support/fixtures";
-import { ServiceStatusPage } from "@support/pom/tenantAdminPages";
+import { ServiceStatusPage } from "@support/pom/domainAdminPages";
 
 test("shows the service's components and queues", async ({ page }) => {
   const status = new ServiceStatusPage(page);

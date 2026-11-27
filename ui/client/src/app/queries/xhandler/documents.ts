@@ -36,7 +36,7 @@ import {
   voidDocument,
   type VoidRequest,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import { downloadFile } from "../utils/fileDownload";
 import type { ListParams } from "../utils/listParams";
@@ -126,15 +126,14 @@ export const needsReversalDate = (document: DocumentView): boolean =>
 
 export const documentKeys = {
   all: () => [DocumentsQueryKey] as const,
-  list: (tenantId: string) =>
-    [...documentKeys.all(), tenantId, "list"] as const,
-  detail: (tenantId: string, documentId: string) =>
-    [...documentKeys.all(), tenantId, "detail", documentId] as const,
-  events: (tenantId: string, documentId: string) =>
-    [...documentKeys.detail(tenantId, documentId), "events"] as const,
+  list: (domain: string) => [...documentKeys.all(), domain, "list"] as const,
+  detail: (domain: string, documentId: string) =>
+    [...documentKeys.all(), domain, "detail", documentId] as const,
+  events: (domain: string, documentId: string) =>
+    [...documentKeys.detail(domain, documentId), "events"] as const,
 
-  listQuery: (tenantId: string, params: IDocumentListParams) =>
-    [...documentKeys.list(tenantId), params] as const,
+  listQuery: (domain: string, params: IDocumentListParams) =>
+    [...documentKeys.list(domain), params] as const,
 };
 
 type DocumentListOptions = Omit<
@@ -143,22 +142,22 @@ type DocumentListOptions = Omit<
 >;
 
 export const documentsListQueryOptions = ({
-  tenantId,
+  domain,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   params: IDocumentListParams;
   options?: DocumentListOptions;
 }) =>
   queryOptions<PageDocumentView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: documentKeys.listQuery(tenantId, params),
+    queryKey: documentKeys.listQuery(domain, params),
     queryFn: async () =>
       (
         await listDocuments({
-          path: { tenantId },
+          path: { domain },
           query: params,
           throwOnError: true,
         })
@@ -172,8 +171,8 @@ export const useDocumentsListQuery = ({
   params: IDocumentListParams;
   options?: DocumentListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(documentsListQueryOptions({ tenantId, params, options }));
+  const domain = useSelectedDomain();
+  return useQuery(documentsListQueryOptions({ domain, params, options }));
 };
 
 type DocumentDetailOptions = Omit<
@@ -182,18 +181,18 @@ type DocumentDetailOptions = Omit<
 >;
 
 export const documentDetailQueryOptions = ({
-  tenantId,
+  domain,
   documentId,
 }: {
-  tenantId: string;
+  domain: string;
   documentId: string;
 }) =>
   queryOptions<DocumentView, XhandlerAxiosError>({
-    queryKey: documentKeys.detail(tenantId, documentId),
+    queryKey: documentKeys.detail(domain, documentId),
     queryFn: async () =>
       (
         await getDocument({
-          path: { tenantId, documentId },
+          path: { domain, documentId },
           throwOnError: true,
         })
       ).data,
@@ -207,10 +206,10 @@ export const useSuspenseDocumentDetailQuery = ({
   documentId: string;
   options?: Omit<DocumentDetailOptions, "enabled" | "placeholderData">;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useSuspenseQuery({
     ...options,
-    ...documentDetailQueryOptions({ tenantId, documentId }),
+    ...documentDetailQueryOptions({ domain, documentId }),
   });
 };
 
@@ -222,10 +221,10 @@ export const useDocumentDetailQuery = ({
   documentId: string | undefined;
   options?: DocumentDetailOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
     ...options,
-    ...documentDetailQueryOptions({ tenantId, documentId: documentId ?? "" }),
+    ...documentDetailQueryOptions({ domain, documentId: documentId ?? "" }),
     enabled: !!documentId && (options?.enabled ?? true),
   });
 };
@@ -236,21 +235,21 @@ type DocumentEventsOptions = Omit<
 >;
 
 export const documentEventsQueryOptions = ({
-  tenantId,
+  domain,
   documentId,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   documentId: string;
   options?: DocumentEventsOptions;
 }) =>
   queryOptions<Event[], XhandlerAxiosError>({
     ...options,
-    queryKey: documentKeys.events(tenantId, documentId),
+    queryKey: documentKeys.events(domain, documentId),
     queryFn: async () =>
       (
         await listDocumentEvents({
-          path: { tenantId, documentId },
+          path: { domain, documentId },
           throwOnError: true,
         })
       ).data,
@@ -264,22 +263,20 @@ export const useDocumentEventsQuery = ({
   documentId: string;
   options?: DocumentEventsOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(
-    documentEventsQueryOptions({ tenantId, documentId, options }),
-  );
+  const domain = useSelectedDomain();
+  return useQuery(documentEventsQueryOptions({ domain, documentId, options }));
 };
 
 /** Refreshes what a write to one document changes: its detail, timeline and every list page. */
 const useInvalidateDocument = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return async (documentId: string) => {
     await queryClient.invalidateQueries({
-      queryKey: documentKeys.detail(tenantId, documentId),
+      queryKey: documentKeys.detail(domain, documentId),
     });
     void queryClient.invalidateQueries({
-      queryKey: documentKeys.list(tenantId),
+      queryKey: documentKeys.list(domain),
     });
   };
 };
@@ -288,13 +285,13 @@ const useInvalidateDocument = () => {
 export const useDocumentRetryMutation = (
   options?: IMutationCallbacks<DocumentView, DocumentView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const invalidate = useInvalidateDocument();
   return useMutation<DocumentView, XhandlerAxiosError, DocumentView>({
     mutationFn: async (document) =>
       (
         await retryDocument({
-          path: { tenantId, documentId: document.id ?? "" },
+          path: { domain, documentId: document.id ?? "" },
           throwOnError: true,
         })
       ).data,
@@ -309,18 +306,18 @@ export const useDocumentRetryMutation = (
 /** A document action that answers the updated document: invalidates its detail and events. */
 const useDocumentActionMutation = (
   action: (args: {
-    path: { tenantId: string; documentId: string };
+    path: { domain: string; documentId: string };
     throwOnError: true;
   }) => Promise<{ data: DocumentView }>,
   options?: IMutationCallbacks<DocumentView, DocumentView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const invalidate = useInvalidateDocument();
   return useMutation<DocumentView, XhandlerAxiosError, DocumentView>({
     mutationFn: async (document) =>
       (
         await action({
-          path: { tenantId, documentId: document.id ?? "" },
+          path: { domain, documentId: document.id ?? "" },
           throwOnError: true,
         })
       ).data,
@@ -369,7 +366,7 @@ export const useDocumentUploadMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<
     DocumentView,
@@ -377,7 +374,7 @@ export const useDocumentUploadMutation = (
     IDocumentUploadVariables
   >({
     mutationFn: async (variables) => {
-      const path = { tenantId, companyId: variables.companyId };
+      const path = { domain, companyId: variables.companyId };
       switch (variables.format) {
         case "ubl":
           return (
@@ -409,7 +406,7 @@ export const useDocumentUploadMutation = (
     },
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: documentKeys.list(tenantId),
+        queryKey: documentKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -433,13 +430,13 @@ export const useDocumentVoidMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const invalidate = useInvalidateDocument();
   return useMutation<DocumentView, XhandlerAxiosError, IDocumentVoidVariables>({
     mutationFn: async ({ documentId, body }) =>
       (
         await voidDocument({
-          path: { tenantId, documentId },
+          path: { domain, documentId },
           body,
           throwOnError: true,
         })
@@ -456,13 +453,13 @@ export const useDocumentVoidMutation = (
 export const useDocumentCancelVoidMutation = (
   options?: IMutationCallbacks<DocumentView, DocumentView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const invalidate = useInvalidateDocument();
   return useMutation<DocumentView, XhandlerAxiosError, DocumentView>({
     mutationFn: async (document) =>
       (
         await cancelVoid({
-          path: { tenantId, documentId: document.id ?? "" },
+          path: { domain, documentId: document.id ?? "" },
           throwOnError: true,
         })
       ).data,
@@ -490,13 +487,13 @@ export const useDocumentEmailMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const invalidate = useInvalidateDocument();
   return useMutation<Queued, XhandlerAxiosError, IDocumentEmailVariables>({
     mutationFn: async ({ documentId, body }) =>
       (
         await emailDocument({
-          path: { tenantId, documentId },
+          path: { domain, documentId },
           body,
           throwOnError: true,
         })
@@ -514,12 +511,12 @@ export const useDocumentEmailMutation = (
 export const useDocumentAccessLinkCreateMutation = (
   options?: IMutationCallbacks<AccessLink, DocumentView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useMutation<AccessLink, XhandlerAxiosError, DocumentView>({
     mutationFn: async (document) =>
       (
         await createDocumentAccessLink({
-          path: { tenantId, documentId: document.id ?? "" },
+          path: { domain, documentId: document.id ?? "" },
           throwOnError: true,
         })
       ).data,
@@ -532,11 +529,11 @@ export const useDocumentAccessLinkCreateMutation = (
 export const useDocumentAccessLinksRevokeMutation = (
   options?: IMutationCallbacks<void, DocumentView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useMutation<void, XhandlerAxiosError, DocumentView>({
     mutationFn: async (document) => {
       await revokeDocumentAccessLinks({
-        path: { tenantId, documentId: document.id ?? "" },
+        path: { domain, documentId: document.id ?? "" },
         throwOnError: true,
       });
     },
@@ -564,14 +561,14 @@ export const useDocumentFileDownloadMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useMutation<void, XhandlerAxiosError, IDocumentFileVariables>({
     mutationFn: ({ document, kind }) =>
       downloadFile({
         // The spec types the body as JSON (the input/enriched kinds); these kinds are binary.
         request: () =>
           downloadDocumentFile({
-            path: { tenantId, documentId: document.id ?? "", kind },
+            path: { domain, documentId: document.id ?? "", kind },
             responseType: "blob",
             throwOnError: true,
           }),

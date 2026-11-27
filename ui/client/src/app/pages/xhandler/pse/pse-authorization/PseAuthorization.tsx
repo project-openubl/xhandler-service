@@ -29,13 +29,13 @@ import type { AuthorizationView } from "@app/client/xhandler";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import { RENDER_DATE_FORMAT, RENDER_DATETIME_FORMAT } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import {
   activeAuthorization,
@@ -78,16 +78,16 @@ const AuthorizationStateLabel: React.FC<IAuthorizationStateLabelProps> = ({
 };
 
 /**
- * PSE mode of a company (DESIGN.md §1.1, §3.2): the tenant registers its SOL authorization of the
+ * PSE mode of a company (DESIGN.md §1.1, §3.2): the domain registers its SOL authorization of the
  * platform with evidence, a platform admin approves it, then the company can switch to PSE mode.
  * Revoking it sends the company back to its own certificate.
  */
 export const PseAuthorization: React.FC<IPseAuthorizationProps> = ({
   companyId,
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   // GET …/pse is unpaged (a handful of authorizations per company): read whole.
   const { data, isLoading, error } = usePseAuthorizationsQuery({ companyId });
@@ -215,21 +215,21 @@ export const PseAuthorization: React.FC<IPseAuthorizationProps> = ({
   return (
     <>
       <DocumentTitle title={`PSE - ${title}`} />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones">Organizaciones</Link>
+            <Link to="/dominios">Dominios</Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>

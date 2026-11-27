@@ -1,12 +1,14 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import io.github.projectopenubl.xhandler.jobs.handlers.BoletaSummaryFallback;
 import io.github.projectopenubl.xhandler.jobs.handlers.DeadlineAlerts;
 import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.utils.Deadlines;
 
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.Reply;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.sendAnswer;
 import static org.awaitility.Awaitility.await;
@@ -16,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.projectopenubl.xhandler.xml.EngineStub;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
@@ -48,7 +50,7 @@ class SummaryAndAlertsTest {
     DeadlineAlerts alerts;
 
     @Inject
-    TenantAccess access;
+    DomainAccess access;
 
     @AfterEach
     void tearDown() {
@@ -62,9 +64,9 @@ class SummaryAndAlertsTest {
 
     @Test
     void a_boleta_past_d_plus_5_goes_by_resumen_diario_and_follows_its_outcome() {
-        UUID tenant = tenantOf("alice");
-        UUID company = companies.verified(tenant, "fake");
-        String base = "/api/v1/tenants/" + tenant;
+        UUID domain = domainOf("alice");
+        UUID company = companies.verified(domain, "fake");
+        String base = "/api/v1/domains/" + nameOf(domain);
         String fecha = Deadlines.todayInLima().minusDays(6).toString();
         // SUNAT says the boleta can only go in a resumen diario (1079)
         EngineStub.on("/v1/send", body -> {
@@ -101,24 +103,24 @@ class SummaryAndAlertsTest {
 
     @Test
     void documents_near_their_deadline_are_alerted_once() throws Exception {
-        UUID tenant = tenantOf("alice");
-        UUID company = companies.verified(tenant, "fake");
+        UUID domain = domainOf("alice");
+        UUID company = companies.verified(domain, "fake");
         try (WebhookReceiver receiver = new WebhookReceiver()) {
             as("alice").body(Map.of("url", receiver.url(), "events", List.of("document.delayed")))
-                    .post("/api/v1/tenants/" + tenant + "/webhooks").then().statusCode(201);
-            TestDocuments.Created doc = docs.pending(tenant, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
+                    .post("/api/v1/domains/" + nameOf(domain) + "/webhooks").then().statusCode(201);
+            TestDocuments.Created doc = docs.pending(domain, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
                 d.setHoldReason("operator");
                 d.setDeadlineAt(Instant.now().plus(Duration.ofHours(2)));
             });
             alerts.run(context("documents.deadline-alerts"));
             alerts.run(context("documents.deadline-alerts"));
-            DocumentModel alerted = docs.get(tenant, doc.id());
+            DocumentModel alerted = docs.get(domain, doc.id());
             assertNotNull(alerted.getDeadlineAlertedAt());
             await().atMost(WAIT).until(() -> receiver.types().contains("document.delayed"));
             Thread.sleep(500);
             assertEquals(1, receiver.received().stream().filter(r -> r.body().contains(doc.id().toString())).count(), "alerted once");
-            java.util.List<String> ids = as("alice").get("/api/v1/tenants/" + tenant + "/webhooks").then().extract().path("id");
-            ids.forEach(w -> as("alice").delete("/api/v1/tenants/" + tenant + "/webhooks/" + w).then().statusCode(204));
+            java.util.List<String> ids = as("alice").get("/api/v1/domains/" + nameOf(domain) + "/webhooks").then().extract().path("id");
+            ids.forEach(w -> as("alice").delete("/api/v1/domains/" + nameOf(domain) + "/webhooks/" + w).then().statusCode(204));
         }
     }
 }

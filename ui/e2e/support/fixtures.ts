@@ -4,14 +4,14 @@ import {
   CompaniesPage,
   ContribuyentesPage,
   JobsPage,
-  TenantsPage,
+  DomainsPage,
   VersionsPage,
 } from "./pom/pages";
 
 interface ITestFixtures {
   contribuyentesPage: ContribuyentesPage;
   versionsPage: VersionsPage;
-  tenantsPage: TenantsPage;
+  domainsPage: DomainsPage;
   companiesPage: CompaniesPage;
   jobsPage: JobsPage;
 }
@@ -21,7 +21,7 @@ export const test = base.extend<ITestFixtures>({
   contribuyentesPage: async ({ page }, provide) =>
     provide(new ContribuyentesPage(page)),
   versionsPage: async ({ page }, provide) => provide(new VersionsPage(page)),
-  tenantsPage: async ({ page }, provide) => provide(new TenantsPage(page)),
+  domainsPage: async ({ page }, provide) => provide(new DomainsPage(page)),
   companiesPage: async ({ page }, provide) => provide(new CompaniesPage(page)),
   jobsPage: async ({ page }, provide) => provide(new JobsPage(page)),
 });

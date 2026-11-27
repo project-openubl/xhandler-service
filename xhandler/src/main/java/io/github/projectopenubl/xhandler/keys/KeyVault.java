@@ -12,7 +12,7 @@ import java.security.cert.X509Certificate;
  */
 public interface KeyVault {
 
-    /** Stores a tenant's signing key. Returns a reference to keep in the database. */
+    /** Stores a domain's signing key. Returns a reference to keep in the database. */
     String storePrivateKey(PrivateKey key, X509Certificate certificate);
 
     /** RSA PKCS#1 v1.5 with SHA-256 ({@code SHA256withRSA}) over {@code data}, inside the vault. */

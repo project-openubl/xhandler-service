@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Storage of {@link DocumentModel}s; every method joins the caller's transaction, which entered the tenant. */
+/** Storage of {@link DocumentModel}s; every method joins the caller's transaction, which entered the domain. */
 public interface DocumentProvider {
 
     /** Creates a document with {@code id}: {@code init} sets its fields before it is persisted. */
@@ -68,11 +68,11 @@ public interface DocumentProvider {
 
     List<DocumentModel> searchDocuments(DocumentSearch search, int offset, int limit);
 
-    /** A row of a cross-tenant SECURITY DEFINER listing: the tenant and the row's id. */
-    record TenantRow(UUID tenantId, UUID id) {}
+    /** A row of a cross-domain SECURITY DEFINER listing: the domain and the row's id. */
+    record DomainRow(UUID domainId, UUID id) {}
 
     /** A company, environment and issue day whose boletas need a resumen diario. */
-    record SummaryGroup(UUID tenantId, UUID companyId, String sunatEnv, LocalDate fecha) {}
+    record SummaryGroup(UUID domainId, UUID companyId, String sunatEnv, LocalDate fecha) {}
 
 
     /**
@@ -82,20 +82,20 @@ public interface DocumentProvider {
     int markVoiding(UUID documentId, UUID voidingId, String motivo, java.time.Instant reversalCommunicatedAt);
 
     /** Records a buyer portal download of the document. */
-    void addPortalDelivery(UUID id, UUID tenantId, UUID documentId);
+    void addPortalDelivery(UUID id, UUID domainId, UUID documentId);
 
     /** Records a call to a SUNAT endpoint, for its health. */
     void addSunatCall(String endpoint, boolean healthy, java.time.Instant startedAt);
 
-    /** Groups of boletas needing a resumen diario, across tenants (SECURITY DEFINER). */
+    /** Groups of boletas needing a resumen diario, across domains (SECURITY DEFINER). */
     List<SummaryGroup> getBoletasNeedingSummary(LocalDate today);
 
 
-    /** Documents whose legal deadline falls within {@code horizon}, across tenants (SECURITY DEFINER). */
-    List<TenantRow> getDocumentsAtRisk(java.time.Duration horizon);
+    /** Documents whose legal deadline falls within {@code horizon}, across domains (SECURITY DEFINER). */
+    List<DomainRow> getDocumentsAtRisk(java.time.Duration horizon);
 
-    /** Up to 200 documents without amounts, across tenants (SECURITY DEFINER). */
-    List<TenantRow> getDocumentsWithoutAmounts();
+    /** Up to 200 documents without amounts, across domains (SECURITY DEFINER). */
+    List<DomainRow> getDocumentsWithoutAmounts();
 
 
 

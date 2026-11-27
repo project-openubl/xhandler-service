@@ -57,22 +57,22 @@ browser only gets the allowlisted keys of `CLIENT_ENV_KEYS` (`common/src/environ
 
 - Generated clients (`@app/client/xhandler`, `@app/client/xhandler-admin`, `@app/client/searchpe`) give the request functions
   and types ([api-clients.md](api-clients.md)).
-- TanStack Query owns server state: one module per domain in `queries/xhandler/` and
+- TanStack Query owns server state: one module per resource in `queries/xhandler/` and
   `queries/searchpe/`, each with a key factory, `*QueryOptions` factories, hooks and mutations
   that own their invalidation.
 - List state (filters, sort, page) lives in the URL through `usePersistentState`
   ([ADR 0008](../../adr/0008-view-state-persistence.md)).
-- Zustand holds the little client state that outlives a page (`stores/useLastTenantStore.ts`:
-  the sidebar's last tenant).
+- Zustand holds the little client state that outlives a page (`stores/useLastDomainStore.ts`:
+  the sidebar's last domain).
 
-## Tenancy
+## Domains
 
-xhandler pages carry the tenant (and company) in the URL
-([ADR 0002](../../adr/0002-navigation-partner-tenant-company.md)); `useSelectedTenantId()` is the
-one hook that reads it, and tenant-scoped query hooks inject it.
+xhandler pages carry the domain's name (and the company) in the URL
+([ADR 0002](../../adr/0002-navigation-domain-company.md)); `useSelectedDomain()` is the
+one hook that reads it, and domain-scoped query hooks inject it.
 
 ## Permissions
 
-`useSearchpePermissions` (from `whoami`) and `useTenantRole` (from the user's tenant
+`useSearchpePermissions` (from `whoami`) and `useDomainRole` (from the user's domain
 memberships) gate actions: disabled with a tooltip, never hidden
 ([ADR 0004](../../adr/0004-identity-and-permissions.md)).

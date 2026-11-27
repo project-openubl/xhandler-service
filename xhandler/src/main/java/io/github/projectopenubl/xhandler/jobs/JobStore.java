@@ -14,13 +14,13 @@ import tools.jackson.core.JacksonException;
 
 /**
  * The job system's database operations, all through the SECURITY DEFINER functions of V4 (they
- * cross tenants). Stateless; every method runs in the caller's transaction.
+ * cross domains). Stateless; every method runs in the caller's transaction.
  */
 @ApplicationScoped
 public class JobStore {
 
     /** A job a worker started. */
-    public record Started(UUID id, long seq, UUID tenantId, String name, int attempt, JsonNode args, String correlationId) {}
+    public record Started(UUID id, long seq, UUID domainId, String name, int attempt, JsonNode args, String correlationId) {}
 
     public record Candidate(UUID id, long seq) {}
 
@@ -46,7 +46,7 @@ public class JobStore {
 
     @Transactional(Transactional.TxType.MANDATORY)
     public Optional<Started> start(Candidate candidate, String worker) {
-        return queue.startJob(candidate.id(), worker).map(r -> new Started(candidate.id(), candidate.seq(), r.tenantId(), r.name(),
+        return queue.startJob(candidate.id(), worker).map(r -> new Started(candidate.id(), candidate.seq(), r.domainId(), r.name(),
                 r.attempt(), parse(r.args()), r.correlationId()));
     }
 
@@ -104,7 +104,7 @@ public class JobStore {
         return queue.reconcile(lease, write(slots));
     }
 
-    /** A platform job (no tenant), e.g. from the admin API. */
+    /** A platform job (no domain), e.g. from the admin API. */
     @Transactional(Transactional.TxType.MANDATORY)
     public UUID enqueuePlatform(String name, int priorityClass, Map<String, Object> args, List<String> resources) {
         UUID id = io.github.projectopenubl.xhandler.utils.Ids.newId();

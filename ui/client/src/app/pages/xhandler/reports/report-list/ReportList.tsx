@@ -31,10 +31,10 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import {
   isReportFormat,
@@ -79,9 +79,9 @@ const statusCell = (status: string | undefined): React.ReactNode => {
 
 /** A company's sales and purchases reports (DESIGN.md §11.9); each runs as a job. */
 export const ReportList: React.FC<IReportListProps> = ({ companyId }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { disabledProps } = useTenantRole();
+  const { disabledProps } = useDomainRole();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
@@ -207,14 +207,14 @@ export const ReportList: React.FC<IReportListProps> = ({ companyId }) => {
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>

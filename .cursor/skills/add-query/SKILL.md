@@ -17,7 +17,7 @@ The snippets use a made-up xhandler `series` resource; swap in the real generate
 2. **Check it doesn't exist.** A list endpoint has one generic query; pass new `params` or
    `options` instead of adding a hook.
 3. **Pick the file:** `queries/<backend>/<family>.ts`, one per domain.
-4. **Key:** add to the family's `*Keys` factory (positional args, tenant first for tenant data).
+4. **Key:** add to the family's `*Keys` factory (positional args, domain first for domain data).
 5. **Factory + hook** from the templates, typed `queryOptions<TData, XhandlerAxiosError>` (or
    `SearchpeAxiosError`).
 6. **Detail page?** The route loader primes the query from its params; the page reads it with
@@ -31,14 +31,14 @@ export const SeriesQueryKey = "series";
 
 export const seriesKeys = {
   all: () => [SeriesQueryKey] as const,
-  list: (tenantId: string, companyId: string) =>
-    [...seriesKeys.all(), tenantId, companyId, "list"] as const,
-  listQuery: (tenantId: string, companyId: string, params: ISeriesListParams) =>
-    [...seriesKeys.list(tenantId, companyId), params] as const,
+  list: (domain: string, companyId: string) =>
+    [...seriesKeys.all(), domain, companyId, "list"] as const,
+  listQuery: (domain: string, companyId: string, params: ISeriesListParams) =>
+    [...seriesKeys.list(domain, companyId), params] as const,
 };
 ```
 
-Invalidate `seriesKeys.list(tenantId, companyId)` after a create.
+Invalidate `seriesKeys.list(domain, companyId)` after a create.
 
 ## List query
 
@@ -52,12 +52,12 @@ type SeriesListOptions = Omit<
 >;
 
 export const seriesListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   params: ISeriesListParams;
   options?: SeriesListOptions;
@@ -65,11 +65,11 @@ export const seriesListQueryOptions = ({
   queryOptions<PageSeriesView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: seriesKeys.listQuery(tenantId, companyId, params),
+    queryKey: seriesKeys.listQuery(domain, companyId, params),
     queryFn: async () =>
       (
         await listSeries({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           query: params,
           throwOnError: true,
         })
@@ -85,9 +85,9 @@ export const useSeriesListQuery = ({
   params: ISeriesListParams;
   options?: SeriesListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery(
-    seriesListQueryOptions({ tenantId, companyId, params, options }),
+    seriesListQueryOptions({ domain, companyId, params, options }),
   );
 };
 ```
@@ -98,18 +98,18 @@ The caller passes `params: { ...toPageParams(pagination), …filters }`.
 
 ```ts
 export const companyDetailQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
 }) =>
   queryOptions<CompanyView, XhandlerAxiosError>({
-    queryKey: companyKeys.detail(tenantId, companyId),
+    queryKey: companyKeys.detail(domain, companyId),
     queryFn: async () =>
       (
         await getCompany({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,
@@ -120,8 +120,8 @@ export const useSuspenseCompanyDetailQuery = ({
 }: {
   companyId: string;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useSuspenseQuery(companyDetailQueryOptions({ tenantId, companyId }));
+  const domain = useSelectedDomain();
+  return useSuspenseQuery(companyDetailQueryOptions({ domain, companyId }));
 };
 ```
 

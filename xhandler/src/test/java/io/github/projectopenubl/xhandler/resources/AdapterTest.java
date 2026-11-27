@@ -1,7 +1,9 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -31,16 +33,16 @@ class AdapterTest {
     @Inject
     TestCompanies companies;
 
-    UUID tenant;
+    UUID domain;
     UUID company;
     String ruc;
     String base;
 
     @BeforeEach
     void setUp() {
-        tenant = tenantOf("alice");
-        company = companies.verified(tenant, "fake");
-        base = "/api/v1/tenants/" + tenant + "/companies/" + company;
+        domain = domainOf("alice");
+        company = companies.verified(domain, "fake");
+        base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
         ruc = as("alice").get(base).then().extract().path("ruc");
     }
 
@@ -50,7 +52,7 @@ class AdapterTest {
     }
 
     String status(String id) {
-        return as("alice").get("/api/v1/tenants/" + tenant + "/documents/" + id).then().extract().path("status");
+        return as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + id).then().extract().path("status");
     }
 
     @Test
@@ -125,9 +127,9 @@ class AdapterTest {
         }
         given().contentType("application/json").header("Authorization", token).body(factura.apply(Map.of())).post(url).then().statusCode(200);
 
-        // Another company of the tenant uses the same number with its own token
-        UUID other = companies.verified(tenant, "fake");
-        String otherToken = as("alice").body(Map.of("label", "ERP 2")).post("/api/v1/tenants/" + tenant + "/companies/" + other + "/adapter-tokens/nubefact")
+        // Another company of the domain uses the same number with its own token
+        UUID other = companies.verified(domain, "fake");
+        String otherToken = as("alice").body(Map.of("label", "ERP 2")).post("/api/v1/domains/" + nameOf(domain) + "/companies/" + other + "/adapter-tokens/nubefact")
                 .then().statusCode(201).extract().path("token");
         given().contentType("application/json").header("Authorization", otherToken).body(factura.apply(Map.of())).post("/api/v1/public/nubefact/" + other)
                 .then().statusCode(200).body("numero", equalTo(1));

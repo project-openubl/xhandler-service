@@ -21,15 +21,15 @@ import {
 import { ClearFiltersButton } from "@app/components/ClearFiltersButton";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { ListPagination } from "@app/components/ListPagination";
 import { SingleSelectFilter } from "@app/components/SingleSelectFilter";
 import { SireStatusLabel } from "@app/components/SireStatusLabel";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import {
   isSireBook,
@@ -66,7 +66,7 @@ const periodLabel = (period: string | undefined): string =>
 export const SirePeriodList: React.FC<ISirePeriodListProps> = ({
   companyId,
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
 
   const [pagination, setPagination] = usePersistentState({
@@ -104,8 +104,8 @@ export const SirePeriodList: React.FC<ISirePeriodListProps> = ({
         cell:
           item.book && isSireBook(item.book) && item.period ? (
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId/sire"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId/sire"
+              params={{ domain, companyId }}
               search={{ libro: item.book, periodo: item.period }}
             >
               {periodLabel(item.period)}
@@ -161,29 +161,29 @@ export const SirePeriodList: React.FC<ISirePeriodListProps> = ({
   return (
     <>
       <DocumentTitle title={`Periodos de SIRE - ${title}`} />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones">Organizaciones</Link>
+            <Link to="/dominios">Dominios</Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId/sire"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId/sire"
+              params={{ domain, companyId }}
             >
               SIRE
             </Link>

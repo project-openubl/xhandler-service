@@ -43,7 +43,7 @@ collection. A list the user scrolls gets a pager, a picker searches server-side.
 comment at the call):
 
 - searchpe `GET /versions` (the clean-up job keeps few versions);
-- xhandler `GET /tenants` (one row per membership of the user);
+- xhandler `GET /domains` (one row per membership of the user);
 - xhandler `listAdapterTokens` (a company has a few adapter tokens);
 - xhandler `listCredentials` (one row per credential kind);
 - xhandler `listPseAuthorizations` (a handful per company, newest first);
@@ -51,10 +51,10 @@ comment at the call):
 - xhandler `listDocumentEvents` (one row per status change of the document);
 - xhandler `listEmailSuppressions` (one row per address that bounced or complained);
 - xhandler `listExports` (the service answers the latest 20);
-- xhandler `listMembers` (one row per member of the tenant);
-- xhandler `listSenderDomains` (a handful per tenant);
-- xhandler `listWebhooks` (a tenant has a few subscriptions);
-- admin `adminListTenantCompanies` (one tenant's companies, read on demand);
+- xhandler `listMembers` (one row per member of the domain);
+- xhandler `listSenderDomains` (a handful per domain);
+- xhandler `listWebhooks` (a domain has a few subscriptions);
+- admin `adminListDomainCompanies` (one domain's companies, read on demand);
 - admin `adminListPlans` (the service's four plans);
 - admin `adminListEndpoints` (one row per SUNAT environment and service);
 - admin `adminListMigrations` (the database migrations, a few dozen);

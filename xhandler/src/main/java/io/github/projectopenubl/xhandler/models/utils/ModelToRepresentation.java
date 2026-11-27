@@ -8,8 +8,8 @@ import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.models.JobModel;
 import io.github.projectopenubl.xhandler.models.SeriesModel;
 import io.github.projectopenubl.xhandler.models.SigningKeyModel;
-import io.github.projectopenubl.xhandler.models.TenantMemberModel;
-import io.github.projectopenubl.xhandler.models.TenantModel;
+import io.github.projectopenubl.xhandler.models.DomainMemberModel;
+import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.models.WebhookDeliveryModel;
 import io.github.projectopenubl.xhandler.models.WebhookSubscriptionModel;
 import io.github.projectopenubl.xhandler.representations.idm.CertificateRepresentation;
@@ -21,7 +21,7 @@ import io.github.projectopenubl.xhandler.representations.idm.DraftRepresentation
 import io.github.projectopenubl.xhandler.representations.idm.JobRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.MemberRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.SeriesRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.TenantRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.WebhookRepresentation;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
@@ -54,11 +54,11 @@ public class ModelToRepresentation {
                 company.getRuc().equals(k.getRuc()));
     }
 
-    public TenantRepresentation toRepresentation(TenantModel tenant) {
-        return new TenantRepresentation(tenant.getId(), tenant.getName(), tenant.getStatus(), tenant.getRetentionYears());
+    public DomainRepresentation toRepresentation(DomainModel domain) {
+        return new DomainRepresentation(domain.getId(), domain.getName(), domain.getDescription(), domain.getStatus(), domain.getRetentionYears());
     }
 
-    public MemberRepresentation toRepresentation(TenantMemberModel m) {
+    public MemberRepresentation toRepresentation(DomainMemberModel m) {
         return new MemberRepresentation(m.getId(), m.getKind(), m.getSubject(), m.getRole());
     }
 
@@ -108,8 +108,8 @@ public class ModelToRepresentation {
     }
 
     /** The platform admin's view of a document's processing state. */
-    public DocumentStateRepresentation toStateRepresentation(DocumentModel d) {
-        return new DocumentStateRepresentation(d.getId(), d.getTenantId(), d.serieNumero(), d.getStatus(), d.getHoldReason(), d.getNextAttemptAt(),
+    public DocumentStateRepresentation toStateRepresentation(DocumentModel d, String domainName) {
+        return new DocumentStateRepresentation(d.getId(), d.getDomainId(), domainName, d.serieNumero(), d.getStatus(), d.getHoldReason(), d.getNextAttemptAt(),
                 d.getAttempts());
     }
 

@@ -10,7 +10,7 @@ import {
   getCertificate,
   uploadCertificate,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { isNotFoundError } from "@app/utils/isHttpError";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -20,8 +20,8 @@ export const CertificatesQueryKey = "certificates";
 
 export const certificateKeys = {
   all: () => [CertificatesQueryKey] as const,
-  detail: (tenantId: string, companyId: string) =>
-    [...certificateKeys.all(), tenantId, companyId] as const,
+  detail: (domain: string, companyId: string) =>
+    [...certificateKeys.all(), domain, companyId] as const,
 };
 
 /** Days left before a certificate expires (negative once expired). */
@@ -49,18 +49,18 @@ export const certificateStanding = (
 };
 
 export const certificateQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
 }) =>
   queryOptions<CertificateView, XhandlerAxiosError>({
-    queryKey: certificateKeys.detail(tenantId, companyId),
+    queryKey: certificateKeys.detail(domain, companyId),
     queryFn: async () =>
       (
         await getCertificate({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,
@@ -70,10 +70,10 @@ export const certificateQueryOptions = ({
 
 /** `GET …/certificate`: the active certificate (never its key). */
 export const useCertificateQuery = ({ companyId }: { companyId: string }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
-    ...certificateQueryOptions({ tenantId, companyId }),
-    enabled: !!tenantId && !!companyId,
+    ...certificateQueryOptions({ domain, companyId }),
+    enabled: !!domain && !!companyId,
   });
 };
 
@@ -91,7 +91,7 @@ export const useCertificateUploadMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<CertificateView, XhandlerAxiosError, ICertificateUpload>({
     // The variables carry the key and its password: drop them once unobserved.
@@ -99,16 +99,13 @@ export const useCertificateUploadMutation = (
     mutationFn: async ({ file, password }) =>
       (
         await uploadCertificate({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body: { file, password },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, variables) => {
-      queryClient.setQueryData(
-        certificateKeys.detail(tenantId, companyId),
-        data,
-      );
+      queryClient.setQueryData(certificateKeys.detail(domain, companyId), data);
       await options?.onSuccess?.(data, variables);
     },
     onError: options?.onError,

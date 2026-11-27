@@ -27,28 +27,27 @@ import type { ExportView } from "@app/client/xhandler";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import { UnauthorizedState } from "@app/components/UnauthorizedState";
 import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   exportParts,
   isExportStatus,
+  useDomainExitMutation,
   useExportCreateMutation,
   useExportPartDownloadMutation,
   useExportsListQuery,
-  useTenantExitMutation,
 } from "@app/queries/xhandler/exports";
-import { useMyTenantsQuery } from "@app/queries/xhandler/tenants";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { PAGINATION_LIST_STATE, toPageParams } from "@app/utils/listState";
@@ -70,16 +69,14 @@ const statusCell = (status: string | undefined): React.ReactNode => {
 };
 
 /**
- * The tenant's data exports (every document's XML, CDR, PDF and JSON, plus receptions) and
+ * The domain's data exports (every document's XML, CDR, PDF and JSON, plus receptions) and
  * leaving the platform, which needs a recent export (DESIGN.md §13).
  */
 export const ExportList: React.FC = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
-  const { data: tenants } = useMyTenantsQuery({});
-  const tenantName = tenants?.find((tenant) => tenant.id === tenantId)?.name;
+  const { can, disabledProps } = useDomainRole();
   const [isExitOpen, setIsExitOpen] = useState(false);
 
   const [pagination, setPagination] = usePersistentState({
@@ -122,15 +119,15 @@ export const ExportList: React.FC = () => {
   const downloadPart = useExportPartDownloadMutation({
     onError: errorToast("No se pudo descargar la parte"),
   });
-  const exitTenant = useTenantExitMutation({
+  const exitDomain = useDomainExitMutation({
     onSuccess: async (_data, { confirm_name }) => {
       addNotification({
         variant: "success",
-        title: `La organización ${confirm_name} dejó la plataforma`,
+        title: `El dominio ${confirm_name} dejó la plataforma`,
         description:
           "Sus datos se conservan el plazo legal y luego se eliminan.",
       });
-      await navigate({ to: "/organizaciones" });
+      await navigate({ to: "/dominios" });
     },
     onError: errorToast("No se pudo dejar la plataforma"),
   });
@@ -196,7 +193,7 @@ export const ExportList: React.FC = () => {
     emptyState: (
       <TableEmptyState
         title="No hay exportaciones"
-        body="Una exportación reúne los archivos de todos los comprobantes de la organización."
+        body="Una exportación reúne los archivos de todos los comprobantes del dominio."
       />
     ),
   });
@@ -213,12 +210,12 @@ export const ExportList: React.FC = () => {
   return (
     <>
       <DocumentTitle title="Exportaciones" />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Content component={ContentVariants.h1}>Exportaciones</Content>
         <Content component={ContentVariants.p}>
-          Descarga todos los comprobantes de la organización (XML, CDR, PDF y
-          JSON) y las recepciones, en archivos ZIP.
+          Descarga todos los comprobantes del dominio (XML, CDR, PDF y JSON) y
+          las recepciones, en archivos ZIP.
         </Content>
       </PageSection>
       <PageSection>
@@ -247,15 +244,15 @@ export const ExportList: React.FC = () => {
             <DataViewToolbar pagination={pager(PaginationVariant.bottom)} />
           </DataView>
         ) : (
-          <UnauthorizedState description="Necesitas el rol Administrador o superior para exportar los datos de la organización." />
+          <UnauthorizedState description="Necesitas el rol Administrador o superior para exportar los datos del dominio." />
         )}
       </PageSection>
       <PageSection>
         <Card>
           <CardTitle component="h2">Dejar la plataforma</CardTitle>
           <CardBody>
-            La organización deja de emitir y sus datos se eliminan al vencer el
-            plazo legal de conservación. Antes necesitas una exportación de los
+            El dominio deja de emitir y sus datos se eliminan al vencer el plazo
+            legal de conservación. Antes necesitas una exportación de los
             últimos 30 días que incluya todos los comprobantes, y ninguno puede
             estar esperando respuesta de SUNAT.
           </CardBody>
@@ -274,16 +271,16 @@ export const ExportList: React.FC = () => {
       <ConfirmActionModal
         isOpen={isExitOpen}
         title="¿Dejar la plataforma?"
-        body="La organización dejará de emitir comprobantes. No se puede deshacer."
+        body="El dominio dejará de emitir comprobantes. No se puede deshacer."
         confirmLabel="Dejar la plataforma"
         cancelLabel="Volver"
         titleIconVariant="warning"
-        confirmText={tenantName}
-        isConfirming={exitTenant.isPending}
+        // The exit asks for the domain's name, the one in the address
+        confirmText={domain}
+        isConfirming={exitDomain.isPending}
         onConfirm={() =>
-          tenantName &&
-          exitTenant.mutate(
-            { confirm_name: tenantName },
+          exitDomain.mutate(
+            { confirm_name: domain },
             { onSuccess: () => setIsExitOpen(false) },
           )
         }

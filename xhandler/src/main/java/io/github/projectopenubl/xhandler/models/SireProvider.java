@@ -9,8 +9,8 @@ import java.util.UUID;
 
 /**
  * Storage of SIRE (DESIGN.md §11.7): the periods of each company register, SUNAT's calendar and the
- * deadline notices. Every method joins the caller's transaction, which entered the tenant (the
- * calendar and the cross-tenant SECURITY DEFINER functions excepted).
+ * deadline notices. Every method joins the caller's transaction, which entered the domain (the
+ * calendar and the cross-domain SECURITY DEFINER functions excepted).
  */
 public interface SireProvider {
 
@@ -29,9 +29,9 @@ public interface SireProvider {
     record PeriodSummary(UUID id, String book, String period, String sunatEnv, String status, String detail, boolean proposalFile,
             boolean replacementFile, Instant createdAt, Instant updatedAt) {}
 
-    record PeriodToPoll(UUID tenantId, UUID periodId) {}
+    record PeriodToPoll(UUID domainId, UUID periodId) {}
 
-    record DeadlineDue(UUID tenantId, UUID companyId, String ruc, String period, LocalDate dueDate) {}
+    record DeadlineDue(UUID domainId, UUID companyId, String ruc, String period, LocalDate dueDate) {}
 
     /** {@code dueDate} as text ({@code yyyy-MM-dd}). */
     record CalendarEntry(String period, int rucLastDigit, String dueDate) {}
@@ -39,7 +39,7 @@ public interface SireProvider {
     // Periods
 
     /** Creates the period in {@code requested} unless it exists; returns how many rows were inserted. */
-    int addPeriod(UUID id, UUID tenantId, UUID companyId, String sunatEnv, String book, String period, String requestedBy);
+    int addPeriod(UUID id, UUID domainId, UUID companyId, String sunatEnv, String book, String period, String requestedBy);
 
     /** The period, locked until the transaction ends; it must exist. */
     PeriodState getPeriodStateForUpdate(UUID companyId, String sunatEnv, String book, String period);
@@ -79,16 +79,16 @@ public interface SireProvider {
     /** Claims the proposal request of a {@code requested} period (or a claim older than 10 minutes). */
     int claimProposal(UUID id, String claim);
 
-    /** Periods with a ticket to follow, every tenant (SECURITY DEFINER). */
+    /** Periods with a ticket to follow, every domain (SECURITY DEFINER). */
     List<PeriodToPoll> getPeriodsToPoll();
 
     // Deadlines and calendar
 
-    /** Sales registers due within 3 days that SUNAT hasn't accepted, every tenant (SECURITY DEFINER). */
+    /** Sales registers due within 3 days that SUNAT hasn't accepted, every domain (SECURITY DEFINER). */
     List<DeadlineDue> getDeadlinesDue();
 
     /** Records the deadline notice of a company and period; returns 0 if it was sent already. */
-    int addDeadlineNotice(UUID tenantId, UUID companyId, String period);
+    int addDeadlineNotice(UUID domainId, UUID companyId, String period);
 
     void putCalendarEntry(String period, int rucLastDigit, LocalDate dueDate);
 

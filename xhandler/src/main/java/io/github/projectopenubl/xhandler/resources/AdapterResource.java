@@ -18,8 +18,8 @@ import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.representations.idm.DocumentRepresentation;
 import io.github.projectopenubl.xhandler.managers.EmitManager;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -40,7 +40,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Inputs other than native JSON (DESIGN.md §5): UBL XML upload, SFS TXT, and tokens for the Nubefact-compatible API. */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}")
+@Path("/api/v1/domains/{domain}/companies/{companyId}")
 public class AdapterResource {
 
     private final CompanyManager companyManager;
@@ -50,14 +50,14 @@ public class AdapterResource {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final UblUploadManager ubl;
     private final EmitManager emit;
     private final AdapterTokenProvider adapterTokens;
     private final AuditManager auditor;
     private final tools.jackson.databind.ObjectMapper json;
 
-    public AdapterResource(TenantAccess access, UblUploadManager ubl, EmitManager emit, AdapterTokenProvider adapterTokens, AuditManager auditor,
+    public AdapterResource(DomainAccess access, UblUploadManager ubl, EmitManager emit, AdapterTokenProvider adapterTokens, AuditManager auditor,
             tools.jackson.databind.ObjectMapper json, CompanyManager companyManager) {
         this.companyManager = companyManager;
         this.access = access;
@@ -75,9 +75,10 @@ public class AdapterResource {
     @POST
     @Path("/documents/ubl")
     @Consumes({"application/xml", "text/xml"})
-    public Response uploadUbl(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public Response uploadUbl(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @HeaderParam("X-Correlation-Id") String correlationId, byte[] xml) {
-        DocumentRepresentation view = ubl.upload(tenantId, companyId, xml, correlationId == null ? UUID.randomUUID().toString() : correlationId);
+        UUID domainId = access.idOf(domainName);
+        DocumentRepresentation view = ubl.upload(domainId, companyId, xml, correlationId == null ? UUID.randomUUID().toString() : correlationId);
         return Response.status(201).entity(view).build();
     }
 
@@ -93,17 +94,18 @@ public class AdapterResource {
     @Operation(operationId = "emitSfsDocument")
     @POST
     @Path("/documents/sfs")
-    public Response sfs(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public Response sfs(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @HeaderParam("Idempotency-Key") String idempotencyKey, @Valid SfsRequestRepresentation request) {
+        UUID domainId = access.idOf(domainName);
         SfsAdapter.Converted converted = SfsAdapter.convert(request.fileName(), request.cab(), request.det());
         String ruc = QuarkusTransaction.requiringNew().call(() -> {
-            access.enter(tenantId, Role.OPERATOR);
+            access.enter(domainId, Role.OPERATOR);
             return companyManager.getCompany(companyId).getRuc();
         });
         if (!ruc.equals(converted.ruc())) {
             throw ApiException.invalid("invalid_document", "El RUC del archivo no es el de la empresa.", null);
         }
-        EmitManager.Emitted emitted = emit.emitNumbered(tenantId, companyId, idempotencyKey,
+        EmitManager.Emitted emitted = emit.emitNumbered(domainId, companyId, idempotencyKey,
                 new EmitRequestRepresentation(converted.document(), converted.serie(), null, Map.of("adapter", "sfs")), converted.numero(),
                 UUID.randomUUID().toString(), false);
         return Response.status(emitted.status()).entity(emitted.body()).build();
@@ -116,14 +118,15 @@ public class AdapterResource {
     @POST
     @Path("/adapter-tokens/nubefact")
     @Transactional
-    public Response createToken(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @Valid TokenRequestRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+    public Response createToken(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid TokenRequestRepresentation request) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompany(companyId);
         byte[] raw = new byte[24];
         RANDOM.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
         UUID id = Ids.newId();
-        adapterTokens.addNubefactToken(id, tenantId, company.getId(), Tokens.hash(token), request.label(), scope.actor().auditName());
+        adapterTokens.addNubefactToken(id, domainId, company.getId(), Tokens.hash(token), request.label(), scope.actor().auditName());
         auditor.record(scope, "adapter_token.created", "company", companyId, Map.of("kind", "nubefact", "label", request.label()));
         return Response.status(201).entity(new NubefactTokenRepresentation(id, token, "/api/v1/public/nubefact/" + company.getId())).build();
     }
@@ -133,8 +136,9 @@ public class AdapterResource {
     @jakarta.ws.rs.GET
     @Path("/adapter-tokens")
     @Transactional
-    public java.util.List<AdapterTokenRepresentation> listTokens(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        access.enter(tenantId, Role.ADMIN);
+    public java.util.List<AdapterTokenRepresentation> listTokens(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.ADMIN);
         companyManager.getCompany(companyId);
         return adapterTokens.getAdapterTokens(companyId).stream()
                 .map(t -> new AdapterTokenRepresentation(t.id(), t.kind(), t.label(), t.createdBy(), t.createdAt(), t.revokedAt())).toList();
@@ -146,9 +150,10 @@ public class AdapterResource {
     @DELETE
     @Path("/adapter-tokens/{tokenId}")
     @Transactional
-    public Response revokeToken(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public Response revokeToken(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("tokenId") UUID tokenId) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         if (!adapterTokens.revokeAdapterToken(tokenId, companyId)) {
             throw ApiException.notFound();
         }

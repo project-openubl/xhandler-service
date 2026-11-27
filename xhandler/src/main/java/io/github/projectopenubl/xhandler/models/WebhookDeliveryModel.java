@@ -6,9 +6,9 @@ import java.util.UUID;
 
 public interface WebhookDeliveryModel extends Model {
 
-    UUID getTenantId();
+    UUID getDomainId();
 
-    void setTenantId(UUID tenantId);
+    void setDomainId(UUID domainId);
 
     UUID getSubscriptionId();
 

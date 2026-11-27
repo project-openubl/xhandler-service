@@ -20,12 +20,12 @@ public class JpaAccessLinkProvider implements AccessLinkProvider {
     }
 
     @Override
-    public void addAccessLink(UUID id, UUID tenantId, UUID documentId, String tokenHash, Instant expiresAt) {
+    public void addAccessLink(UUID id, UUID domainId, UUID documentId, String tokenHash, Instant expiresAt) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.access_token (id, tenant_id, document_id, token_hash, expires_at)
-                        VALUES (:id, :tenant, :document, :hash, :expires)""")
+                        INSERT INTO xhandler.access_token (id, domain_id, document_id, token_hash, expires_at)
+                        VALUES (:id, :domain, :document, :hash, :expires)""")
                 .setParameter("id", id)
-                .setParameter("tenant", tenantId)
+                .setParameter("domain", domainId)
                 .setParameter("document", documentId)
                 .setParameter("hash", tokenHash)
                 .setParameter("expires", expiresAt)
@@ -35,7 +35,7 @@ public class JpaAccessLinkProvider implements AccessLinkProvider {
     @Override
     public Optional<LinkedDocument> getLinkedDocument(String tokenHash) {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT tenant_id, document_id FROM xhandler.access_token_document(:hash)")
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, document_id FROM xhandler.access_token_document(:hash)")
                 .setParameter("hash", tokenHash)
                 .getResultList();
         return rows.stream().findFirst().map(r -> new LinkedDocument((UUID) r[0], (UUID) r[1]));

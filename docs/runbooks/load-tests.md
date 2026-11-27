@@ -6,7 +6,7 @@ deployment), never against SUNAT beta or production. Scripts are in `hack/load/`
 ## 1. Sustained emit
 
 ```bash
-k6 run -e URL=$URL -e TOKEN=$TOKEN -e TENANT=$T -e COMPANY=$C -e RATE=85 -e DURATION=1h hack/load/emit.js
+k6 run -e URL=$URL -e TOKEN=$TOKEN -e DOMAIN=$DOMAIN -e COMPANY=$C -e RATE=85 -e DURATION=1h hack/load/emit.js
 ```
 
 Pass: p99 emit < 1.5 s, > 99.9% 201s, `xhandler_documents_pending` flat (SUNAT keeps up),

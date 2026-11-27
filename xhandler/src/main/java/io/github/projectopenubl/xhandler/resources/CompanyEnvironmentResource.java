@@ -24,8 +24,8 @@ import io.github.projectopenubl.xhandler.xml.EngineModels;
 import io.github.projectopenubl.xhandler.models.SigningKeyModel;
 import io.github.projectopenubl.xhandler.managers.CredentialManager;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
@@ -51,7 +51,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
  *   <li>The switch locks the company row: running emits finish first, new ones wait (§8 gate).
  * </ul>
  */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}")
+@Path("/api/v1/domains/{domain}/companies/{companyId}")
 public class CompanyEnvironmentResource {
 
     private final ModelToRepresentation modelToRepresentation;
@@ -72,13 +72,13 @@ public class CompanyEnvironmentResource {
 
     static final Set<String> SOL_ERRORS = Set.of("0101", "0102", "0103", "0104", "0105", "0106", "0110", "0111", "0112", "0113", "0154");
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final AuditManager auditor;
     private final CredentialManager credentials;
     private final Engine engine;
     private final io.github.projectopenubl.xhandler.files.FileStore files;
 
-    public CompanyEnvironmentResource(TenantAccess access, AuditManager auditor, CredentialManager credentials, Engine engine,
+    public CompanyEnvironmentResource(DomainAccess access, AuditManager auditor, CredentialManager credentials, Engine engine,
             io.github.projectopenubl.xhandler.files.FileStore files, CompanyProvider companyProvider, SigningKeyProvider signingKeyProvider, SeriesProvider seriesProvider, CompanyManager companyManager, CredentialProvider credentialProvider, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.credentialProvider = credentialProvider;
@@ -97,9 +97,10 @@ public class CompanyEnvironmentResource {
     @PUT
     @Path("/settings")
     @Transactional
-    public CompanyRepresentation settings(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public CompanyRepresentation settings(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid SettingsRepresentation settings) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (settings.nombreComercial() != null) {
             company.setNombreComercial(settings.nombreComercial().strip());
@@ -143,10 +144,11 @@ public class CompanyEnvironmentResource {
     @Path("/logo")
     @jakarta.ws.rs.Consumes({"image/png", "image/jpeg"})
     @Transactional
-    public CompanyRepresentation logo(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, byte[] image) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+    public CompanyRepresentation logo(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, byte[] image) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
-        company.setLogoRef(files.put(company.getTenantId(), LogoManager.normalize(image)).key());
+        company.setLogoRef(files.put(company.getDomainId(), LogoManager.normalize(image)).key());
         auditor.record(scope, "company.logo_changed", "company", companyId);
         return modelToRepresentation.toRepresentation(company);
     }
@@ -157,9 +159,10 @@ public class CompanyEnvironmentResource {
     @POST
     @Path("/environment")
     @Transactional
-    public CompanyRepresentation environment(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public CompanyRepresentation environment(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid EnvironmentChangeRepresentation change) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyProvider.getCompanyForUpdate(companyId).orElse(null);
         if (company == null || company.getDeletedAt() != null) {
             throw ApiException.notFound();
@@ -186,7 +189,7 @@ public class CompanyEnvironmentResource {
         for (DefaultSeries.Entry entry : DefaultSeries.ENTRIES) {
             if (!seriesProvider.seriesExists(company.getId(), target, entry.tipoComprobante(), entry.serie())) {
                 SeriesModel series = seriesProvider.newSeries(Ids.newId());
-                series.setTenantId(company.getTenantId());
+                series.setDomainId(company.getDomainId());
                 series.setCompanyId(company.getId());
                 series.setSunatEnv(target);
                 series.setTipoComprobante(entry.tipoComprobante());
@@ -199,7 +202,7 @@ public class CompanyEnvironmentResource {
             companyProvider.flush();
         } catch (PersistenceException e) {
             if (Constraints.violated(e).isPresent()) {
-                throw ApiException.conflict("ruc_claimed", "El RUC ya está verificado por otra cuenta en ese ambiente.");
+                throw ApiException.conflict("ruc_claimed", "El RUC ya está verificado por otro dominio en ese ambiente.");
             }
             throw e;
         }
@@ -215,12 +218,13 @@ public class CompanyEnvironmentResource {
     @Operation(operationId = "verifyCompany")
     @POST
     @Path("/verify")
-    public CompanyRepresentation verify(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
+    public CompanyRepresentation verify(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
         record Check(String ruc, EngineModels.Credentials credentials) {}
         Check check = QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enter(tenantId, Role.ADMIN);
+            DomainScope scope = access.enter(domainId, Role.ADMIN);
             CompanyModel company = companyManager.getCompany(companyId);
-            // Not a password-guessing oracle against SUNAT: failures per RUC, across tenants
+            // Not a password-guessing oracle against SUNAT: failures per RUC, across domains
             if (companyProvider.countRecentFailedVerifications(company.getRuc()) >= MAX_FAILURES_PER_HOUR) {
                 throw new ApiException(429, "too_many_attempts", "Demasiados intentos fallidos de verificación para este RUC. Intente en una hora.");
             }
@@ -241,7 +245,7 @@ public class CompanyEnvironmentResource {
         }
         if (answer.code() != null && SOL_ERRORS.contains(answer.code())) {
             QuarkusTransaction.requiringNew().run(() -> {
-                TenantScope scope = access.enter(tenantId, Role.ADMIN);
+                DomainScope scope = access.enter(domainId, Role.ADMIN);
                 companyProvider.recordFailedVerification(check.ruc());
                 auditor.record(scope, "company.ruc_verification_failed", "company", companyId, Map.of("ruc", check.ruc(), "code", answer.code()));
             });
@@ -251,7 +255,7 @@ public class CompanyEnvironmentResource {
             throw new ApiException(503, "sunat_unavailable", "SUNAT no respondió. Intente nuevamente.");
         }
         return QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enter(tenantId, Role.ADMIN);
+            DomainScope scope = access.enter(domainId, Role.ADMIN);
             CompanyModel company = companyManager.getCompanyForUpdate(companyId);
             if (company.getRucVerifiedAt() == null) {
                 company.setRucVerifiedAt(Instant.now());
@@ -259,7 +263,7 @@ public class CompanyEnvironmentResource {
                     companyProvider.flush();
                 } catch (PersistenceException e) {
                     if (Constraints.violated(e).isPresent()) {
-                        throw ApiException.conflict("ruc_claimed", "El RUC ya está verificado por otra cuenta.");
+                        throw ApiException.conflict("ruc_claimed", "El RUC ya está verificado por otro dominio.");
                     }
                     throw e;
                 }

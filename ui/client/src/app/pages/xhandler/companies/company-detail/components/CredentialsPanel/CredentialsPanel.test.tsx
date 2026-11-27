@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import {
   useCredentialSetMutation,
   useCredentialsListQuery,
@@ -12,8 +12,8 @@ import { CredentialsPanel } from "./CredentialsPanel";
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(() => ({ addNotification: vi.fn() })),
 }));
-vi.mock(import("@app/hooks/useTenantRole"), () => ({
-  useTenantRole: vi.fn(),
+vi.mock(import("@app/hooks/useDomainRole"), () => ({
+  useDomainRole: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/credentials"), () => ({
   CREDENTIAL_KINDS: ["sol", "gre", "sire", "smtp", "lookup"] as const,
@@ -22,7 +22,7 @@ vi.mock(import("@app/queries/xhandler/credentials"), () => ({
 }));
 
 const setUp = ({ canAdmin }: { canAdmin: boolean }) => {
-  vi.mocked(useTenantRole).mockReturnValue({
+  vi.mocked(useDomainRole).mockReturnValue({
     role: canAdmin ? "admin" : "viewer",
     can: () => canAdmin,
     disabledProps: () =>
@@ -32,7 +32,7 @@ const setUp = ({ canAdmin }: { canAdmin: boolean }) => {
             isAriaDisabled: true,
             tooltipProps: { content: "Necesitas el rol Administrador" },
           },
-  } as unknown as ReturnType<typeof useTenantRole>);
+  } as unknown as ReturnType<typeof useDomainRole>);
   vi.mocked(useCredentialsListQuery).mockReturnValue({
     data: [
       {

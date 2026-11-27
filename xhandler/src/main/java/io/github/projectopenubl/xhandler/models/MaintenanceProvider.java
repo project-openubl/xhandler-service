@@ -10,8 +10,8 @@ import java.util.UUID;
  */
 public interface MaintenanceProvider {
 
-    /** A document past its tenant's retention period. */
-    record ExpiredDocument(UUID tenantId, UUID documentId) {}
+    /** A document past its domain's retention period. */
+    record ExpiredDocument(UUID domainId, UUID documentId) {}
 
     /** Creates the partitions of document and document_event that {@code day} needs. */
     void ensurePartitions(LocalDate day);
@@ -22,8 +22,8 @@ public interface MaintenanceProvider {
     /** At most 500 documents whose retention period is over. */
     List<ExpiredDocument> getExpiredDocuments();
 
-    /** Deletes the tenant's documents with their events and links; returns the storage keys of their files. */
-    List<String> purgeDocuments(UUID tenantId, List<UUID> documentIds);
+    /** Deletes the domain's documents with their events and links; returns the storage keys of their files. */
+    List<String> purgeDocuments(UUID domainId, List<UUID> documentIds);
 
     /** Deletes at most {@code limit} drafts soft-deleted more than {@code days} days ago; returns how many. */
     int purgeDeletedDrafts(int days, int limit);

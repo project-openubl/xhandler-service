@@ -21,32 +21,32 @@ public class JpaPlatformProvider implements PlatformProvider {
     }
 
     @Override
-    public Optional<UUID> getDocumentTenant(UUID documentId) {
-        Object tenant = em.createNativeQuery("SELECT xhandler.document_tenant(:id)").setParameter("id", documentId).getSingleResult();
-        return Optional.ofNullable((UUID) tenant);
+    public Optional<UUID> getDocumentDomain(UUID documentId) {
+        Object domain = em.createNativeQuery("SELECT xhandler.document_domain(:id)").setParameter("id", documentId).getSingleResult();
+        return Optional.ofNullable((UUID) domain);
     }
 
 
-    private static final String TENANT_COLUMNS = "id, name, status, created_by, created_at, "
+    private static final String DOMAIN_COLUMNS = "id, name, description, status, created_by, created_at, "
             + "sending_paused, audit_hold, archive_plan, delete_after, companies";
 
     @Override
-    public List<TenantRow> getTenants(String query, int limit, int offset) {
+    public List<DomainRow> getDomains(String query, int limit, int offset) {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT " + TENANT_COLUMNS + " FROM xhandler.admin_tenants(:q, :l, :o)")
+        List<Object[]> rows = em.createNativeQuery("SELECT " + DOMAIN_COLUMNS + " FROM xhandler.admin_domains(:q, :l, :o)")
                 .setParameter("q", query == null ? "" : query).setParameter("l", limit).setParameter("o", offset).getResultList();
-        return rows.stream().map(JpaPlatformProvider::tenant).toList();
+        return rows.stream().map(JpaPlatformProvider::domain).toList();
     }
 
     @Override
-    public Optional<TenantRow> getTenant(UUID id) {
-        return getTenants(id.toString(), 1, 0).stream().filter(t -> t.id().equals(id)).findFirst();
+    public Optional<DomainRow> getDomain(UUID id) {
+        return getDomains(id.toString(), 1, 0).stream().filter(t -> t.id().equals(id)).findFirst();
     }
 
-    private static TenantRow tenant(Object[] r) {
-        return new TenantRow((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], Times.toInstant(r[4]),
-                Boolean.TRUE.equals(r[5]), Boolean.TRUE.equals(r[6]), Boolean.TRUE.equals(r[7]), Times.toInstant(r[8]),
-                ((Number) r[9]).longValue());
+    private static DomainRow domain(Object[] r) {
+        return new DomainRow((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4], Times.toInstant(r[5]),
+                Boolean.TRUE.equals(r[6]), Boolean.TRUE.equals(r[7]), Boolean.TRUE.equals(r[8]), Times.toInstant(r[9]),
+                ((Number) r[10]).longValue());
     }
 
     @Override

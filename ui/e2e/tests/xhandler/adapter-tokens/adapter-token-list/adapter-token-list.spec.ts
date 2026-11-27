@@ -8,7 +8,7 @@ test("creates a Nubefact token, shows it once and revokes it", async ({
   page,
 }) => {
   const company = await firstCompany(page);
-  test.skip(!company, "the e2e user's organization has no company");
+  test.skip(!company, "the e2e user's domain has no company");
 
   const tokens = new AdapterTokensPage(page);
   await tokens.goto(company!);

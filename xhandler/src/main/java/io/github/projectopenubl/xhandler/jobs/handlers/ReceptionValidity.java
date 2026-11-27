@@ -9,8 +9,8 @@ import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.managers.CredentialManager;
 import io.github.projectopenubl.xhandler.managers.PlatformCredentialManager;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.ReceptionProvider;
@@ -30,12 +30,12 @@ public class ReceptionValidity implements JobHandler {
     private final CompanyProvider companyProvider;
 
     private final ReceptionProvider receptionProvider;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final Engine engine;
     private final CredentialManager credentials;
     private final PlatformCredentialManager platformCredentials;
 
-    public ReceptionValidity(ReceptionProvider receptionProvider, TenantAccess access, Engine engine, CredentialManager credentials,
+    public ReceptionValidity(ReceptionProvider receptionProvider, DomainAccess access, Engine engine, CredentialManager credentials,
             PlatformCredentialManager platformCredentials, CompanyProvider companyProvider) {
         this.companyProvider = companyProvider;
         this.receptionProvider = receptionProvider;
@@ -56,23 +56,23 @@ public class ReceptionValidity implements JobHandler {
         int checked = 0;
         for (ReceptionProvider.DueReception d : due) {
             try {
-                if (check(d.tenantId(), d.receptionId())) {
+                if (check(d.domainId(), d.receptionId())) {
                     checked++;
                 }
             } catch (RuntimeException e) {
                 // One reception's failure doesn't stop the rest
                 org.jboss.logging.Logger.getLogger(ReceptionValidity.class).warnf("validity check of reception %s failed: %s", d.receptionId(), e.toString());
-                stamp(d.tenantId(), d.receptionId(), null);
+                stamp(d.domainId(), d.receptionId(), null);
             }
         }
         return Map.of("checked", checked, "due", due.size());
     }
 
     /** True when SUNAT answered definitively (valid, not found, voided, rejected). */
-    public boolean check(UUID tenantId, UUID receptionId) {
+    public boolean check(UUID domainId, UUID receptionId) {
         record Request(EngineModels.ValidityRequest request) {}
         Request request = QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enterAsPlatform(tenantId);
+            DomainScope scope = access.enterAsPlatform(domainId);
             ReceptionProvider.ValidityRow r = receptionProvider.getValidityRow(receptionId);
             CompanyModel company = companyProvider.getCompany(r.companyId()).orElse(null);
             if (r.fechaEmision() == null || r.total() == null) {
@@ -99,7 +99,7 @@ public class ReceptionValidity implements JobHandler {
         });
         if (request == null) {
             // Can't be checked now (no credential, no date or total): stamped, so it waits its turn
-            stamp(tenantId, receptionId, null);
+            stamp(domainId, receptionId, null);
             return false;
         }
         String state;
@@ -111,14 +111,14 @@ public class ReceptionValidity implements JobHandler {
         if ("not_delivered".equals(state)) {
             state = "unknown";
         }
-        stamp(tenantId, receptionId, state);
+        stamp(domainId, receptionId, state);
         return !"unknown".equals(state);
     }
 
     /** Records a check; a null state keeps the current one (the check couldn't be made). */
-    private void stamp(UUID tenantId, UUID receptionId, String state) {
+    private void stamp(UUID domainId, UUID receptionId, String state) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             receptionProvider.stampValidity(receptionId, state);
         });
     }

@@ -8,7 +8,7 @@ status: Accepted
 
 ## Context
 
-Most of the UI is for signed-in users of a tenant. Some pages are for anyone: the **buyer
+Most of the UI is for signed-in users of a domain. Some pages are for anyone: the **buyer
 portal**, opened from the capability link printed in a PDF's QR code or sent by email
 (`/p/documentos/<token>`, DESIGN.md §12). A buyer has no account, and a link must never bounce them
 to a login page. The same app serves both.

@@ -18,7 +18,7 @@ it).
 Put each scenario in the **cheapest layer that can prove it**:
 
 - **Component (Vitest)** — client-only behaviour with data mocked (labels, validation,
-  permission **gating** via `useSearchpePermissions` / `useTenantRole`).
+  permission **gating** via `useSearchpePermissions` / `useDomainRole`).
 - **E2E (`chromium`)** — the real UI against the real backends; **one representative journey
   per surface**. Role **enforcement** belongs to the backends' own tests.
 
@@ -53,7 +53,7 @@ Put each scenario in the **cheapest layer that can prove it**:
 ## Data and capabilities
 
 - The stack is real and shared: tests create what they need through the UI or the API and never
-  depend on fixed ids. `auth.setup.ts` (`ensureFixtures`) prepares an organization, a company on
+  depend on fixed ids. `auth.setup.ts` (`ensureFixtures`) prepares a domain, a company on
   the SUNAT fake with an issued document and a reception, and a webhook, so the specs run on a
   fresh stack; specs read what it guarantees instead of skipping without it. Other data
   the stack may lack (a padrón version) makes the test `test.skip(condition, "reason")`, never

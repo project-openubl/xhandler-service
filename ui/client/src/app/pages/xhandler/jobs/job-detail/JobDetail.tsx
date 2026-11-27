@@ -35,9 +35,9 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   documentIdOfResource,
   isJobCancelable,
@@ -62,9 +62,9 @@ interface IJobDetailProps {
  * error, refreshed while it can still change.
  */
 export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
 
   const { data: job } = useSuspenseJobDetailQuery({
@@ -102,8 +102,8 @@ export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
             <ListItem key={resource}>
               {documentId ? (
                 <Link
-                  to="/organizaciones/$tenantId/documentos/$documentId"
-                  params={{ tenantId, documentId }}
+                  to="/dominios/$domain/documentos/$documentId"
+                  params={{ domain, documentId }}
                 >
                   {resource}
                 </Link>
@@ -157,7 +157,7 @@ export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/trabajos" params={{ tenantId }}>
+            <Link to="/dominios/$domain/trabajos" params={{ domain }}>
               Trabajos
             </Link>
           </BreadcrumbItem>

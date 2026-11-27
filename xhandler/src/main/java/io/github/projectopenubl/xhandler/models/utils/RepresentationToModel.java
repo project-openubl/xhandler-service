@@ -2,13 +2,13 @@ package io.github.projectopenubl.xhandler.models.utils;
 
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.models.SeriesModel;
-import io.github.projectopenubl.xhandler.models.TenantMemberModel;
-import io.github.projectopenubl.xhandler.models.TenantModel;
+import io.github.projectopenubl.xhandler.models.DomainMemberModel;
+import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.models.WebhookSubscriptionModel;
 import io.github.projectopenubl.xhandler.representations.idm.AddMemberRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.CreateCompanyRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.CreateSeriesRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.CreateTenantRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.CreateDomainRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.CreateWebhookRepresentation;
 import jakarta.enterprise.context.ApplicationScoped;
 
@@ -16,8 +16,14 @@ import jakarta.enterprise.context.ApplicationScoped;
 @ApplicationScoped
 public class RepresentationToModel {
 
-    public void updateTenant(CreateTenantRepresentation rep, TenantModel tenant) {
-        tenant.setName(rep.name().strip());
+    public void updateDomain(CreateDomainRepresentation rep, DomainModel domain) {
+        domain.setName(rep.name());
+        domain.setDescription(description(rep.description()));
+    }
+
+    /** A domain description: stripped, blank as null. */
+    public static String description(String description) {
+        return description == null || description.isBlank() ? null : description.strip();
     }
 
     public void updateCompany(CreateCompanyRepresentation rep, CompanyModel company) {
@@ -33,7 +39,7 @@ public class RepresentationToModel {
         series.setNextNumber(rep.nextNumber() == null ? 1 : rep.nextNumber());
     }
 
-    public void updateTenantMember(AddMemberRepresentation rep, TenantMemberModel member) {
+    public void updateDomainMember(AddMemberRepresentation rep, DomainMemberModel member) {
         member.setKind(rep.kind());
         member.setSubject(rep.subject().strip());
         member.setRole(rep.role());

@@ -19,8 +19,8 @@ import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.managers.IdempotencyManager;
 import io.github.projectopenubl.xhandler.keys.SecretBox;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.DELETE;
@@ -47,7 +47,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Webhook subscriptions, delivery logs, redelivery and test events (DESIGN.md §12, §26.2). The
  * signing secret is returned once, at creation.
  */
-@Path("/api/v1/tenants/{tenantId}/webhooks")
+@Path("/api/v1/domains/{domain}/webhooks")
 public class WebhookResource {
 
     private final RepresentationToModel representationToModel;
@@ -64,14 +64,14 @@ public class WebhookResource {
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final SecretBox box;
     private final Egress egress;
     private final WebhookEvents events;
     private final AuditManager auditor;
     private final IdempotencyManager idempotency;
 
-    public WebhookResource(TenantAccess access, SecretBox box, Egress egress, WebhookEvents events, AuditManager auditor,
+    public WebhookResource(DomainAccess access, SecretBox box, Egress egress, WebhookEvents events, AuditManager auditor,
             IdempotencyManager idempotency, WebhookDeliveryProvider webhookDeliveryProvider, WebhookSubscriptionProvider webhookSubscriptionProvider, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel) {
         this.representationToModel = representationToModel;
         this.modelToRepresentation = modelToRepresentation;
@@ -92,16 +92,17 @@ public class WebhookResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createWebhook")
     @POST
-    public Response create(@PathParam("tenantId") UUID tenantId, @HeaderParam("Idempotency-Key") String idempotencyKey,
+    public Response create(@PathParam("domain") String domainName, @HeaderParam("Idempotency-Key") String idempotencyKey,
             @Valid CreateWebhookRepresentation request) {
-        return idempotency.create(tenantId, Role.ADMIN, idempotencyKey, idempotency.hash("webhook", tenantId, request), () -> {
-            TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        return idempotency.create(domainId, Role.ADMIN, idempotencyKey, idempotency.hash("webhook", domainId, request), () -> {
+            DomainScope scope = access.enter(domainId, Role.ADMIN);
             egress.check(request.url());
             byte[] raw = new byte[32];
             RANDOM.nextBytes(raw);
             String secret = "whsec_" + Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
             WebhookSubscriptionModel subscription = webhookSubscriptionProvider.newWebhookSubscription(Ids.newId());
-            subscription.setTenantId(tenantId);
+            subscription.setDomainId(domainId);
             representationToModel.updateWebhookSubscription(request, subscription);
             subscription.seal(box.seal(secret.getBytes(StandardCharsets.UTF_8), subscription.context()));
             subscription.setCreatedAt(Instant.now());
@@ -115,8 +116,9 @@ public class WebhookResource {
     @Operation(operationId = "listWebhooks")
     @GET
     @Transactional
-    public List<WebhookRepresentation> list(@PathParam("tenantId") UUID tenantId) {
-        access.enter(tenantId, Role.VIEWER);
+    public List<WebhookRepresentation> list(@PathParam("domain") String domainName) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         List<WebhookSubscriptionModel> subscriptions = webhookSubscriptionProvider.getWebhookSubscriptions();
         return subscriptions.stream().map(s -> modelToRepresentation.toRepresentation(s, null)).toList();
     }
@@ -125,8 +127,9 @@ public class WebhookResource {
     @GET
     @Path("/{webhookId}")
     @Transactional
-    public WebhookRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("webhookId") UUID webhookId) {
-        access.enter(tenantId, Role.VIEWER);
+    public WebhookRepresentation get(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         return modelToRepresentation.toRepresentation(find(webhookId), null);
     }
 
@@ -135,8 +138,9 @@ public class WebhookResource {
     @DELETE
     @Path("/{webhookId}")
     @Transactional
-    public Response delete(@PathParam("tenantId") UUID tenantId, @PathParam("webhookId") UUID webhookId) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+    public Response delete(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         WebhookSubscriptionModel subscription = find(webhookId);
         subscription.setDeletedAt(Instant.now());
         subscription.setActive(false);
@@ -149,15 +153,16 @@ public class WebhookResource {
     @POST
     @Path("/{webhookId}/test")
     @Transactional
-    public DeliveryRepresentation test(@PathParam("tenantId") UUID tenantId, @PathParam("webhookId") UUID webhookId) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+    public DeliveryRepresentation test(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         WebhookSubscriptionModel subscription = find(webhookId);
         auditor.record(scope, "webhook.test_sent", "webhook", webhookId);
         Map<String, Object> event = Map.of("specversion", "1.0", "id", Ids.newId().toString(), "source", WebhookEvents.SOURCE,
                 "type", "webhook.test", "subject", "xh:webhook:" + webhookId, "time", Instant.now().toString(),
                 "datacontenttype", "application/json", "data", Map.of("message", "Evento de prueba de xhandler"));
         WebhookDeliveryModel delivery = webhookDeliveryProvider.newWebhookDelivery(Ids.newId());
-        delivery.setTenantId(tenantId);
+        delivery.setDomainId(domainId);
         delivery.setSubscriptionId(subscription.getId());
         delivery.setEventId(UUID.fromString((String) event.get("id")));
         delivery.setEventType("webhook.test");
@@ -173,9 +178,10 @@ public class WebhookResource {
     @GET
     @Path("/{webhookId}/deliveries")
     @Transactional
-    public PageRepresentation<DeliveryRepresentation> deliveries(@PathParam("tenantId") UUID tenantId, @PathParam("webhookId") UUID webhookId,
+    public PageRepresentation<DeliveryRepresentation> deliveries(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId,
             @QueryParam("status") String status, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         find(webhookId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -187,9 +193,10 @@ public class WebhookResource {
     @POST
     @Path("/{webhookId}/deliveries/{deliveryId}/redeliver")
     @Transactional
-    public DeliveryRepresentation redeliver(@PathParam("tenantId") UUID tenantId, @PathParam("webhookId") UUID webhookId,
+    public DeliveryRepresentation redeliver(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId,
             @PathParam("deliveryId") UUID deliveryId) {
-        TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.OPERATOR);
         WebhookDeliveryModel delivery = webhookDeliveryProvider.getWebhookDeliveryForUpdate(deliveryId).orElse(null);
         if (delivery == null || !delivery.getSubscriptionId().equals(webhookId)) {
             throw ApiException.notFound();

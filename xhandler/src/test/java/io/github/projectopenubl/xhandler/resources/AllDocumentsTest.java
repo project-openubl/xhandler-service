@@ -1,10 +1,12 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import io.github.projectopenubl.xhandler.jobs.handlers.BoletaSummaryFallback;
 import io.github.projectopenubl.xhandler.utils.Deadlines;
 
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.Reply;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.sendAnswer;
 import static org.awaitility.Awaitility.await;
@@ -48,15 +50,15 @@ class AllDocumentsTest {
     @Inject
     TestDocuments docs;
 
-    UUID tenant;
+    UUID domain;
     UUID company;
     String base;
 
     @BeforeEach
     void setUp() {
-        tenant = tenantOf("alice");
-        company = companies.verified(tenant, "fake");
-        base = "/api/v1/tenants/" + tenant;
+        domain = domainOf("alice");
+        company = companies.verified(domain, "fake");
+        base = "/api/v1/domains/" + nameOf(domain);
     }
 
     @AfterEach
@@ -149,7 +151,7 @@ class AllDocumentsTest {
         as("alice").body(Map.of("motivo", "x")).post(base + "/documents/" + undelivered + "/void").then().statusCode(409)
                 .body("kind", equalTo("delivered_use_credit_note"));
 
-        String old = docs.pending(tenant, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
+        String old = docs.pending(domain, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
             d.setStatus("accepted");
             d.setNextAttemptAt(null);
             d.setFechaEmision(Deadlines.todayInLima().minusDays(8));
@@ -193,7 +195,7 @@ class AllDocumentsTest {
     @Test
     void the_voiding_window_includes_the_seventh_day() {
         summariesByTicket(null);
-        String day7 = docs.pending(tenant, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
+        String day7 = docs.pending(domain, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
             d.setStatus("accepted");
             d.setNextAttemptAt(null);
             d.setFechaEmision(Deadlines.todayInLima().minusDays(7));
@@ -224,7 +226,7 @@ class AllDocumentsTest {
     @Test
     void guias_go_to_sunat_production_with_the_gre_api_client() throws Exception {
         String ruc = io.github.projectopenubl.xhandler.Api.randomRuc();
-        UUID production = companies.verified(tenant, "production", ruc);
+        UUID production = companies.verified(domain, "production", ruc);
         java.io.File pfx = io.github.projectopenubl.xhandler.keys.TestCertificates.generate(ruc);
         io.restassured.RestAssured.given().auth().oauth2(new io.quarkus.test.keycloak.client.KeycloakTestClient().getAccessToken("alice"))
                 .multiPart("file", pfx, "application/x-pkcs12").multiPart("password", io.github.projectopenubl.xhandler.keys.TestCertificates.PASSWORD)
@@ -272,7 +274,7 @@ class AllDocumentsTest {
         String rc = (String) get(boleta).get("summary_document_id");
         // The lost ticket makes the RC ambiguous; skip the 2-minute wait before resolving
         await().atMost(WAIT).until(() -> "unknown".equals(get(rc).get("status")));
-        docs.dueNow(tenant, UUID.fromString(rc));
+        docs.dueNow(domain, UUID.fromString(rc));
 
         await().atMost(WAIT).until(() -> "accepted".equals(get(boleta).get("status")));
         Map<String, Object> summary = get(rc);

@@ -1,14 +1,14 @@
 package io.github.projectopenubl.xhandler.resources;
 
-import io.github.projectopenubl.xhandler.representations.idm.DomainRequestRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.SenderDomainRequestRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.SenderDomainRepresentation;
 import io.github.projectopenubl.xhandler.models.EmailProvider;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -31,65 +31,68 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
- * A tenant's own sender domain (DESIGN.md §26.5): proven with a DNS TXT record
+ * A domain's own sender domain (DESIGN.md §26.5): proven with a DNS TXT record
  * {@code _xhandler.<domain> TXT "xhandler-verification=<token>"}. The DKIM and SPF records for the
- * platform's mail provider come with the provider setup; verification only proves the domain is
- * the tenant's, so mail may be sent as it.
+ * platform's mail provider come with the provider setup; verification only proves the domain
+ * belongs to the domain, so mail may be sent as it.
  */
-@Path("/api/v1/tenants/{tenantId}/sender-domains")
+@Path("/api/v1/domains/{domain}/sender-domains")
 public class SenderDomainResource {
 
 
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final EmailProvider emailProvider;
     private final AuditManager auditor;
 
-    public SenderDomainResource(TenantAccess access, EmailProvider emailProvider, AuditManager auditor) {
+    public SenderDomainResource(DomainAccess access, EmailProvider emailProvider, AuditManager auditor) {
         this.access = access;
         this.emailProvider = emailProvider;
         this.auditor = auditor;
     }
 
     @APIResponse(responseCode = "201", description = "Dominio agregado (o el existente).",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SenderDomainRepresentation.class)))
     @Operation(operationId = "addSenderDomain")
     @POST
     @Transactional
-    public Response add(@PathParam("tenantId") UUID tenantId, @Valid DomainRequestRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+    public Response add(@PathParam("domain") String domainName, @Valid SenderDomainRequestRepresentation request) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         byte[] raw = new byte[16];
         RANDOM.nextBytes(raw);
-        String domain = request.domain().toLowerCase(java.util.Locale.ROOT);
+        String senderDomain = request.domain().toLowerCase(java.util.Locale.ROOT);
         UUID id = Ids.newId();
-        emailProvider.addSenderDomain(id, tenantId, domain, HexFormat.of().formatHex(raw));
-        auditor.record(scope, "sender_domain.added", "sender_domain", domain);
-        return Response.status(201).entity(find(domain)).build();
+        emailProvider.addSenderDomain(id, domainId, senderDomain, HexFormat.of().formatHex(raw));
+        auditor.record(scope, "sender_domain.added", "sender_domain", senderDomain);
+        return Response.status(201).entity(find(senderDomain)).build();
     }
 
     @Operation(operationId = "listSenderDomains")
     @GET
     @Transactional
-    public List<DomainRepresentation> list(@PathParam("tenantId") UUID tenantId) {
-        access.enter(tenantId, Role.VIEWER);
+    public List<SenderDomainRepresentation> list(@PathParam("domain") String domainName) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         return emailProvider.getSenderDomains().stream().map(SenderDomainResource::view).toList();
     }
 
     @Operation(operationId = "verifySenderDomain")
     @POST
-    @Path("/{domain}/verify")
-    public DomainRepresentation verify(@PathParam("tenantId") UUID tenantId, @PathParam("domain") String domain) {
-        DomainRepresentation pending = QuarkusTransaction.requiringNew().call(() -> {
-            access.enter(tenantId, Role.ADMIN);
-            return find(domain.toLowerCase(java.util.Locale.ROOT));
+    @Path("/{senderDomain}/verify")
+    public SenderDomainRepresentation verify(@PathParam("domain") String domainName, @PathParam("senderDomain") String senderDomain) {
+        UUID domainId = access.idOf(domainName);
+        SenderDomainRepresentation pending = QuarkusTransaction.requiringNew().call(() -> {
+            access.enter(domainId, Role.ADMIN);
+            return find(senderDomain.toLowerCase(java.util.Locale.ROOT));
         });
         if (!txtRecords(pending.txtName()).contains(pending.txtValue())) {
             throw ApiException.conflict("dns_record_missing", "No se encontró el registro TXT " + pending.txtName() + " con el valor indicado.");
         }
         return QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enter(tenantId, Role.ADMIN);
+            DomainScope scope = access.enter(domainId, Role.ADMIN);
             emailProvider.markSenderDomainVerified(pending.domain());
             auditor.record(scope, "sender_domain.verified", "sender_domain", pending.domain());
             return find(pending.domain());
@@ -114,12 +117,12 @@ public class SenderDomainResource {
         }
     }
 
-    private DomainRepresentation find(String domain) {
-        return emailProvider.getSenderDomain(domain).map(SenderDomainResource::view).orElseThrow(ApiException::notFound);
+    private SenderDomainRepresentation find(String senderDomain) {
+        return emailProvider.getSenderDomain(senderDomain).map(SenderDomainResource::view).orElseThrow(ApiException::notFound);
     }
 
-    static DomainRepresentation view(EmailProvider.SenderDomain r) {
-        String domain = r.domain();
-        return new DomainRepresentation(r.id(), domain, "_xhandler." + domain, "xhandler-verification=" + r.verificationToken(), r.verifiedAt());
+    static SenderDomainRepresentation view(EmailProvider.SenderDomain r) {
+        String senderDomain = r.domain();
+        return new SenderDomainRepresentation(r.id(), senderDomain, "_xhandler." + senderDomain, "xhandler-verification=" + r.verificationToken(), r.verifiedAt());
     }
 }

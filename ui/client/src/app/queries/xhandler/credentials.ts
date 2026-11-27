@@ -19,7 +19,7 @@ import {
   type SmtpCredentials,
   type SolCredentials,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
@@ -56,23 +56,23 @@ export type CredentialWrite = {
 
 export const credentialKeys = {
   all: () => [CredentialsQueryKey] as const,
-  list: (tenantId: string, companyId: string) =>
-    [...credentialKeys.all(), tenantId, companyId, "list"] as const,
+  list: (domain: string, companyId: string) =>
+    [...credentialKeys.all(), domain, companyId, "list"] as const,
 };
 
 export const credentialsListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
 }) =>
   queryOptions<CredentialView[], XhandlerAxiosError>({
-    queryKey: credentialKeys.list(tenantId, companyId),
+    queryKey: credentialKeys.list(domain, companyId),
     queryFn: async () =>
       (
         await listCredentials({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,
@@ -87,23 +87,23 @@ export const useCredentialsListQuery = ({
 }: {
   companyId: string;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
-    ...credentialsListQueryOptions({ tenantId, companyId }),
-    enabled: !!tenantId && !!companyId,
+    ...credentialsListQueryOptions({ domain, companyId }),
+    enabled: !!domain && !!companyId,
   });
 };
 
 const writeCredential = async ({
-  tenantId,
+  domain,
   companyId,
   write,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   write: CredentialWrite;
 }): Promise<CredentialView> => {
-  const path = { tenantId, companyId };
+  const path = { domain, companyId };
   switch (write.kind) {
     case "sol":
       return (
@@ -141,15 +141,15 @@ export const useCredentialSetMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<CredentialView, XhandlerAxiosError, CredentialWrite>({
     // The variables carry the secret: drop the mutation from the cache once unobserved.
     gcTime: 0,
-    mutationFn: (write) => writeCredential({ tenantId, companyId, write }),
+    mutationFn: (write) => writeCredential({ domain, companyId, write }),
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: credentialKeys.list(tenantId, companyId),
+        queryKey: credentialKeys.list(domain, companyId),
       });
       await options?.onSuccess?.(data, variables);
     },

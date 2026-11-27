@@ -21,7 +21,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 /**
  * Platform status (DESIGN.md §15), like Pulp's: versions, online workers per role, database,
  * storage and key vault health, and queue depth. Public (rate limited at the gateway), and free of
- * tenant data and pod names.
+ * domain data and pod names.
  */
 @Path("/api/v1/status")
 public class StatusResource {

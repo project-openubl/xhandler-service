@@ -9,23 +9,23 @@ import {
 import {
   createExport,
   downloadExportPart,
+  exitDomain,
+  type ExitDomainResponses,
   type ExitRequest,
-  exitTenant,
-  type ExitTenantResponses,
   type ExportView,
   listExports,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import { downloadFile } from "../utils/fileDownload";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
+import { domainKeys } from "./domains";
 import { jobKeys } from "./jobs";
-import { tenantKeys } from "./tenants";
 
 export const ExportsQueryKey = "exports";
 
-/** `tenant_export.status` (migration V22). */
+/** `domain_export.status` (migration V22). */
 export const EXPORT_STATUSES = ["pending", "done", "failed"] as const;
 
 export type ExportStatus = (typeof EXPORT_STATUSES)[number];
@@ -41,7 +41,7 @@ export interface IExportPart {
   documents: number | undefined;
 }
 
-/** The parts to download, the index (`indice.zip`) first, as `TenantExit.Export` writes them. */
+/** The parts to download, the index (`indice.zip`) first, as `DomainExit.Export` writes them. */
 export const exportParts = (exportView: ExportView): IExportPart[] =>
   (exportView.parts ?? []).map((part, index) => ({
     index,
@@ -52,7 +52,7 @@ export const exportParts = (exportView: ExportView): IExportPart[] =>
 
 export const exportKeys = {
   all: () => [ExportsQueryKey] as const,
-  list: (tenantId: string) => [...exportKeys.all(), tenantId, "list"] as const,
+  list: (domain: string) => [...exportKeys.all(), domain, "list"] as const,
 };
 
 type ExportListOptions = Omit<
@@ -60,19 +60,19 @@ type ExportListOptions = Omit<
   "queryKey" | "queryFn"
 >;
 
-/** `GET /exports`: the tenant's latest 20 exports, unpaged by the API. */
+/** `GET /exports`: the domain's latest 20 exports, unpaged by the API. */
 export const exportsListQueryOptions = ({
-  tenantId,
+  domain,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   options?: ExportListOptions;
 }) =>
   queryOptions<ExportView[], XhandlerAxiosError>({
     ...options,
-    queryKey: exportKeys.list(tenantId),
+    queryKey: exportKeys.list(domain),
     queryFn: async () =>
-      (await listExports({ path: { tenantId }, throwOnError: true })).data,
+      (await listExports({ path: { domain }, throwOnError: true })).data,
   });
 
 export const useExportsListQuery = ({
@@ -80,30 +80,30 @@ export const useExportsListQuery = ({
 }: {
   options?: ExportListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(exportsListQueryOptions({ tenantId, options }));
+  const domain = useSelectedDomain();
+  return useQuery(exportsListQueryOptions({ domain, options }));
 };
 
 /** `POST /exports`: `202`, a job builds the ZIPs; one at a time (409 `export_in_progress`). */
 export const useExportCreateMutation = (
   options?: IMutationCallbacks<ExportView, string, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<ExportView, XhandlerAxiosError, string>({
     mutationFn: async (idempotencyKey) =>
       (
         await createExport({
-          path: { tenantId },
+          path: { domain },
           headers: { "Idempotency-Key": idempotencyKey },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, idempotencyKey) => {
       await queryClient.invalidateQueries({
-        queryKey: exportKeys.list(tenantId),
+        queryKey: exportKeys.list(domain),
       });
-      void queryClient.invalidateQueries({ queryKey: jobKeys.list(tenantId) });
+      void queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
       await options?.onSuccess?.(data, idempotencyKey);
     },
     onError: options?.onError,
@@ -119,13 +119,13 @@ export interface IExportPartVariables {
 export const useExportPartDownloadMutation = (
   options?: IMutationCallbacks<void, IExportPartVariables, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useMutation<void, XhandlerAxiosError, IExportPartVariables>({
     mutationFn: ({ exportId, part }) =>
       downloadFile({
         request: () =>
           downloadExportPart({
-            path: { tenantId, exportId, index: part.index },
+            path: { domain, exportId, index: part.index },
             throwOnError: true,
           }),
         fallbackName: part.name,
@@ -135,26 +135,26 @@ export const useExportPartDownloadMutation = (
   });
 };
 
-export type ExitTenantResult = ExitTenantResponses[200];
+export type ExitDomainResult = ExitDomainResponses[200];
 
 /**
- * `POST /exit` (owner): the organization leaves the platform. The service refuses while
+ * `POST /exit` (owner): the domain leaves the platform. The service refuses while
  * documents wait for SUNAT or without a recent export covering every document.
  */
-export const useTenantExitMutation = (
+export const useDomainExitMutation = (
   options?: IMutationCallbacks<
-    ExitTenantResult,
+    ExitDomainResult,
     ExitRequest,
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
-  return useMutation<ExitTenantResult, XhandlerAxiosError, ExitRequest>({
+  return useMutation<ExitDomainResult, XhandlerAxiosError, ExitRequest>({
     mutationFn: async (body) =>
-      (await exitTenant({ path: { tenantId }, body, throwOnError: true })).data,
+      (await exitDomain({ path: { domain }, body, throwOnError: true })).data,
     onSuccess: async (data, body) => {
-      await queryClient.invalidateQueries({ queryKey: tenantKeys.all() });
+      await queryClient.invalidateQueries({ queryKey: domainKeys.all() });
       await options?.onSuccess?.(data, body);
     },
     onError: options?.onError,

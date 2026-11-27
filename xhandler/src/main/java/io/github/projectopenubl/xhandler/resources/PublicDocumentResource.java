@@ -14,7 +14,7 @@ import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
@@ -47,11 +47,11 @@ public class PublicDocumentResource {
 
 
     private final AccessLinkManager links;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final FileStore files;
     private final io.github.projectopenubl.xhandler.pdf.DocumentPdf pdf;
 
-    public PublicDocumentResource(AccessLinkManager links, TenantAccess access, FileStore files,
+    public PublicDocumentResource(AccessLinkManager links, DomainAccess access, FileStore files,
             io.github.projectopenubl.xhandler.pdf.DocumentPdf pdf, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentFileProvider documentFileProvider, DocumentProvider documentProvider) {
         this.documentProvider = documentProvider;
         this.documentFileProvider = documentFileProvider;
@@ -117,7 +117,7 @@ public class PublicDocumentResource {
 
     private DocumentModel open(String token) {
         AccessLinkManager.Resolved resolved = links.resolve(token).orElseThrow(ApiException::notFound);
-        access.enterAsPlatform(resolved.tenantId());
+        access.enterAsPlatform(resolved.domainId());
         DocumentModel doc = documentProvider.getDocument(resolved.documentId()).orElse(null);
         if (doc == null) {
             throw ApiException.notFound();
@@ -128,7 +128,7 @@ public class PublicDocumentResource {
     /** First download by the buyer: the document counts as delivered (voiding is then refused, §9.3). */
     private void markDelivered(java.util.UUID documentId) {
         DocumentModel doc = documentProvider.getDocumentForUpdate(documentId).orElse(null);
-        documentProvider.addPortalDelivery(Ids.newId(), doc.getTenantId(), doc.getId());
+        documentProvider.addPortalDelivery(Ids.newId(), doc.getDomainId(), doc.getId());
         if (doc.getDeliveredAt() == null) {
             doc.setDeliveredAt(Instant.now());
             doc.setDeliveredSource("service");

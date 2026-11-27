@@ -10,7 +10,7 @@ import PathMissingIcon from "@patternfly/react-icons/dist/esm/icons/path-missing
 import { FullPageEmptyState } from "@app/components/FullPageEmptyState";
 import { isForbiddenError, isNotFoundError } from "@app/utils/isHttpError";
 
-/** Shared route `errorComponent` for detail pages: 403 / 404 / generic states (foreign and unknown tenants are both 404). */
+/** Shared route `errorComponent` for detail pages: 403 / 404 / generic states (foreign and unknown domains are both 404). */
 export const DetailRouteError: React.FC<ErrorComponentProps> = ({ error }) => {
   if (isForbiddenError(error)) {
     return (

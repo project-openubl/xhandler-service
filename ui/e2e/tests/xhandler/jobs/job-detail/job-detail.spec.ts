@@ -3,14 +3,14 @@ import { JobsPage } from "@support/pom/pages";
 
 test("opens a job from Trabajos with its state, times and resources", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   // The setup issued a document: at least its send attempt ran as a job.
   const jobs = new JobsPage(page);
-  await jobs.goto(tenantId!);
+  await jobs.goto(domain!);
   await jobs.expectLoaded();
   const first = jobs.table.getByRole("link").first();
   const name = await first.innerText();
@@ -27,12 +27,12 @@ test("opens a job from Trabajos with its state, times and resources", async ({
   await jobs.expectLoaded();
 });
 
-test("an unknown job is a 404 page", async ({ page, tenantsPage }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+test("an unknown job is a 404 page", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   await page.goto(
-    `/organizaciones/${tenantId}/trabajos/00000000-0000-0000-0000-000000000000`,
+    `/dominios/${domain}/trabajos/00000000-0000-0000-0000-000000000000`,
   );
   await expect(
     page.getByRole("heading", { name: "404: La página no existe" }),

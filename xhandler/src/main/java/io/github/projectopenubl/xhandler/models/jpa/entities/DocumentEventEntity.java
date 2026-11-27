@@ -17,7 +17,7 @@ public class DocumentEventEntity extends PanacheEntityBase {
     private UUID id;
 
     private Instant at;
-    private UUID tenantId;
+    private UUID domainId;
     private UUID documentId;
     private String status;
     private Integer code;
@@ -42,12 +42,12 @@ public class DocumentEventEntity extends PanacheEntityBase {
         this.at = at;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public UUID getDocumentId() {

@@ -1,7 +1,7 @@
 # Webhooks
 
 ```bash
-curl -X POST https://api.ejemplo.pe/api/v1/tenants/$T/webhooks -H "Authorization: Bearer $TOKEN" \
+curl -X POST https://api.ejemplo.pe/api/v1/domains/$DOMAIN/webhooks -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"url": "https://mi-erp.pe/xhandler", "events": ["document.*"]}'
 ```
 
@@ -18,7 +18,7 @@ Cada evento es un CloudEvent (`application/cloudevents+json`): `document.accepte
 import hmac, hashlib, time
 def valido(cuerpo: bytes, cabecera: str, secreto: str) -> bool:
     t, v1 = (p.split("=", 1)[1] for p in cabecera.split(","))
-    esperado = hmac.new(secreto.encode(), f"{t}.".encode() + cuerpo, hashlib.sha256).hexdigest()
+    esperado = hmac.new(secreto.encode(), f"{domain}.".encode() + cuerpo, hashlib.sha256).hexdigest()
     return hmac.compare_digest(esperado, v1) and abs(time.time() - int(t)) < 300
 ```
 

@@ -1,7 +1,7 @@
 // Emit load (DESIGN.md §25): documents per second through POST /documents, against a company in
 // the "fake" environment (the SUNAT fake answers). Every request has its own Idempotency-Key.
 //
-//   k6 run -e URL=https://staging.example -e TOKEN=$TOKEN -e TENANT=... -e COMPANY=... \
+//   k6 run -e URL=https://staging.example -e TOKEN=$TOKEN -e DOMAIN=<domain name> -e COMPANY=<company id> \
 //          -e RATE=85 -e DURATION=30m hack/load/emit.js
 //
 // RATE is documents/second (§25: ~83/s sustained, bursts of 5,000/minute).
@@ -10,7 +10,7 @@ import { check } from 'k6';
 import { uuidv4 } from 'https://jslib.k6.io/k6-utils/1.4.0/index.js';
 
 const URL = __ENV.URL || 'http://localhost:8080';
-const base = `${URL}/api/v1/tenants/${__ENV.TENANT}/companies/${__ENV.COMPANY}/documents`;
+const base = `${URL}/api/v1/domains/${__ENV.DOMAIN}/companies/${__ENV.COMPANY}/documents`;
 
 export const options = {
   scenarios: {

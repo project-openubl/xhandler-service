@@ -24,7 +24,7 @@ import {
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { DROPDOWN_PAGE_SIZE } from "@app/constants";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
 import { useCompaniesListQuery } from "@app/queries/xhandler/companies";
 import {
@@ -108,14 +108,14 @@ const FileField: React.FC<{
 
 const DocumentUploadForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const formId = useId();
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [jsonFilename, setJsonFilename] = useState("");
 
-  // Few companies per tenant: the first page fills the picker (no name filter in the API).
+  // Few companies per domain: the first page fills the picker (no name filter in the API).
   const { data: companies, isLoading } = useCompaniesListQuery({
     params: { limit: DROPDOWN_PAGE_SIZE, offset: 0 },
   });
@@ -138,8 +138,8 @@ const DocumentUploadForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       onClose();
       if (document.id) {
         void navigate({
-          to: "/organizaciones/$tenantId/documentos/$documentId",
-          params: { tenantId, documentId: document.id },
+          to: "/dominios/$domain/documentos/$documentId",
+          params: { domain, documentId: document.id },
         });
       }
     },

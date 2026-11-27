@@ -61,7 +61,7 @@ const schema = object({
 type IRegisterPseAuthorizationValues = InferType<typeof schema>;
 
 /**
- * Registers the tenant's authorization of the platform as PSE in SUNAT's SOL, with its evidence
+ * Registers the domain's authorization of the platform as PSE in SUNAT's SOL, with its evidence
  * (a PDF or image of SOL's confirmation), which a platform admin approves (admins).
  */
 export const RegisterPseAuthorizationModal: React.FC<

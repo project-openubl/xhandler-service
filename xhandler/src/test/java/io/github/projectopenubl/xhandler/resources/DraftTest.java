@@ -1,9 +1,12 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.Api;
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import io.github.projectopenubl.xhandler.jobs.handlers.DraftPurge;
 
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.Reply;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
@@ -16,7 +19,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.projectopenubl.xhandler.xml.EngineStub;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 
 import tools.jackson.databind.json.JsonMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -53,20 +56,20 @@ class DraftTest {
     EntityManager em;
 
     @Inject
-    TenantAccess access;
+    DomainAccess access;
 
     @Inject
     DraftPurge purge;
 
-    UUID tenant;
+    UUID domain;
     UUID company;
     String base;
 
     @BeforeEach
     void setUp() {
-        tenant = tenantOf("alice");
-        company = companies.verified(tenant, "fake");
-        base = "/api/v1/tenants/" + tenant;
+        domain = domainOf("alice");
+        company = companies.verified(domain, "fake");
+        base = "/api/v1/domains/" + nameOf(domain);
     }
 
     @AfterEach
@@ -228,9 +231,9 @@ class DraftTest {
 
     @Test
     void viewers_cant_create_edit_or_issue_drafts() {
-        UUID other = newTenant();
+        UUID other = newDomain();
         UUID otherCompany = companies.verified(other, "fake");
-        String otherBase = "/api/v1/tenants/" + other;
+        String otherBase = "/api/v1/domains/" + nameOf(other);
         String id = as("alice").body(draft("Invoice", Map.of())).post(otherBase + "/companies/" + otherCompany + "/drafts")
                 .then().statusCode(201).extract().path("id");
         as("alice").body(Map.of("kind", "user", "subject", subject("dave"), "role", "viewer")).post(otherBase + "/members")
@@ -266,7 +269,7 @@ class DraftTest {
 
         // 30 days after deletion a draft is purged for good; younger deletions and live drafts stay
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenant);
+            access.enterAsPlatform(domain);
             em.createNativeStatement("UPDATE xhandler.document_draft SET deleted_at = now() - interval '31 days' WHERE id = :id")
                     .setParameter("id", UUID.fromString(expired)).execute();
         });
@@ -280,17 +283,16 @@ class DraftTest {
 
     long count(String sql, Map<String, Object> params) {
         return QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(tenant);
+            access.enterAsPlatform(domain);
             var query = em.createNativeQuery(sql);
             params.forEach(query::setParameter);
             return ((Number) query.getSingleResult()).longValue();
         });
     }
 
-    /** A second tenant owned by alice. */
-    static UUID newTenant() {
-        return UUID.fromString(as("alice").body(Map.of("name", "Borradores " + UUID.randomUUID())).post("/api/v1/tenants")
-                .then().statusCode(201).extract().path("id"));
+    /** A second domain owned by alice. */
+    static UUID newDomain() {
+        return Api.createDomain("alice", "Borradores");
     }
 
     static String subject(String user) {
@@ -328,13 +330,13 @@ class DraftTest {
     }
 
     @Test
-    void another_tenants_drafts_are_not_found() {
+    void another_domains_drafts_are_not_found() {
         String id = create(draft("Invoice", Map.of())).path("id");
-        UUID bobs = tenantOf("bob");
-        as("bob").get("/api/v1/tenants/" + tenant + "/drafts/" + id).then().statusCode(404);
-        as("bob").get("/api/v1/tenants/" + bobs + "/drafts/" + id).then().statusCode(404);
-        as("bob").post("/api/v1/tenants/" + bobs + "/drafts/" + id + "/issue").then().statusCode(404);
-        as("bob").body(draft("Invoice", Map.of())).post("/api/v1/tenants/" + bobs + "/companies/" + company + "/drafts").then().statusCode(404);
+        UUID bobs = domainOf("bob");
+        as("bob").get("/api/v1/domains/" + nameOf(domain) + "/drafts/" + id).then().statusCode(404);
+        as("bob").get("/api/v1/domains/" + nameOf(bobs) + "/drafts/" + id).then().statusCode(404);
+        as("bob").post("/api/v1/domains/" + nameOf(bobs) + "/drafts/" + id + "/issue").then().statusCode(404);
+        as("bob").body(draft("Invoice", Map.of())).post("/api/v1/domains/" + nameOf(bobs) + "/companies/" + company + "/drafts").then().statusCode(404);
     }
 
     @Test

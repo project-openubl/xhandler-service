@@ -1,15 +1,15 @@
 import { expect, test } from "@support/fixtures";
-import { readFixtures } from "@support/helpers/tenants";
+import { readFixtures } from "@support/helpers/domains";
 
 test("adds, finds, edits and deletes a vehicle in a company's catalog", async ({
   page,
 }) => {
   const fixtures = readFixtures();
   test.skip(!fixtures, "the setup prepared no company");
-  const { tenantId, companyId } = fixtures!;
+  const { domain, companyId } = fixtures!;
 
   // The company's pages link the catalogs from the sidebar.
-  await page.goto(`/organizaciones/${tenantId}/empresas/${companyId}`);
+  await page.goto(`/dominios/${domain}/empresas/${companyId}`);
   await page.getByRole("link", { name: "Catálogos" }).click();
   await expect(
     page.getByRole("heading", { name: "Catálogos", level: 1 }),

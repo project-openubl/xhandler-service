@@ -1,5 +1,8 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.Api;
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import static io.github.projectopenubl.xhandler.Api.as;
 import static io.github.projectopenubl.xhandler.Api.randomRuc;
 import static io.restassured.RestAssured.given;
@@ -14,7 +17,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.startsWith;
 
 import io.github.projectopenubl.xhandler.xml.EngineStub;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -31,7 +34,7 @@ import java.util.concurrent.ThreadLocalRandom;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** Endpoints the console needed (DESIGN.md §12, §21.3): members, tenant settings, series, branding, SIRE, reads, filters. */
+/** Endpoints the console needed (DESIGN.md §12, §21.3): members, domain settings, series, branding, SIRE, reads, filters. */
 @QuarkusTest
 @QuarkusTestResource(EngineStub.class)
 class ConsoleApiTest {
@@ -43,7 +46,7 @@ class ConsoleApiTest {
     TestDocuments docs;
 
     @Inject
-    TenantAccess access;
+    DomainAccess access;
 
     @Inject
     EntityManager em;
@@ -53,10 +56,9 @@ class ConsoleApiTest {
         EngineStub.reset();
     }
 
-    /** A fresh tenant owned by alice. */
-    static UUID newTenant() {
-        return UUID.fromString(as("alice").body(Map.of("name", "Consola " + UUID.randomUUID())).post("/api/v1/tenants")
-                .then().statusCode(201).extract().path("id"));
+    /** A fresh domain owned by alice. */
+    static UUID newDomain() {
+        return Api.createDomain("alice", "Consola");
     }
 
     static String subject(String user) {
@@ -67,9 +69,9 @@ class ConsoleApiTest {
     }
 
     @Test
-    void admins_change_and_remove_members_but_a_tenant_keeps_an_owner() {
-        UUID tenant = newTenant();
-        String base = "/api/v1/tenants/" + tenant + "/members";
+    void admins_change_and_remove_members_but_a_domain_keeps_an_owner() {
+        UUID domain = newDomain();
+        String base = "/api/v1/domains/" + nameOf(domain) + "/members";
         String alice = as("alice").get(base).then().statusCode(200).extract().path("find { it.role == 'owner' }.id");
         String dave = as("alice").body(Map.of("kind", "user", "subject", subject("dave"), "role", "admin")).post(base)
                 .then().statusCode(201).extract().path("id");
@@ -84,19 +86,19 @@ class ConsoleApiTest {
 
         as("alice").body(Map.of("role", "viewer")).put(base + "/" + dave).then().statusCode(200).body("role", equalTo("viewer"));
         as("dave").get(base).then().statusCode(403);
-        as("dave").get("/api/v1/tenants/" + tenant).then().statusCode(200);
+        as("dave").get("/api/v1/domains/" + nameOf(domain)).then().statusCode(200);
 
         as("alice").delete(base + "/" + dave).then().statusCode(204);
-        as("dave").get("/api/v1/tenants/" + tenant).then().statusCode(404);
+        as("dave").get("/api/v1/domains/" + nameOf(domain)).then().statusCode(404);
         as("alice").delete(base + "/" + dave).then().statusCode(404);
-        // Another tenant's members are invisible
-        as("alice").delete("/api/v1/tenants/" + newTenant() + "/members/" + alice).then().statusCode(404);
+        // Another domain's members are invisible
+        as("alice").delete("/api/v1/domains/" + nameOf(newDomain()) + "/members/" + alice).then().statusCode(404);
     }
 
     @Test
     void member_creates_replay_with_an_idempotency_key() {
-        UUID tenant = newTenant();
-        String base = "/api/v1/tenants/" + tenant + "/members";
+        UUID domain = newDomain();
+        String base = "/api/v1/domains/" + nameOf(domain) + "/members";
         String key = UUID.randomUUID().toString();
         Map<String, String> dave = Map.of("kind", "user", "subject", subject("dave"), "role", "operator");
         String first = as("alice").header("Idempotency-Key", key).body(dave).post(base).then().statusCode(201).extract().path("id");
@@ -111,12 +113,15 @@ class ConsoleApiTest {
     }
 
     @Test
-    void admins_rename_the_tenant_and_read_its_notification_email() {
-        UUID tenant = newTenant();
-        String base = "/api/v1/tenants/" + tenant;
-        as("alice").body(Map.of("name", "  Nombre nuevo  ")).put(base).then().statusCode(200).body("name", equalTo("Nombre nuevo"));
-        as("alice").get(base).then().body("name", equalTo("Nombre nuevo"));
-        as("alice").get("/api/v1/tenants").then().body("find { it.id == '" + tenant + "' }.name", equalTo("Nombre nuevo"));
+    void admins_rename_the_domain_and_read_its_notification_email() {
+        UUID domain = newDomain();
+        String renamed = Api.randomDomainName();
+        as("alice").body(Map.of("name", renamed, "description", "  Nombre nuevo  ")).put("/api/v1/domains/" + nameOf(domain)).then()
+                .statusCode(200).body("name", equalTo(renamed)).body("description", equalTo("Nombre nuevo"));
+        Api.named(domain, renamed);
+        String base = "/api/v1/domains/" + renamed;
+        as("alice").get(base).then().body("description", equalTo("Nombre nuevo"));
+        as("alice").get("/api/v1/domains").then().body("find { it.id == '" + domain + "' }.description", equalTo("Nombre nuevo"));
         as("alice").body(Map.of("name", " ")).put(base).then().statusCode(422);
 
         as("alice").get(base + "/notification-settings").then().statusCode(200).body("notification_email", nullValue());
@@ -127,14 +132,14 @@ class ConsoleApiTest {
         // Viewers read, but don't rename
         as("alice").body(Map.of("kind", "user", "subject", subject("dave"), "role", "viewer")).post(base + "/members").then().statusCode(201);
         as("dave").get(base + "/notification-settings").then().statusCode(200);
-        as("dave").body(Map.of("name", "Otro")).put(base).then().statusCode(403);
+        as("dave").body(Map.of("name", Api.randomDomainName())).put(base).then().statusCode(403);
     }
 
     @Test
     void series_move_forward_only_and_a_deactivated_series_refuses_emits() {
-        UUID tenant = newTenant();
-        UUID company = companies.verified(tenant, "fake");
-        String base = "/api/v1/tenants/" + tenant + "/companies/" + company;
+        UUID domain = newDomain();
+        UUID company = companies.verified(domain, "fake");
+        String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
         String series = as("alice").get(base + "/series").then().statusCode(200).extract().path("find { it.serie == 'F001' }.id");
 
         as("alice").body(invoice()).post(base + "/documents").then().statusCode(201).body("serie_numero", equalTo("F001-1"));
@@ -156,8 +161,8 @@ class ConsoleApiTest {
 
     @Test
     void company_and_series_creates_replay_with_an_idempotency_key() {
-        UUID tenant = newTenant();
-        String base = "/api/v1/tenants/" + tenant + "/companies";
+        UUID domain = newDomain();
+        String base = "/api/v1/domains/" + nameOf(domain) + "/companies";
         String key = UUID.randomUUID().toString();
         Map<String, String> company = Map.of("ruc", randomRuc(), "razon_social", "Empresa idempotente");
         String id = as("alice").header("Idempotency-Key", key).body(company).post(base).then().statusCode(201).extract().path("id");
@@ -176,9 +181,9 @@ class ConsoleApiTest {
 
     @Test
     void the_company_view_returns_its_email_texts() {
-        UUID tenant = newTenant();
-        UUID company = companies.verified(tenant, "fake");
-        String base = "/api/v1/tenants/" + tenant + "/companies/" + company;
+        UUID domain = newDomain();
+        UUID company = companies.verified(domain, "fake");
+        String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
         as("alice").get(base).then().statusCode(200).body("email_subject", nullValue()).body("email_body", nullValue());
         as("alice").body(Map.of("email_subject", "Su comprobante {serie_numero}", "email_body", "Gracias por su compra."))
                 .put(base + "/settings").then().statusCode(200).body("email_subject", equalTo("Su comprobante {serie_numero}"));
@@ -188,18 +193,18 @@ class ConsoleApiTest {
 
     @Test
     void sire_periods_are_listed_latest_first() {
-        UUID tenant = newTenant();
-        UUID company = companies.verified(tenant, "fake");
+        UUID domain = newDomain();
+        UUID company = companies.verified(domain, "fake");
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenant);
+            access.enterAsPlatform(domain);
             for (String[] p : List.of(new String[] {"rvie", "202601"}, new String[] {"rce", "202602"}, new String[] {"rvie", "202602"})) {
                 em.createNativeStatement("""
-                                INSERT INTO xhandler.sire_period (id, tenant_id, company_id, sunat_env, book, period, status, requested_by)
+                                INSERT INTO xhandler.sire_period (id, domain_id, company_id, sunat_env, book, period, status, requested_by)
                                 VALUES (gen_random_uuid(), :t, :c, 'fake', :b, :p, 'requested', 'test')""")
-                        .setParameter("t", tenant).setParameter("c", company).setParameter("b", p[0]).setParameter("p", p[1]).execute();
+                        .setParameter("t", domain).setParameter("c", company).setParameter("b", p[0]).setParameter("p", p[1]).execute();
             }
         });
-        String base = "/api/v1/tenants/" + tenant + "/companies/" + company + "/sire";
+        String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/sire";
         as("alice").get(base).then().statusCode(200).body("items.period", contains("202602", "202602", "202601"))
                 .body("items.book", contains("rce", "rvie", "rvie")).body("items[0].status", equalTo("requested"));
         as("alice").get(base + "?book=rvie&limit=1").then().statusCode(200).body("items.period", contains("202602")).body("limit", equalTo(1));
@@ -216,9 +221,9 @@ class ConsoleApiTest {
     }
 
     void webhooks(String url) {
-        UUID tenant = newTenant();
-        companies.verified(tenant, "fake");
-        String base = "/api/v1/tenants/" + tenant + "/webhooks";
+        UUID domain = newDomain();
+        companies.verified(domain, "fake");
+        String base = "/api/v1/domains/" + nameOf(domain) + "/webhooks";
         String key = UUID.randomUUID().toString();
         Map<String, Object> webhook = Map.of("url", url, "events", List.of("document.*"));
         String id = as("alice").header("Idempotency-Key", key).body(webhook).post(base).then().statusCode(201)
@@ -237,20 +242,20 @@ class ConsoleApiTest {
 
     @Test
     void documents_are_filtered_by_buyer() {
-        UUID tenant = newTenant();
-        UUID company = companies.verified(tenant, "fake");
+        UUID domain = newDomain();
+        UUID company = companies.verified(domain, "fake");
         String dni = String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
-        String mine = docs.pending(tenant, company, "fake:invoice", d -> {
+        String mine = docs.pending(domain, company, "fake:invoice", d -> {
             d.setCustomerTipo("1");
             d.setCustomerNumero(dni);
             d.setCustomerNombre("Juana 100% Pérez");
         }).id().toString();
-        String other = docs.pending(tenant, company, "fake:invoice", d -> {
+        String other = docs.pending(domain, company, "fake:invoice", d -> {
             d.setCustomerTipo("6");
             d.setCustomerNumero("20100000001");
             d.setCustomerNombre("Juanito SAC");
         }).id().toString();
-        String base = "/api/v1/tenants/" + tenant + "/documents";
+        String base = "/api/v1/domains/" + nameOf(domain) + "/documents";
 
         as("alice").queryParam("customer_numero", dni).get(base).then().statusCode(200).body("items.id", contains(mine));
         as("alice").queryParam("customer_nombre", "juan").get(base).then().body("items.id", hasItems(mine, other));

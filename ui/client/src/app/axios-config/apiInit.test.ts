@@ -16,7 +16,7 @@ vi.mock(import("@app/oidc"), () => ({
     signinSilent: vi.fn(),
     signinRedirect: vi.fn(),
   } as unknown as UserManager,
-  currentPageState: () => "/organizaciones",
+  currentPageState: () => "/dominios",
 }));
 
 const user = (accessToken: string) =>
@@ -83,7 +83,7 @@ describe("addAuthInterceptors", () => {
     const { instance, seen } = instanceAccepting("valid");
     addAuthInterceptors(instance, { onRenewalFailure: "login" });
 
-    await instance.get("/api/xhandler/v1/tenants");
+    await instance.get("/api/xhandler/v1/domains");
 
     expect(seen).toEqual(["Bearer valid"]);
   });
@@ -145,7 +145,7 @@ describe("addAuthInterceptors", () => {
 
     await expect(instance.get("/a")).rejects.toBeInstanceOf(AxiosError);
     expect(userManager.signinRedirect).toHaveBeenCalledExactlyOnceWith({
-      url_state: "/organizaciones",
+      url_state: "/dominios",
     });
   });
 

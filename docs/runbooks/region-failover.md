@@ -9,7 +9,7 @@ so the last seconds before the disaster may be missing there.
 3. Switch object storage to the replicated bucket (content-addressed: replication is idempotent).
 4. Confirm the HSM cluster in the remote region holds the platform keys and the master key.
 5. Scale up api and workers in the remote region; move DNS / the gateway.
-6. Reconcile: documents emitted in the lost window may exist at SUNAT but not here. Tenants retry
+6. Reconcile: documents emitted in the lost window may exist at SUNAT but not here. Domains retry
    with their `Idempotency-Key`; SUNAT answers 1033 for numbers it already has, and the
    service's 1033 check (digest comparison) adopts them.
 

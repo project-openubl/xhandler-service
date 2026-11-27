@@ -59,7 +59,7 @@ const ACTION_LABELS: Record<
   },
 };
 
-/** Retries, holds or releases one document of any tenant, by id (DESIGN.md §15). */
+/** Retries, holds or releases one document of any domain, by id (DESIGN.md §15). */
 export const DocumentToolsCard: React.FC = () => {
   const { addNotification } = useNotifications();
   const [documentInput, setDocumentInput] = useState("");
@@ -169,15 +169,15 @@ export const DocumentToolsCard: React.FC = () => {
                     {(result.attempts ?? 0).toLocaleString("es-PE")}
                   </DescriptionListDescription>
                 </DescriptionListGroup>
-                {result.tenant_id ? (
+                {result.domain ? (
                   <DescriptionListGroup>
-                    <DescriptionListTerm>Organización</DescriptionListTerm>
+                    <DescriptionListTerm>Dominio</DescriptionListTerm>
                     <DescriptionListDescription>
                       <Link
-                        to="/plataforma/organizaciones/$tenantId"
-                        params={{ tenantId: result.tenant_id }}
+                        to="/plataforma/dominios/$domain"
+                        params={{ domain: result.domain }}
                       >
-                        {result.tenant_id}
+                        {result.domain}
                       </Link>
                     </DescriptionListDescription>
                   </DescriptionListGroup>

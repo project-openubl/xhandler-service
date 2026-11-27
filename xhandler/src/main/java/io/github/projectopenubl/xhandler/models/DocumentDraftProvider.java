@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Storage of {@link DocumentDraftModel}s; every method joins the caller's transaction, which entered the tenant. */
+/** Storage of {@link DocumentDraftModel}s; every method joins the caller's transaction, which entered the domain. */
 public interface DocumentDraftProvider {
 
     /** Creates a documentDraft with {@code id}: {@code init} sets its fields before it is persisted. */

@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Storage of {@link CompanyModel}s; every method joins the caller's transaction, which entered the tenant. */
+/** Storage of {@link CompanyModel}s; every method joins the caller's transaction, which entered the domain. */
 public interface CompanyProvider {
 
     /** Creates a company with {@code id}: {@code init} sets its fields before it is persisted. */
@@ -32,16 +32,16 @@ public interface CompanyProvider {
     /** Writes pending changes now, so constraint violations surface here. */
     void flush();
 
-    /** Every company row the open tenant can see, deleted ones included. */
+    /** Every company row the open domain can see, deleted ones included. */
     long countCompanies();
 
     /** Companies not deleted, oldest first. */
     List<CompanyModel> getCompanies(int offset, int limit);
 
-    /** Failed RUC verifications of a RUC in the last hour, across tenants. */
+    /** Failed RUC verifications of a RUC in the last hour, across domains. */
     int countRecentFailedVerifications(String ruc);
 
-    /** Records a failed RUC verification (SUNAT refused the SOL user), across tenants. */
+    /** Records a failed RUC verification (SUNAT refused the SOL user), across domains. */
     void recordFailedVerification(String ruc);
 
 }

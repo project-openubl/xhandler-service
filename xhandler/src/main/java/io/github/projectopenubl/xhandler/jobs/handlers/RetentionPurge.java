@@ -14,9 +14,9 @@ import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
- * Retention (DESIGN.md §13): documents older than the tenant's retention years (10 by default,
+ * Retention (DESIGN.md §13): documents older than the domain's retention years (10 by default,
  * counted in full years after the issue year) are deleted with their events, files and links,
- * never while a tax audit holds the tenant. Daily, in batches; the database decides what expired.
+ * never while a tax audit holds the domain. Daily, in batches; the database decides what expired.
  */
 @ApplicationScoped
 public class RetentionPurge implements JobHandler {
@@ -45,11 +45,11 @@ public class RetentionPurge implements JobHandler {
             if (expired.isEmpty()) {
                 break;
             }
-            Map<UUID, List<UUID>> byTenant = new LinkedHashMap<>();
+            Map<UUID, List<UUID>> byDomain = new LinkedHashMap<>();
             for (MaintenanceProvider.ExpiredDocument r : expired) {
-                byTenant.computeIfAbsent(r.tenantId(), k -> new ArrayList<>()).add(r.documentId());
+                byDomain.computeIfAbsent(r.domainId(), k -> new ArrayList<>()).add(r.documentId());
             }
-            for (Map.Entry<UUID, List<UUID>> e : byTenant.entrySet()) {
+            for (Map.Entry<UUID, List<UUID>> e : byDomain.entrySet()) {
                 List<String> keys = QuarkusTransaction.requiringNew().call(() -> maintenance.purgeDocuments(e.getKey(), e.getValue()));
                 documents += e.getValue().size();
                 for (String key : keys) {

@@ -17,7 +17,7 @@ public class SigningKeyEntity extends PanacheEntityBase {
     @Id
     private UUID id;
 
-    private UUID tenantId;
+    private UUID domainId;
     private UUID companyId;
     private String keyRef;
     /** X.509, DER */
@@ -46,12 +46,12 @@ public class SigningKeyEntity extends PanacheEntityBase {
         this.id = id;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public UUID getCompanyId() {

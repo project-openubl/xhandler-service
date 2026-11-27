@@ -6,16 +6,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** The platform as PSE (DESIGN.md §3.2): tenants' authorizations and the rejected-CDR rate. Joins the caller's transaction. */
+/** The platform as PSE (DESIGN.md §3.2): domains' authorizations and the rejected-CDR rate. Joins the caller's transaction. */
 public interface PsePlatformProvider {
 
     /** {@code authorizedAt} is {@code String.valueOf} of the authorization date. */
-    record PendingAuthorization(UUID id, UUID tenantId, UUID companyId, String ruc, String razonSocial, String authorizedAt,
+    record PendingAuthorization(UUID id, UUID domainId, String domainName, UUID companyId, String ruc, String razonSocial, String authorizedAt,
             Boolean evidence) {}
 
     record Outcomes(long accepted, long rejected) {}
 
-    /** Authorizations of every tenant waiting for a platform admin (SECURITY DEFINER). */
+    /** Authorizations of every domain waiting for a platform admin (SECURITY DEFINER). */
     List<PendingAuthorization> getPendingAuthorizations();
 
     /** The file reference of an authorization's evidence; empty when unknown or without evidence. */

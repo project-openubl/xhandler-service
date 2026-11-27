@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
 
 import { issueDraft, updateDraft } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import {
   draftKeys,
@@ -22,12 +22,12 @@ vi.mock(import("@app/client/xhandler"), () => ({
   listDrafts: vi.fn(),
   updateDraft: vi.fn(),
 }));
-vi.mock(import("@app/hooks/useSelectedTenantId"), () => ({
-  useSelectedTenantId: vi.fn(),
+vi.mock(import("@app/hooks/useSelectedDomain"), () => ({
+  useSelectedDomain: vi.fn(),
 }));
 vi.mock(import("./documents"), () => ({
   documentKeys: {
-    list: (tenantId: string) => ["documents", tenantId, "list"],
+    list: (domain: string) => ["documents", domain, "list"],
   } as never,
 }));
 
@@ -39,7 +39,7 @@ const conflict = (kind: string, status = 409) => ({
 });
 
 const setUp = () => {
-  vi.mocked(useSelectedTenantId).mockReturnValue("t1");
+  vi.mocked(useSelectedDomain).mockReturnValue("t1");
   const queryClient = new QueryClient({
     defaultOptions: { mutations: { retry: false } },
   });

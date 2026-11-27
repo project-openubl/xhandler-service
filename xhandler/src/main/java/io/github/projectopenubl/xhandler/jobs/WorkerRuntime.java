@@ -347,7 +347,7 @@ public class WorkerRuntime {
             if (handler == null) {
                 throw new IllegalStateException("no handler for job " + job.name());
             }
-            JobContext context = new JobContext(job.id(), job.tenantId(), job.name(), job.attempt(), job.args(),
+            JobContext context = new JobContext(job.id(), job.domainId(), job.name(), job.attempt(), job.args(),
                     job.correlationId(), () -> QuarkusTransaction.requiringNew().call(() -> store.cancelRequested(job.id())));
             Map<String, Object> result = handler.run(context);
             finished = finish(job, "completed", result, null);

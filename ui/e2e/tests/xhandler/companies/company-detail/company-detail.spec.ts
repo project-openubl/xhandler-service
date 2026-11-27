@@ -1,20 +1,20 @@
 import { expect, test } from "@support/fixtures";
 
-test("an unknown company is a 404 page", async ({ page, tenantsPage }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+test("an unknown company is a 404 page", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   await page.goto(
-    `/organizaciones/${tenantId}/empresas/00000000-0000-0000-0000-000000000000`,
+    `/dominios/${domain}/empresas/00000000-0000-0000-0000-000000000000`,
   );
   await expect(
     page.getByRole("heading", { name: "404: La página no existe" }),
   ).toBeVisible();
 });
 
-test("a foreign organization is a 404 too", async ({ page }) => {
+test("a foreign domain is a 404 too", async ({ page }) => {
   await page.goto(
-    "/organizaciones/00000000-0000-0000-0000-000000000000/empresas/00000000-0000-0000-0000-000000000000",
+    `/dominios/no-existe-${Date.now()}/empresas/00000000-0000-0000-0000-000000000000`,
   );
   await expect(
     page.getByRole("heading", { name: "404: La página no existe" }),
@@ -23,14 +23,14 @@ test("a foreign organization is a 404 too", async ({ page }) => {
 
 test("shows a company's administration tabs", async ({
   page,
-  tenantsPage,
+  domainsPage,
   companiesPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
-  await companiesPage.goto(tenantId!);
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
+  await companiesPage.goto(domain!);
   await companiesPage.expectLoaded();
-  // The setup registered one when the organization had none.
+  // The setup registered one when the domain had none.
   const firstCompany = companiesPage.table.getByRole("link").first();
   await firstCompany.click();
 
@@ -53,12 +53,12 @@ test("shows a company's administration tabs", async ({
 
 test("creates a series, moves its next number forward and deactivates it", async ({
   page,
-  tenantsPage,
+  domainsPage,
   companiesPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
-  await companiesPage.goto(tenantId!);
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
+  await companiesPage.goto(domain!);
   await companiesPage.expectLoaded();
   await companiesPage.table.getByRole("link").first().click();
   await page.getByRole("tab", { name: "Series" }).click();

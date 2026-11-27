@@ -1,0 +1,68 @@
+import { randomDomainName } from "@support/helpers/domains";
+import { expect, test } from "@support/fixtures";
+
+test("shows the domain's data", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
+
+  await page.goto(`/dominios/${domain}/configuracion`);
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Configuración del dominio",
+    }),
+  ).toBeVisible();
+  await expect(page.getByLabel("Datos del dominio")).toContainText(
+    "Propietario",
+  );
+});
+
+test("renames a domain and follows it to its new address", async ({
+  page,
+  domainsPage,
+}) => {
+  // Its own domain: renaming the shared one would break the specs running beside it
+  const original = randomDomainName();
+  await domainsPage.goto();
+  await domainsPage.expectLoaded();
+  await page.getByRole("button", { name: "Nuevo dominio" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nuevo dominio" });
+  await dialog
+    .getByRole("textbox", { name: "Nombre", exact: true })
+    .fill(original);
+  await dialog.getByRole("button", { name: "Crear" }).click();
+  await expect(page).toHaveURL(new RegExp(`/dominios/${original}/empresas`));
+
+  await page.goto(`/dominios/${original}/configuracion`);
+  const name = page.getByRole("textbox", { name: "Nombre", exact: true });
+  await expect(name).toHaveValue(original);
+  const renamed = `${original}-renombrado`;
+  await name.fill(renamed);
+  await page
+    .getByRole("textbox", { name: "Descripción", exact: true })
+    .fill("Renombrado por E2E");
+  await page.getByRole("button", { name: "Guardar dominio" }).click();
+
+  await expect(page).toHaveURL(
+    new RegExp(`/dominios/${renamed}/configuracion`),
+  );
+  await expect(page.getByLabel("Datos del dominio")).toContainText(
+    "Renombrado por E2E",
+  );
+
+  // The notification email of the renamed domain
+  const email = `avisos-${Date.now()}@example.com`;
+  const correo = page.getByRole("textbox", { name: "Correo", exact: true });
+  await correo.fill(email);
+  await page.getByRole("button", { name: "Guardar", exact: true }).click();
+  await expect(page.getByText(`Los avisos llegarán a ${email}`)).toBeVisible();
+
+  // Both come back from the API after a reload
+  await page.reload();
+  await expect(name).toHaveValue(renamed);
+  await expect(correo).toHaveValue(email);
+
+  // The old name no longer resolves
+  await page.goto(`/dominios/${original}/configuracion`);
+  await expect(page.getByText("No se pudo cargar el dominio")).toBeVisible();
+});

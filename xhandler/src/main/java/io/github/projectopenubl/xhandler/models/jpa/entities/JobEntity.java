@@ -13,7 +13,7 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 /**
- * A tenant's job, as the API shows it (row-level security limits it to the open tenant). Workers
+ * A domain's job, as the API shows it (row-level security limits it to the open domain). Workers
  * never use this entity: they go through {@link JobStore}.
  */
 @Entity
@@ -26,7 +26,7 @@ public class JobEntity extends PanacheEntityBase {
     @Column(insertable = false, updatable = false)
     private Long seq;
 
-    private UUID tenantId;
+    private UUID domainId;
     private String name;
     private String state = "waiting";
     private short priorityClass = 2;
@@ -80,12 +80,12 @@ public class JobEntity extends PanacheEntityBase {
         this.seq = seq;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public String getName() {

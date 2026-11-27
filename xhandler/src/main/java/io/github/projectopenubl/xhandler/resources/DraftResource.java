@@ -24,8 +24,8 @@ import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -53,7 +53,7 @@ import tools.jackson.core.JacksonException;
  * Manual issuing (DESIGN.md §9.1, §11.10): drafts are xbuilder documents without a number, edited
  * in xhandler-ui and then issued through the normal emit path.
  */
-@Path("/api/v1/tenants/{tenantId}")
+@Path("/api/v1/domains/{domain}")
 public class DraftResource {
 
     private final ModelToRepresentation modelToRepresentation;
@@ -66,13 +66,13 @@ public class DraftResource {
 
     private static final int MAX_SPEC_BYTES = 512 * 1024;
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final EmitManager emit;
     private final IdempotencyManager idempotency;
     private final AuditManager auditor;
     private final ObjectMapper json;
 
-    public DraftResource(TenantAccess access, EmitManager emit, IdempotencyManager idempotency, AuditManager auditor, ObjectMapper json, CompanyProvider companyProvider, DocumentDraftProvider documentDraftProvider, ModelToRepresentation modelToRepresentation) {
+    public DraftResource(DomainAccess access, EmitManager emit, IdempotencyManager idempotency, AuditManager auditor, ObjectMapper json, CompanyProvider companyProvider, DocumentDraftProvider documentDraftProvider, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.documentDraftProvider = documentDraftProvider;
         this.companyProvider = companyProvider;
@@ -92,14 +92,15 @@ public class DraftResource {
     @APIResponse(responseCode = "422", description = "Borrador inválido, o Idempotency-Key reutilizada con otra solicitud.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createDraft", summary = "Crea un borrador de documento, sin número (emisión manual)")
-    public Response create(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public Response create(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @HeaderParam("Idempotency-Key") String idempotencyKey, @Valid DraftInputRepresentation input) {
+        UUID domainId = access.idOf(domainName);
         checkInput(input);
         UUID claim = null;
         if (idempotencyKey != null) {
             // Authorize before touching the idempotency table
-            QuarkusTransaction.requiringNew().run(() -> access.enter(tenantId, Role.OPERATOR));
-            IdempotencyManager.Begun begun = idempotency.begin(tenantId, idempotencyKey, hash(companyId, input));
+            QuarkusTransaction.requiringNew().run(() -> access.enter(domainId, Role.OPERATOR));
+            IdempotencyManager.Begun begun = idempotency.begin(domainId, idempotencyKey, hash(companyId, input));
             if (begun.replay() != null) {
                 return Response.status(begun.replay().status()).entity(begun.replay().body()).build();
             }
@@ -108,14 +109,14 @@ public class DraftResource {
         UUID owned = claim;
         try {
             DraftRepresentation view = QuarkusTransaction.requiringNew().call(() -> {
-                TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+                DomainScope scope = access.enter(domainId, Role.OPERATOR);
                 CompanyModel company = companyProvider.getCompany(companyId).orElse(null);
                 if (company == null || company.getDeletedAt() != null) {
                     throw ApiException.notFound();
                 }
                 Instant now = Instant.now();
                 DocumentDraftModel draft = documentDraftProvider.newDocumentDraft(Ids.newId());
-                draft.setTenantId(tenantId);
+                draft.setDomainId(domainId);
                 draft.setCompanyId(companyId);
                 apply(draft, input);
                 draft.setCreatedBy(scope.actor().auditName());
@@ -125,14 +126,14 @@ public class DraftResource {
                 auditor.record(scope, "draft.created", "document_draft", draft.getId());
                 DraftRepresentation created = modelToRepresentation.toRepresentation(draft);
                 if (idempotencyKey != null) {
-                    idempotency.complete(tenantId, idempotencyKey, owned, 201, json.valueToTree(created));
+                    idempotency.complete(domainId, idempotencyKey, owned, 201, json.valueToTree(created));
                 }
                 return created;
             });
             return Response.status(201).entity(view).build();
         } catch (RuntimeException e) {
             if (owned != null) {
-                idempotency.abandon(tenantId, idempotencyKey, owned);
+                idempotency.abandon(domainId, idempotencyKey, owned);
             }
             throw e;
         }
@@ -143,12 +144,13 @@ public class DraftResource {
     @Transactional
     @Operation(operationId = "listDrafts", summary = "Borradores de documentos, los más recientes primero")
     public PageRepresentation<DraftRepresentation> list(
-            @PathParam("tenantId") UUID tenantId,
+            @PathParam("domain") String domainName,
             @QueryParam("company_id") UUID companyId,
             @Schema(description = "draft o issued; sin filtro, ambos.") @QueryParam("status") String status,
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
-        access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<DocumentDraftModel> page = documentDraftProvider.getDocumentDrafts(companyId, status, start, size);
@@ -159,8 +161,9 @@ public class DraftResource {
     @Path("/drafts/{draftId}")
     @Transactional
     @Operation(operationId = "getDraft")
-    public DraftRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("draftId") UUID draftId) {
-        access.enter(tenantId, Role.VIEWER);
+    public DraftRepresentation get(@PathParam("domain") String domainName, @PathParam("draftId") UUID draftId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         return modelToRepresentation.toRepresentation(find(draftId, false));
     }
 
@@ -174,9 +177,10 @@ public class DraftResource {
     @APIResponse(responseCode = "422", description = "Borrador inválido.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "updateDraft", summary = "Reemplaza el contenido de un borrador")
-    public DraftRepresentation update(@PathParam("tenantId") UUID tenantId, @PathParam("draftId") UUID draftId, @Valid DraftInputRepresentation input) {
+    public DraftRepresentation update(@PathParam("domain") String domainName, @PathParam("draftId") UUID draftId, @Valid DraftInputRepresentation input) {
+        UUID domainId = access.idOf(domainName);
         checkInput(input);
-        TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Role.OPERATOR);
         // Row lock, then decide (§10.8 rule 2)
         DocumentDraftModel draft = find(draftId, true);
         checkEditable(draft, input.version());
@@ -194,8 +198,9 @@ public class DraftResource {
     @APIResponse(responseCode = "409", description = "El borrador ya se emitió (draft_issued).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "deleteDraft")
-    public Response delete(@PathParam("tenantId") UUID tenantId, @PathParam("draftId") UUID draftId) {
-        TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+    public Response delete(@PathParam("domain") String domainName, @PathParam("draftId") UUID draftId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.OPERATOR);
         DocumentDraftModel draft = find(draftId, true);
         checkEditable(draft, null);
         draft.setDeletedAt(Instant.now());
@@ -220,13 +225,14 @@ public class DraftResource {
     @APIResponse(responseCode = "503", description = "Servicio o serie ocupados (busy): reintente en unos segundos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "issueDraft", summary = "Emite un borrador: lo numera, valida y firma")
-    public Response issue(@PathParam("tenantId") UUID tenantId, @PathParam("draftId") UUID draftId,
+    public Response issue(@PathParam("domain") String domainName, @PathParam("draftId") UUID draftId,
             @HeaderParam("Idempotency-Key") String idempotencyKey, @HeaderParam("X-Correlation-Id") String correlationId,
             @Schema(description = "La versión que el usuario revisó; si el borrador cambió desde entonces, 409 (draft_changed).")
             @QueryParam("version") Integer version) {
+        UUID domainId = access.idOf(domainName);
         record Snapshot(UUID companyId, int version, EmitRequestRepresentation request) {}
         Snapshot snapshot = QuarkusTransaction.requiringNew().call(() -> {
-            access.enter(tenantId, Role.OPERATOR);
+            access.enter(domainId, Role.OPERATOR);
             DocumentDraftModel draft = find(draftId, false);
             if (idempotencyKey == null || !"issued".equals(draft.getStatus())) {
                 checkEditable(draft, version);
@@ -246,7 +252,7 @@ public class DraftResource {
                     new EmitRequestRepresentation(document, draft.getSerie(), null, draft.getLabels().isEmpty() ? null : draft.getLabels()));
         });
         String correlation = Ids.correlation(correlationId);
-        EmitManager.Emitted emitted = emit.emitDraft(tenantId, snapshot.companyId(), idempotencyKey, snapshot.request(), correlation,
+        EmitManager.Emitted emitted = emit.emitDraft(domainId, snapshot.companyId(), idempotencyKey, snapshot.request(), correlation,
                 new EmitManager.DraftIssue("draft:" + draftId, () -> lockUnchanged(draftId, snapshot.version()),
                         doc -> markIssued(draftId, snapshot.version(), doc)));
         return Response.status(emitted.status()).entity(emitted.body()).build();

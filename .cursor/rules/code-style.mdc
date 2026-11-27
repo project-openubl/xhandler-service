@@ -34,13 +34,13 @@ export const CompanyCard: React.FC<ICompanyCardProps> = ({ company }) => (…);
 
 A function with two or more params, any `boolean` param, or optional params after the first
 takes one destructured object, so each argument names itself at the call site:
-`tenantRoleAllows({ role, minimum: "operator" })`.
+`domainRoleAllows({ role, minimum: "operator" })`.
 
-- Type a one-off object of up to two fields inline (`({ tenantId }: { tenantId: string })`); name it
+- Type a one-off object of up to two fields inline (`({ domain }: { domain: string })`); name it
   `I<Name>Options` / `I<Name>Params` when it's reused or has three or more fields.
 - Stay positional for a single obvious arg (`isTerminalJobState(state)`), comparators
   (`(a, b)`), signatures a library dictates (React handlers, TanStack Query callbacks,
-  array callbacks), query key factories (`companyKeys.detail(tenantId, companyId)`) and
+  array callbacks), query key factories (`companyKeys.detail(domain, companyId)`) and
   `use*Mutation` call signatures.
 
 ## Types

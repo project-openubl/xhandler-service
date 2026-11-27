@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { AdapterTokenList } from "./AdapterTokenList";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/empresas/$companyId_/adaptadores",
+  "/_authenticated/dominios/$domain/empresas/$companyId_/adaptadores",
 );
 
 export const AdapterTokenListRoute: React.FC = () => {

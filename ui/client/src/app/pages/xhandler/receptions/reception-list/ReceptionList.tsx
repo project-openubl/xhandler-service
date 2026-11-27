@@ -31,10 +31,10 @@ import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATE_FORMAT } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import {
   hasReceptionFile,
@@ -63,12 +63,12 @@ interface IReceptionListProps {
 
 /** Supplier documents received by a company (DESIGN.md §11.5), newest issue date first. */
 export const ReceptionList: React.FC<IReceptionListProps> = ({ companyId }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const [selected, setSelected] = useState<ReceptionView | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const { disabledProps } = useTenantRole();
+  const { disabledProps } = useDomainRole();
   // The row opens at once; the read by id brings the latest validity check.
   const { data: detail } = useReceptionQuery({
     companyId,
@@ -197,14 +197,14 @@ export const ReceptionList: React.FC<IReceptionListProps> = ({ companyId }) => {
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>

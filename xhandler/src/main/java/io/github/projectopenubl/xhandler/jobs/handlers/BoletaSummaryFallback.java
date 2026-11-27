@@ -11,8 +11,8 @@ import io.github.projectopenubl.xhandler.utils.Deadlines;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
@@ -42,10 +42,10 @@ public class BoletaSummaryFallback implements JobHandler {
 
     private static final Logger LOG = Logger.getLogger(BoletaSummaryFallback.class);
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final SummaryManager summaries;
 
-    public BoletaSummaryFallback(TenantAccess access, SummaryManager summaries, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentProvider documentProvider, JobQueueProvider jobQueueProvider) {
+    public BoletaSummaryFallback(DomainAccess access, SummaryManager summaries, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentProvider documentProvider, JobQueueProvider jobQueueProvider) {
         this.jobQueueProvider = jobQueueProvider;
         this.documentProvider = documentProvider;
         this.documentEventProvider = documentEventProvider;
@@ -61,11 +61,11 @@ public class BoletaSummaryFallback implements JobHandler {
 
     @Override
     public Map<String, Object> run(JobContext context) {
-        record Group(UUID tenantId, UUID companyId, String sunatEnv, LocalDate fecha) {}
+        record Group(UUID domainId, UUID companyId, String sunatEnv, LocalDate fecha) {}
         LocalDate today = Deadlines.todayInLima();
         List<Group> groups = QuarkusTransaction.requiringNew().call(() -> {
             return documentProvider.getBoletasNeedingSummary(today).stream()
-                    .map(r -> new Group(r.tenantId(), r.companyId(), r.sunatEnv(), r.fecha())).toList();
+                    .map(r -> new Group(r.domainId(), r.companyId(), r.sunatEnv(), r.fecha())).toList();
         });
         int summariesCreated = 0;
         List<String> failures = new ArrayList<>();
@@ -75,11 +75,11 @@ public class BoletaSummaryFallback implements JobHandler {
                 Chunk chunk;
                 try {
                     chunk = QuarkusTransaction.requiringNew().call(() ->
-                            summarizeChunk(group.tenantId(), group.companyId(), group.sunatEnv(), group.fecha(), today, context.correlationId()));
+                            summarizeChunk(group.domainId(), group.companyId(), group.sunatEnv(), group.fecha(), today, context.correlationId()));
                 } catch (RuntimeException e) {
                     LOG.errorf(e, "resumen diario for company %s, day %s failed", group.companyId(), group.fecha());
                     failures.add(group.companyId() + "/" + group.fecha() + ": " + e.getMessage());
-                    setAside(group.tenantId(), group.companyId(), group.sunatEnv(), group.fecha(), today, e.getMessage(), context.correlationId());
+                    setAside(group.domainId(), group.companyId(), group.sunatEnv(), group.fecha(), today, e.getMessage(), context.correlationId());
                     break;
                 }
                 if (chunk.lines() == 0) {
@@ -96,8 +96,8 @@ public class BoletaSummaryFallback implements JobHandler {
 
     record Chunk(int lines) {}
 
-    private Chunk summarizeChunk(UUID tenantId, UUID companyId, String sunatEnv, LocalDate fecha, LocalDate today, String correlationId) {
-        TenantScope scope = access.enterAsPlatform(tenantId);
+    private Chunk summarizeChunk(UUID domainId, UUID companyId, String sunatEnv, LocalDate fecha, LocalDate today, String correlationId) {
+        DomainScope scope = access.enterAsPlatform(domainId);
         // Lock order (§10.8 rule 4): company → daily counter → documents
         CompanyModel company = companyProvider.getCompanyForShare(companyId).orElse(null);
         int numero = summaries.reserveResumenDiario(company, sunatEnv);
@@ -125,11 +125,11 @@ public class BoletaSummaryFallback implements JobHandler {
     }
 
     /** A chunk whose RC couldn't be built: set its lines aside for a person instead of retrying every hour. */
-    private void setAside(UUID tenantId, UUID companyId, String sunatEnv, LocalDate fecha, LocalDate today, String reason,
+    private void setAside(UUID domainId, UUID companyId, String sunatEnv, LocalDate fecha, LocalDate today, String reason,
             String correlationId) {
         try {
             QuarkusTransaction.requiringNew().run(() -> {
-                access.enterAsPlatform(tenantId);
+                access.enterAsPlatform(domainId);
                 List<DocumentModel> boletas = documentProvider.getSummaryCandidatesForUpdate(companyId, sunatEnv, fecha, today.minusDays(5),
                         SummaryManager.MAX_LINES, false);
                 for (DocumentModel boleta : boletas) {

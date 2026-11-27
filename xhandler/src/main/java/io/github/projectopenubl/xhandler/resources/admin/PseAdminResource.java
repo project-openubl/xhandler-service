@@ -144,7 +144,7 @@ public class PseAdminResource {
         return new PlatformCredentialStateRepresentation(id, true);
     }
 
-    /** Authorizations registered by tenants, waiting for a platform admin to check the evidence. */
+    /** Authorizations registered by domains, waiting for a platform admin to check the evidence. */
     @Operation(operationId = "adminListPendingPseAuthorizations", summary = "Autorizaciones PSE por revisar")
     @GET
     @Path("/authorizations/pending")
@@ -152,7 +152,7 @@ public class PseAdminResource {
     public List<PendingPseAuthorizationRepresentation> pending() {
         admin.require();
         return pse.getPendingAuthorizations().stream()
-                .map(r -> new PendingPseAuthorizationRepresentation(r.id(), r.tenantId(), r.companyId(), r.ruc(), r.razonSocial(), r.authorizedAt(),
+                .map(r -> new PendingPseAuthorizationRepresentation(r.id(), r.domainId(), r.domainName(), r.companyId(), r.ruc(), r.razonSocial(), r.authorizedAt(),
                         r.evidence()))
                 .toList();
     }

@@ -22,7 +22,7 @@ import KeyIcon from "@patternfly/react-icons/dist/esm/icons/key-icon";
 
 import { GatedButton } from "@app/components/GatedButton";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import {
   certificateDaysLeft,
   certificateStanding,
@@ -47,7 +47,7 @@ export const CertificatePanel: React.FC<ICertificatePanelProps> = ({
   companyId,
   companyRuc,
 }) => {
-  const { disabledProps } = useTenantRole();
+  const { disabledProps } = useDomainRole();
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const {
     data: certificate,

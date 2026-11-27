@@ -1,15 +1,15 @@
 import { expect, test } from "@support/fixtures";
-import { WebhooksPage } from "@support/pom/tenantAdminPages";
+import { WebhooksPage } from "@support/pom/domainAdminPages";
 
-test("lists the organization's webhooks and validates a new one", async ({
+test("lists the domain's webhooks and validates a new one", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const webhooks = new WebhooksPage(page);
-  await webhooks.goto(tenantId!);
+  await webhooks.goto(domain!);
   await webhooks.expectLoaded();
 
   await page.getByRole("button", { name: "Nuevo webhook" }).click();

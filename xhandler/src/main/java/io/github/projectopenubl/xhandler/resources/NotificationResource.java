@@ -3,14 +3,14 @@ package io.github.projectopenubl.xhandler.resources;
 import io.github.projectopenubl.xhandler.representations.idm.PreferenceRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.NotificationSettingsRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.NotificationRepresentation;
-import io.github.projectopenubl.xhandler.models.TenantProvider;
+import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.models.TenantModel;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.models.DomainModel;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.models.NotificationProvider;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -27,20 +27,20 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** In-app notifications and their preferences (DESIGN.md §26.6). */
-@Path("/api/v1/tenants/{tenantId}")
+@Path("/api/v1/domains/{domain}")
 public class NotificationResource {
 
-    private final TenantProvider tenantProvider;
+    private final DomainProvider domainProvider;
 
 
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final NotificationProvider notificationProvider;
     private final AuditManager auditor;
 
-    public NotificationResource(TenantAccess access, NotificationProvider notificationProvider, AuditManager auditor, TenantProvider tenantProvider) {
-        this.tenantProvider = tenantProvider;
+    public NotificationResource(DomainAccess access, NotificationProvider notificationProvider, AuditManager auditor, DomainProvider domainProvider) {
+        this.domainProvider = domainProvider;
         this.access = access;
         this.notificationProvider = notificationProvider;
         this.auditor = auditor;
@@ -50,9 +50,10 @@ public class NotificationResource {
     @GET
     @Path("/notifications")
     @Transactional
-    public PageRepresentation<NotificationRepresentation> list(@PathParam("tenantId") UUID tenantId, @QueryParam("unread") Boolean unread,
+    public PageRepresentation<NotificationRepresentation> list(@PathParam("domain") String domainName, @QueryParam("unread") Boolean unread,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         return new PageRepresentation<>(notificationProvider.getNotifications(Boolean.TRUE.equals(unread), size, from).stream()
@@ -65,8 +66,9 @@ public class NotificationResource {
     @POST
     @Path("/notifications/{id}/read")
     @Transactional
-    public Response read(@PathParam("tenantId") UUID tenantId, @PathParam("id") UUID id) {
-        access.enter(tenantId, Role.VIEWER);
+    public Response read(@PathParam("domain") String domainName, @PathParam("id") UUID id) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         if (!notificationProvider.markNotificationRead(id)) {
             throw ApiException.notFound();
         }
@@ -78,8 +80,9 @@ public class NotificationResource {
     @POST
     @Path("/notifications/read-all")
     @Transactional
-    public Response readAll(@PathParam("tenantId") UUID tenantId) {
-        access.enter(tenantId, Role.VIEWER);
+    public Response readAll(@PathParam("domain") String domainName) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         notificationProvider.markAllNotificationsRead();
         return Response.noContent().build();
     }
@@ -88,8 +91,9 @@ public class NotificationResource {
     @GET
     @Path("/notification-preferences")
     @Transactional
-    public List<PreferenceRepresentation> preferences(@PathParam("tenantId") UUID tenantId) {
-        access.enter(tenantId, Role.VIEWER);
+    public List<PreferenceRepresentation> preferences(@PathParam("domain") String domainName) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         return notificationProvider.getNotificationPreferences().stream().map(r -> new PreferenceRepresentation(r.kind(), r.email(), r.inApp())).toList();
     }
 
@@ -97,38 +101,41 @@ public class NotificationResource {
     @PUT
     @Path("/notification-preferences")
     @Transactional
-    public List<PreferenceRepresentation> setPreferences(@PathParam("tenantId") UUID tenantId, List<@Valid PreferenceRepresentation> preferences) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+    public List<PreferenceRepresentation> setPreferences(@PathParam("domain") String domainName, List<@Valid PreferenceRepresentation> preferences) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         for (PreferenceRepresentation p : preferences) {
-            notificationProvider.setNotificationPreference(tenantId, p.kind(), p.email(), p.inApp());
+            notificationProvider.setNotificationPreference(domainId, p.kind(), p.email(), p.inApp());
         }
-        auditor.record(scope, "notification.preferences_updated", "tenant", tenantId);
-        return preferences(tenantId);
+        auditor.record(scope, "notification.preferences_updated", "domain", domainId);
+        return preferences(domainName);
     }
 
-    @Operation(operationId = "getNotificationSettings", summary = "Correo al que se envían las notificaciones de la cuenta")
+    @Operation(operationId = "getNotificationSettings", summary = "Correo al que se envían las notificaciones del dominio")
     @GET
     @Path("/notification-settings")
     @Transactional
-    public NotificationSettingsRepresentation getSettings(@PathParam("tenantId") UUID tenantId) {
-        access.enter(tenantId, Role.VIEWER);
-        TenantModel tenant = tenantProvider.getTenant(tenantId).orElse(null);
-        if (tenant == null) {
+    public NotificationSettingsRepresentation getSettings(@PathParam("domain") String domainName) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
+        DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
+        if (domain == null) {
             throw ApiException.notFound();
         }
-        return new NotificationSettingsRepresentation(tenant.getNotificationEmail());
+        return new NotificationSettingsRepresentation(domain.getNotificationEmail());
     }
 
     @Operation(operationId = "updateNotificationSettings")
     @PUT
     @Path("/notification-settings")
     @Transactional
-    public NotificationSettingsRepresentation settings(@PathParam("tenantId") UUID tenantId, @Valid NotificationSettingsRepresentation settings) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
-        TenantModel tenant = tenantProvider.getTenantForUpdate(tenantId).orElse(null);
-        tenant.setNotificationEmail(settings.notificationEmail() == null || settings.notificationEmail().isBlank()
+    public NotificationSettingsRepresentation settings(@PathParam("domain") String domainName, @Valid NotificationSettingsRepresentation settings) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElse(null);
+        domain.setNotificationEmail(settings.notificationEmail() == null || settings.notificationEmail().isBlank()
                 ? null : settings.notificationEmail().strip());
-        auditor.record(scope, "tenant.notification_email_changed", "tenant", tenantId);
-        return new NotificationSettingsRepresentation(tenant.getNotificationEmail());
+        auditor.record(scope, "domain.notification_email_changed", "domain", domainId);
+        return new NotificationSettingsRepresentation(domain.getNotificationEmail());
     }
 }

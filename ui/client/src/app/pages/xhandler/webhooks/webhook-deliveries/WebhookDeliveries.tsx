@@ -30,10 +30,10 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   DELIVERY_STATUSES,
   useSuspenseWebhookQuery,
@@ -66,10 +66,10 @@ interface IWebhookDeliveriesProps {
 export const WebhookDeliveries: React.FC<IWebhookDeliveriesProps> = ({
   webhookId,
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { data: webhook } = useSuspenseWebhookQuery({ webhookId });
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
 
   const [pagination, setPagination] = usePersistentState({
     ...WEBHOOK_DELIVERIES_STATE.pagination,
@@ -201,7 +201,7 @@ export const WebhookDeliveries: React.FC<IWebhookDeliveriesProps> = ({
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/webhooks" params={{ tenantId }}>
+            <Link to="/dominios/$domain/webhooks" params={{ domain }}>
               Webhooks
             </Link>
           </BreadcrumbItem>

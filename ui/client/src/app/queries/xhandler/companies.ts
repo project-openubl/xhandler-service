@@ -22,7 +22,7 @@ import {
   uploadCompanyLogo,
   verifyCompany,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -34,12 +34,12 @@ export type ICompanyListParams = ListParams<ListCompaniesData>;
 
 export const companyKeys = {
   all: () => [CompaniesQueryKey] as const,
-  list: (tenantId: string) => [...companyKeys.all(), tenantId, "list"] as const,
-  detail: (tenantId: string, companyId: string) =>
-    [...companyKeys.all(), tenantId, "detail", companyId] as const,
+  list: (domain: string) => [...companyKeys.all(), domain, "list"] as const,
+  detail: (domain: string, companyId: string) =>
+    [...companyKeys.all(), domain, "detail", companyId] as const,
 
-  listQuery: (tenantId: string, params: ICompanyListParams) =>
-    [...companyKeys.list(tenantId), params] as const,
+  listQuery: (domain: string, params: ICompanyListParams) =>
+    [...companyKeys.list(domain), params] as const,
 };
 
 type CompanyListOptions = Omit<
@@ -48,22 +48,22 @@ type CompanyListOptions = Omit<
 >;
 
 export const companiesListQueryOptions = ({
-  tenantId,
+  domain,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   params: ICompanyListParams;
   options?: CompanyListOptions;
 }) =>
   queryOptions<PageCompanyView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: companyKeys.listQuery(tenantId, params),
+    queryKey: companyKeys.listQuery(domain, params),
     queryFn: async () =>
       (
         await listCompanies({
-          path: { tenantId },
+          path: { domain },
           query: params,
           throwOnError: true,
         })
@@ -77,23 +77,23 @@ export const useCompaniesListQuery = ({
   params: ICompanyListParams;
   options?: CompanyListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(companiesListQueryOptions({ tenantId, params, options }));
+  const domain = useSelectedDomain();
+  return useQuery(companiesListQueryOptions({ domain, params, options }));
 };
 
 export const companyDetailQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
 }) =>
   queryOptions<CompanyView, XhandlerAxiosError>({
-    queryKey: companyKeys.detail(tenantId, companyId),
+    queryKey: companyKeys.detail(domain, companyId),
     queryFn: async () =>
       (
         await getCompany({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,
@@ -104,8 +104,8 @@ export const useSuspenseCompanyDetailQuery = ({
 }: {
   companyId: string;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useSuspenseQuery(companyDetailQueryOptions({ tenantId, companyId }));
+  const domain = useSelectedDomain();
+  return useSuspenseQuery(companyDetailQueryOptions({ domain, companyId }));
 };
 
 /** SUNAT environments a company can be in (`EnvironmentChange`); the spec types it as a string. */
@@ -124,22 +124,19 @@ const useCompanyWrite = <TVars>({
   request,
   options,
 }: {
-  request: (args: {
-    tenantId: string;
-    variables: TVars;
-  }) => Promise<CompanyView>;
+  request: (args: { domain: string; variables: TVars }) => Promise<CompanyView>;
   options?: IMutationCallbacks<CompanyView, TVars, XhandlerAxiosError>;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<CompanyView, XhandlerAxiosError, TVars>({
-    mutationFn: (variables) => request({ tenantId, variables }),
+    mutationFn: (variables) => request({ domain, variables }),
     onSuccess: async (data, variables) => {
       if (data.id) {
-        queryClient.setQueryData(companyKeys.detail(tenantId, data.id), data);
+        queryClient.setQueryData(companyKeys.detail(domain, data.id), data);
       }
       await queryClient.invalidateQueries({
-        queryKey: companyKeys.list(tenantId),
+        queryKey: companyKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -162,10 +159,10 @@ export const useCompanyCreateMutation = (
   >,
 ) =>
   useCompanyWrite<ICompanyCreateVariables>({
-    request: async ({ tenantId, variables }) =>
+    request: async ({ domain, variables }) =>
       (
         await createCompany({
-          path: { tenantId },
+          path: { domain },
           body: variables.body,
           headers: { "Idempotency-Key": variables.idempotencyKey },
           throwOnError: true,
@@ -180,10 +177,10 @@ export const useCompanySettingsMutation = (
   options?: IMutationCallbacks<CompanyView, Settings, XhandlerAxiosError>,
 ) =>
   useCompanyWrite<Settings>({
-    request: async ({ tenantId, variables }) =>
+    request: async ({ domain, variables }) =>
       (
         await updateCompanySettings({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body: variables,
           throwOnError: true,
         })
@@ -197,10 +194,10 @@ export const useCompanyLogoMutation = (
   options?: IMutationCallbacks<CompanyView, File, XhandlerAxiosError>,
 ) =>
   useCompanyWrite<File>({
-    request: async ({ tenantId, variables }) =>
+    request: async ({ domain, variables }) =>
       (
         await uploadCompanyLogo({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body: variables,
           headers: { "Content-Type": variables.type || "image/png" },
           throwOnError: true,
@@ -215,10 +212,10 @@ export const useCompanyEnvironmentMutation = (
   options?: IMutationCallbacks<CompanyView, SunatEnv, XhandlerAxiosError>,
 ) =>
   useCompanyWrite<SunatEnv>({
-    request: async ({ tenantId, variables }) =>
+    request: async ({ domain, variables }) =>
       (
         await changeCompanyEnvironment({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body: { sunat_env: variables },
           throwOnError: true,
         })
@@ -232,10 +229,10 @@ export const useCompanyVerifyMutation = (
   options?: IMutationCallbacks<CompanyView, void, XhandlerAxiosError>,
 ) =>
   useCompanyWrite<void>({
-    request: async ({ tenantId }) =>
+    request: async ({ domain }) =>
       (
         await verifyCompany({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,

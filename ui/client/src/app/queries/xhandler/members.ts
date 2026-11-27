@@ -14,7 +14,7 @@ import {
   removeMember,
   updateMember,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
@@ -33,7 +33,7 @@ export type AssignableMemberRole = (typeof ASSIGNABLE_MEMBER_ROLES)[number];
 
 export const memberKeys = {
   all: () => [MembersQueryKey] as const,
-  list: (tenantId: string) => [...memberKeys.all(), tenantId, "list"] as const,
+  list: (domain: string) => [...memberKeys.all(), domain, "list"] as const,
 };
 
 type MemberListOptions = Omit<
@@ -42,19 +42,19 @@ type MemberListOptions = Omit<
 >;
 
 export const membersListQueryOptions = ({
-  tenantId,
+  domain,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   options?: MemberListOptions;
 }) =>
   queryOptions<MemberView[], XhandlerAxiosError>({
     ...options,
-    queryKey: memberKeys.list(tenantId),
+    queryKey: memberKeys.list(domain),
     queryFn: async () =>
       (
         await listMembers({
-          path: { tenantId },
+          path: { domain },
           throwOnError: true,
         })
       ).data,
@@ -66,8 +66,8 @@ export const useMembersListQuery = ({
 }: {
   options?: MemberListOptions;
 } = {}) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(membersListQueryOptions({ tenantId, options }));
+  const domain = useSelectedDomain();
+  return useQuery(membersListQueryOptions({ domain, options }));
 };
 
 /** A member add: the body, and the `Idempotency-Key` of this user intent. */
@@ -87,13 +87,13 @@ export const useMemberAddMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<MemberView, XhandlerAxiosError, IMemberAddVariables>({
     mutationFn: async ({ body, idempotencyKey }) =>
       (
         await addMember({
-          path: { tenantId },
+          path: { domain },
           body,
           headers: { "Idempotency-Key": idempotencyKey },
           throwOnError: true,
@@ -101,7 +101,7 @@ export const useMemberAddMutation = (
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: memberKeys.list(tenantId),
+        queryKey: memberKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -126,20 +126,20 @@ export const useMemberUpdateMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<MemberView, XhandlerAxiosError, IMemberUpdateVariables>({
     mutationFn: async ({ member, role }) =>
       (
         await updateMember({
-          path: { tenantId, memberId: member.id ?? "" },
+          path: { domain, memberId: member.id ?? "" },
           body: { role },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: memberKeys.list(tenantId),
+        queryKey: memberKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -151,18 +151,18 @@ export const useMemberUpdateMutation = (
 export const useMemberRemoveMutation = (
   options?: IMutationCallbacks<void, MemberView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, MemberView>({
     mutationFn: async (member) => {
       await removeMember({
-        path: { tenantId, memberId: member.id ?? "" },
+        path: { domain, memberId: member.id ?? "" },
         throwOnError: true,
       });
     },
     onSuccess: async (data, member) => {
       await queryClient.invalidateQueries({
-        queryKey: memberKeys.list(tenantId),
+        queryKey: memberKeys.list(domain),
       });
       await options?.onSuccess?.(data, member);
     },

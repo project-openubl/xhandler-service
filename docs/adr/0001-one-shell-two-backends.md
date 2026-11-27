@@ -9,7 +9,7 @@ status: Accepted
 ## Context
 
 The platform has two backends with separate APIs, databases and release cycles: xhandler-service
-(SUNAT electronic documents, multi-tenant) and searchpe (RUC lookup over SUNAT's padrón). Users
+(SUNAT electronic documents, multi-domain) and searchpe (RUC lookup over SUNAT's padrón). Users
 sign in once (one Keycloak realm) and should not need two UIs. searchpe is optional in a
 deployment, and either backend can be down while the other works.
 

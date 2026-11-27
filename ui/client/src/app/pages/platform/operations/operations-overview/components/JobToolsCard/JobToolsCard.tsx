@@ -36,7 +36,7 @@ import { getMutationErrorMessage } from "@app/utils/apiError";
 import { isUuid, parseHours } from "../../utils/idInput";
 import { LookupError } from "../LookupError";
 
-/** Looks up any tenant's job by id to cancel it, and purges old finished jobs. */
+/** Looks up any domain's job by id to cancel it, and purges old finished jobs. */
 export const JobToolsCard: React.FC = () => {
   const { addNotification } = useNotifications();
   const [jobInput, setJobInput] = useState("");
@@ -216,7 +216,7 @@ export const JobToolsCard: React.FC = () => {
       <ConfirmActionModal
         isOpen={confirm === "cancel"}
         title="¿Cancelar el trabajo?"
-        body={`Se pide detener ${job.data?.name ?? "el trabajo"} (${jobId}), sea de la organización que sea.`}
+        body={`Se pide detener ${job.data?.name ?? "el trabajo"} (${jobId}), sea del dominio que sea.`}
         confirmLabel="Cancelar trabajo"
         cancelLabel="Volver"
         confirmVariant="primary"
@@ -230,7 +230,7 @@ export const JobToolsCard: React.FC = () => {
       <ConfirmActionModal
         isOpen={confirm === "purge"}
         title="¿Purgar los trabajos terminados?"
-        body={`Se borran los trabajos terminados de hace más de ${(hours ?? 0).toLocaleString("es-PE")} horas, de todas las organizaciones. No se puede deshacer.`}
+        body={`Se borran los trabajos terminados de hace más de ${(hours ?? 0).toLocaleString("es-PE")} horas, de todos los dominios. No se puede deshacer.`}
         confirmLabel="Purgar trabajos"
         cancelLabel="Volver"
         titleIconVariant="warning"

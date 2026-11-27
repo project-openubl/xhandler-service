@@ -1,6 +1,6 @@
 ---
 name: job-reporting
-description: xhandler's background jobs (shaped like Pulp's tasks) are reported from server state: a tenant Jobs page with live states, cancel for waiting/running jobs, toasts only when a response arrives, never from polling; a masthead job drawer follows with the first screen that starts jobs (U1).
+description: xhandler's background jobs (shaped like Pulp's tasks) are reported from server state: a domain Jobs page with live states, cancel for waiting/running jobs, toasts only when a response arrives, never from polling; a masthead job drawer follows with the first screen that starts jobs (U1).
 status: Accepted
 ---
 
@@ -20,7 +20,7 @@ imports are not jobs: their progress is the version's own status.
       never raised later by watching a job.
 - [ ] A job's state on screen is always the server's, refreshed while it can still change, so it
       survives reloads and covers jobs started elsewhere (the API, the ERP, schedules).
-- [ ] **Trabajos** lists a tenant's jobs, newest first, with their state, times and error as
+- [ ] **Trabajos** lists a domain's jobs, newest first, with their state, times and error as
       returned, filterable by state and name.
 - [ ] Waiting and running jobs offer **Cancelar** (operators and above); cancel asks for
       confirmation, and a canceling job shows as such until its worker stops.

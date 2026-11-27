@@ -10,8 +10,9 @@ import io.github.projectopenubl.xhandler.models.EmailProvider;
 import io.github.projectopenubl.xhandler.models.JobQueueProvider;
 import io.github.projectopenubl.xhandler.models.MaintenanceProvider;
 import io.github.projectopenubl.xhandler.models.PlatformProvider;
-import io.github.projectopenubl.xhandler.models.TenantModel;
-import io.github.projectopenubl.xhandler.models.TenantProvider;
+import io.github.projectopenubl.xhandler.models.DocumentModel;
+import io.github.projectopenubl.xhandler.models.DomainModel;
+import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.utils.ModelToRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.BulkRetryRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.CountRepresentation;
@@ -22,19 +23,19 @@ import io.github.projectopenubl.xhandler.representations.idm.JobStateRepresentat
 import io.github.projectopenubl.xhandler.representations.idm.MigrationRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.AdminCompanyRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.admin.AdminTenantRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.admin.AdminDomainRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.CompanySendingRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.EmailSuppressionRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.JobSummaryRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.KeyRotationRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.admin.PartitionsRepairedRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.admin.TenantSendingRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.admin.DomainSendingRepresentation;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.security.Actor;
 import io.github.projectopenubl.xhandler.security.PlatformAdmin;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.utils.Deadlines;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
@@ -53,7 +54,7 @@ import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 
 /**
  * Platform administration for operators (DESIGN.md §15, §24.1; docs/runbooks). Every call needs the
- * {@code platform-admin} role; actions on tenant data are written to that tenant's audit log.
+ * {@code platform-admin} role; actions on domain data are written to that domain's audit log.
  * Documented in the admin OpenAPI document only ({@link AdminOpenApi#PROFILE}).
  */
 @Extension(name = AdminOpenApi.PROFILE_EXTENSION, value = "")
@@ -64,25 +65,25 @@ public class AdminResource {
     private final MaintenanceProvider maintenanceProvider;
     private final JobQueueProvider jobQueueProvider;
     private final EmailProvider emailProvider;
-    private final TenantProvider tenantProvider;
+    private final DomainProvider domainProvider;
     private final CompanyProvider companyProvider;
     private final PlatformAdmin admin;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final DocumentControlManager control;
     private final JobStore jobs;
     private final KeyRotationManager rotation;
     private final AuditManager auditor;
     private final PlatformProvider platform;
 
-    public AdminResource(PlatformAdmin admin, TenantAccess access, DocumentControlManager control, JobStore jobs, KeyRotationManager rotation,
+    public AdminResource(PlatformAdmin admin, DomainAccess access, DocumentControlManager control, JobStore jobs, KeyRotationManager rotation,
             AuditManager auditor, PlatformProvider platform, CompanyProvider companyProvider,
-            TenantProvider tenantProvider, EmailProvider emailProvider, JobQueueProvider jobQueueProvider, MaintenanceProvider maintenanceProvider,
+            DomainProvider domainProvider, EmailProvider emailProvider, JobQueueProvider jobQueueProvider, MaintenanceProvider maintenanceProvider,
             ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.maintenanceProvider = maintenanceProvider;
         this.jobQueueProvider = jobQueueProvider;
         this.emailProvider = emailProvider;
-        this.tenantProvider = tenantProvider;
+        this.domainProvider = domainProvider;
         this.companyProvider = companyProvider;
         this.admin = admin;
         this.access = access;
@@ -95,20 +96,20 @@ public class AdminResource {
 
     // --- documents (requeue-document, retry, hold, release) ---------------------
 
-    @Operation(operationId = "adminRetryDocument", summary = "Reintenta un documento de cualquier organización")
+    @Operation(operationId = "adminRetryDocument", summary = "Reintenta un documento de cualquier dominio")
     @POST
     @Path("/documents/{id}/retry")
     @Transactional
     public DocumentStateRepresentation retry(@PathParam("id") UUID id) {
-        return modelToRepresentation.toStateRepresentation(control.retry(openDocumentTenant(id), id));
+        return state(control.retry(openDocumentDomain(id), id));
     }
 
-    @Operation(operationId = "adminHoldDocument", summary = "Retiene un documento de cualquier organización")
+    @Operation(operationId = "adminHoldDocument", summary = "Retiene un documento de cualquier dominio")
     @POST
     @Path("/documents/{id}/hold")
     @Transactional
     public DocumentStateRepresentation hold(@PathParam("id") UUID id) {
-        return modelToRepresentation.toStateRepresentation(control.hold(openDocumentTenant(id), id));
+        return state(control.hold(openDocumentDomain(id), id));
     }
 
     @Operation(operationId = "adminReleaseDocument", summary = "Libera un documento retenido")
@@ -116,105 +117,113 @@ public class AdminResource {
     @Path("/documents/{id}/release")
     @Transactional
     public DocumentStateRepresentation release(@PathParam("id") UUID id) {
-        return modelToRepresentation.toStateRepresentation(control.release(openDocumentTenant(id), id));
+        return state(control.release(openDocumentDomain(id), id));
     }
 
-    @Operation(operationId = "adminRetryTenantDocuments", summary = "Reintenta en bloque los documentos de una organización que cumplan el filtro")
+    @Operation(operationId = "adminRetryDomainDocuments", summary = "Reintenta en bloque los documentos de un dominio que cumplan el filtro")
     @POST
-    @Path("/tenants/{tenantId}/retry")
+    @Path("/domains/{domain}/retry")
     @Transactional
-    public CountRepresentation bulkRetry(@PathParam("tenantId") UUID tenantId, BulkRetryRepresentation filter) {
-        TenantScope scope = openTenant(tenantId);
+    public CountRepresentation bulkRetry(@PathParam("domain") String domainName, BulkRetryRepresentation filter) {
+        UUID domainId = domainIdOf(domainName);
+        DomainScope scope = openDomain(domainId);
         BulkRetryRepresentation f = filter == null ? new BulkRetryRepresentation(null, null, null, null) : filter;
         return new CountRepresentation(control.retryWhere(scope, f.companyId(), f.status(), f.from(), f.to()));
     }
 
-    // --- tenants of the platform (§1.2): account metadata, never documents ----------
+    // --- domains of the platform (§1.2): account metadata, never documents ----------
 
-    @Operation(operationId = "adminListTenants", summary = "Organizaciones de la plataforma, las más nuevas primero (filtro por nombre o id)")
+    @Operation(operationId = "adminListDomains", summary = "Dominios de la plataforma, los más nuevos primero (filtro por nombre, descripción o id)")
     @GET
-    @Path("/tenants")
+    @Path("/domains")
     @Transactional
-    public PageRepresentation<AdminTenantRepresentation> tenants(@QueryParam("q") String q, @QueryParam("limit") Integer limit,
+    public PageRepresentation<AdminDomainRepresentation> domains(@QueryParam("q") String q, @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
         admin.require();
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         String query = q == null ? null : q.strip();
-        return new PageRepresentation<>(platform.getTenants(query, size, from).stream().map(AdminResource::tenant).toList(), size, from);
+        return new PageRepresentation<>(platform.getDomains(query, size, from).stream().map(AdminResource::domain).toList(), size, from);
     }
 
-    @Operation(operationId = "adminGetTenant", summary = "Una organización de la plataforma")
+    @Operation(operationId = "adminGetDomain", summary = "Un dominio de la plataforma")
     @GET
-    @Path("/tenants/{tenantId}")
+    @Path("/domains/{domain}")
     @Transactional
-    public AdminTenantRepresentation tenant(@PathParam("tenantId") UUID tenantId) {
+    public AdminDomainRepresentation domain(@PathParam("domain") String domainName) {
+        UUID domainId = domainIdOf(domainName);
         admin.require();
-        return tenant(platform.getTenant(tenantId).orElseThrow(ApiException::notFound));
+        return domain(platform.getDomain(domainId).orElseThrow(ApiException::notFound));
     }
 
-    /** The companies of a tenant, to hold them; the read is in the tenant's audit log. */
-    @Operation(operationId = "adminListTenantCompanies", summary = "Empresas de una organización (queda auditado)")
+    /** The companies of a domain, to hold them; the read is in the domain's audit log. */
+    @Operation(operationId = "adminListDomainCompanies", summary = "Empresas de un dominio (queda auditado)")
     @GET
-    @Path("/tenants/{tenantId}/companies")
+    @Path("/domains/{domain}/companies")
     @Transactional
-    public List<AdminCompanyRepresentation> tenantCompanies(@PathParam("tenantId") UUID tenantId) {
-        TenantScope scope = openTenant(tenantId);
+    public List<AdminCompanyRepresentation> domainCompanies(@PathParam("domain") String domainName) {
+        UUID domainId = domainIdOf(domainName);
+        DomainScope scope = openDomain(domainId);
         List<AdminCompanyRepresentation> companies = companyProvider.getCompanies(0, 1000).stream()
                 .map(c -> new AdminCompanyRepresentation(c.getId(), c.getRuc(), c.getRazonSocial(), c.getSunatEnv(), c.getEmissionMode(),
                         c.getRucVerifiedAt(), c.isSendingPaused()))
                 .toList();
-        auditor.record(scope, "tenant.companies_listed", "tenant", tenantId);
+        auditor.record(scope, "domain.companies_listed", "domain", domainId);
         return companies;
     }
 
-    // --- holds per tenant and company ---------------------------------------------
+    // --- holds per domain and company ---------------------------------------------
 
-    @Operation(operationId = "adminHoldTenantSending", summary = "Pausa los envíos a SUNAT de una organización")
+    @Operation(operationId = "adminHoldDomainSending", summary = "Pausa los envíos a SUNAT de un dominio")
     @POST
-    @Path("/tenants/{tenantId}/hold")
+    @Path("/domains/{domain}/hold")
     @Transactional
-    public TenantSendingRepresentation holdTenant(@PathParam("tenantId") UUID tenantId) {
-        return pauseTenant(tenantId, true);
+    public DomainSendingRepresentation holdDomain(@PathParam("domain") String domainName) {
+        UUID domainId = domainIdOf(domainName);
+        return pauseDomain(domainId, true);
     }
 
-    @Operation(operationId = "adminReleaseTenantSending", summary = "Reanuda los envíos a SUNAT de una organización")
+    @Operation(operationId = "adminReleaseDomainSending", summary = "Reanuda los envíos a SUNAT de un dominio")
     @POST
-    @Path("/tenants/{tenantId}/release")
+    @Path("/domains/{domain}/release")
     @Transactional
-    public TenantSendingRepresentation releaseTenant(@PathParam("tenantId") UUID tenantId) {
-        return pauseTenant(tenantId, false);
+    public DomainSendingRepresentation releaseDomain(@PathParam("domain") String domainName) {
+        UUID domainId = domainIdOf(domainName);
+        return pauseDomain(domainId, false);
     }
 
     @Operation(operationId = "adminHoldCompanySending", summary = "Pausa los envíos a SUNAT de una empresa")
     @POST
-    @Path("/tenants/{tenantId}/companies/{companyId}/hold")
+    @Path("/domains/{domain}/companies/{companyId}/hold")
     @Transactional
-    public CompanySendingRepresentation holdCompany(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        return pauseCompany(tenantId, companyId, true);
+    public CompanySendingRepresentation holdCompany(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = domainIdOf(domainName);
+        return pauseCompany(domainId, companyId, true);
     }
 
     @Operation(operationId = "adminReleaseCompanySending", summary = "Reanuda los envíos a SUNAT de una empresa")
     @POST
-    @Path("/tenants/{tenantId}/companies/{companyId}/release")
+    @Path("/domains/{domain}/companies/{companyId}/release")
     @Transactional
-    public CompanySendingRepresentation releaseCompany(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        return pauseCompany(tenantId, companyId, false);
+    public CompanySendingRepresentation releaseCompany(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = domainIdOf(domainName);
+        return pauseCompany(domainId, companyId, false);
     }
 
     /** Bounce processing (§26.5): the platform's email provider reports hard bounces and complaints. */
-    @Operation(operationId = "adminSuppressEmail", summary = "Suprime un correo de una organización (rebote o queja)")
+    @Operation(operationId = "adminSuppressEmail", summary = "Suprime un correo de un dominio (rebote o queja)")
     @POST
-    @Path("/tenants/{tenantId}/email-suppressions")
+    @Path("/domains/{domain}/email-suppressions")
     @Transactional
-    public EmailSuppressionRepresentation suppressEmail(@PathParam("tenantId") UUID tenantId, EmailSuppressionRepresentation body) {
-        TenantScope scope = openTenant(tenantId);
+    public EmailSuppressionRepresentation suppressEmail(@PathParam("domain") String domainName, EmailSuppressionRepresentation body) {
+        UUID domainId = domainIdOf(domainName);
+        DomainScope scope = openDomain(domainId);
         String address = body == null ? null : body.address();
         if (address == null || !address.contains("@")) {
             throw ApiException.invalid("invalid_request", "Indique el correo.", null);
         }
         String reason = body.reason() == null ? "hard_bounce" : body.reason();
-        emailProvider.suppressEmail(tenantId, address, reason);
+        emailProvider.suppressEmail(domainId, address, reason);
         auditor.record(scope, "email.suppressed", "email", null, Map.of("address", address, "reason", reason));
         return new EmailSuppressionRepresentation(address, reason);
     }
@@ -262,7 +271,7 @@ public class AdminResource {
 
     // --- jobs (cancel-job, purge-jobs) ------------------------------------------------
 
-    @Operation(operationId = "adminGetJob", summary = "Un trabajo de cualquier organización")
+    @Operation(operationId = "adminGetJob", summary = "Un trabajo de cualquier dominio")
     @GET
     @Path("/jobs/{id}")
     @Transactional
@@ -272,7 +281,7 @@ public class AdminResource {
         return new JobSummaryRepresentation(id, r.name(), r.state(), r.worker(), r.error());
     }
 
-    @Operation(operationId = "adminCancelJob", summary = "Cancela un trabajo de cualquier organización")
+    @Operation(operationId = "adminCancelJob", summary = "Cancela un trabajo de cualquier dominio")
     @POST
     @Path("/jobs/{id}/cancel")
     @Transactional
@@ -300,7 +309,7 @@ public class AdminResource {
     public KeyRotationRepresentation rotateKeys() {
         admin.require();
         KeyRotationManager.Result result = rotation.rewrapAll();
-        return new KeyRotationRepresentation(result.tenants(), result.credentials(), result.signingKeys());
+        return new KeyRotationRepresentation(result.domains(), result.credentials(), result.signingKeys());
     }
 
     @Operation(operationId = "adminListMigrations", summary = "Migraciones de la base de datos aplicadas")
@@ -341,35 +350,41 @@ public class AdminResource {
 
     // ---------------------------------------------------------------------------------
 
-    private TenantScope openDocumentTenant(UUID documentId) {
+    private DomainScope openDocumentDomain(UUID documentId) {
         String name = admin.require();
-        UUID tenant = platform.getDocumentTenant(documentId).orElseThrow(ApiException::notFound);
-        return scope(tenant, name);
+        UUID domain = platform.getDocumentDomain(documentId).orElseThrow(ApiException::notFound);
+        return scope(domain, name);
     }
 
-    private TenantScope openTenant(UUID tenantId) {
-        return scope(tenantId, admin.require());
+    /** The document's state, with its domain's name for links (the domain is open). */
+    private DocumentStateRepresentation state(DocumentModel document) {
+        String domainName = domainProvider.getDomain(document.getDomainId()).map(DomainModel::getName).orElse(null);
+        return modelToRepresentation.toStateRepresentation(document, domainName);
     }
 
-    private TenantScope scope(UUID tenantId, String adminName) {
-        access.enterAsPlatform(tenantId);
-        if (tenantProvider.getTenant(tenantId).orElse(null) == null) {
+    private DomainScope openDomain(UUID domainId) {
+        return scope(domainId, admin.require());
+    }
+
+    private DomainScope scope(UUID domainId, String adminName) {
+        access.enterAsPlatform(domainId);
+        if (domainProvider.getDomain(domainId).orElse(null) == null) {
             throw ApiException.notFound();
         }
-        return new TenantScope(tenantId, new Actor("admin", adminName.substring("admin:".length()), false), Role.PLATFORM);
+        return new DomainScope(domainId, new Actor("admin", adminName.substring("admin:".length()), false), Role.PLATFORM);
     }
 
-    private TenantSendingRepresentation pauseTenant(UUID tenantId, boolean paused) {
-        TenantScope scope = openTenant(tenantId);
-        TenantModel tenant = tenantProvider.getTenantForUpdate(tenantId).orElseThrow(ApiException::notFound);
-        tenant.setSendingPaused(paused);
-        auditor.record(scope, paused ? "tenant.sending_held" : "tenant.sending_released", "tenant", tenantId);
+    private DomainSendingRepresentation pauseDomain(UUID domainId, boolean paused) {
+        DomainScope scope = openDomain(domainId);
+        DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
+        domain.setSendingPaused(paused);
+        auditor.record(scope, paused ? "domain.sending_held" : "domain.sending_released", "domain", domainId);
         notifyReconcile();
-        return new TenantSendingRepresentation(tenantId, paused);
+        return new DomainSendingRepresentation(domainId, paused);
     }
 
-    private CompanySendingRepresentation pauseCompany(UUID tenantId, UUID companyId, boolean paused) {
-        TenantScope scope = openTenant(tenantId);
+    private CompanySendingRepresentation pauseCompany(UUID domainId, UUID companyId, boolean paused) {
+        DomainScope scope = openDomain(domainId);
         CompanyModel company = companyProvider.getCompanyForUpdate(companyId).orElse(null);
         if (company == null) {
             throw ApiException.notFound();
@@ -397,8 +412,14 @@ public class AdminResource {
         return new EndpointRepresentation(r.id(), r.breakerState(), r.breakerUntil(), r.concurrencyCap(), r.paused());
     }
 
-    private static AdminTenantRepresentation tenant(PlatformProvider.TenantRow t) {
-        return new AdminTenantRepresentation(t.id(), t.name(), t.status(), t.createdBy(),
+    private static AdminDomainRepresentation domain(PlatformProvider.DomainRow t) {
+        return new AdminDomainRepresentation(t.id(), t.name(), t.description(), t.status(), t.createdBy(),
                 t.createdAt(), t.sendingPaused(), t.auditHold(), t.archivePlan(), t.deleteAfter(), t.companies());
+    }
+
+    /** The id of the named domain, after the platform check, so names don't leak to non-admins. */
+    private UUID domainIdOf(String name) {
+        admin.require();
+        return access.idOf(name);
     }
 }

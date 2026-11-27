@@ -27,11 +27,11 @@ public class JpaSireProvider implements SireProvider {
     }
 
     @Override
-    public int addPeriod(UUID id, UUID tenantId, UUID companyId, String sunatEnv, String book, String period, String requestedBy) {
+    public int addPeriod(UUID id, UUID domainId, UUID companyId, String sunatEnv, String book, String period, String requestedBy) {
         return em.createNativeStatement("""
-                        INSERT INTO xhandler.sire_period (id, tenant_id, company_id, sunat_env, book, period, status, requested_by)
+                        INSERT INTO xhandler.sire_period (id, domain_id, company_id, sunat_env, book, period, status, requested_by)
                         VALUES (:id, :t, :c, :env, :b, :p, 'requested', :by) ON CONFLICT (company_id, sunat_env, book, period) DO NOTHING""")
-                .setParameter("id", id).setParameter("t", tenantId).setParameter("c", companyId).setParameter("env", sunatEnv)
+                .setParameter("id", id).setParameter("t", domainId).setParameter("c", companyId).setParameter("env", sunatEnv)
                 .setParameter("b", book).setParameter("p", period).setParameter("by", requestedBy).execute();
     }
 
@@ -164,23 +164,23 @@ public class JpaSireProvider implements SireProvider {
 
     @Override
     public List<PeriodToPoll> getPeriodsToPoll() {
-        return rows(em.createNativeQuery("SELECT tenant_id, sire_period_id FROM xhandler.sire_periods_to_poll(50)"))
+        return rows(em.createNativeQuery("SELECT domain_id, sire_period_id FROM xhandler.sire_periods_to_poll(50)"))
                 .stream().map(r -> new PeriodToPoll((UUID) r[0], (UUID) r[1])).toList();
     }
 
     @Override
     public List<DeadlineDue> getDeadlinesDue() {
-        return rows(em.createNativeQuery("SELECT tenant_id, company_id, ruc, period, due_date FROM xhandler.sire_deadlines_due(3)"))
+        return rows(em.createNativeQuery("SELECT domain_id, company_id, ruc, period, due_date FROM xhandler.sire_deadlines_due(3)"))
                 .stream().map(r -> new DeadlineDue((UUID) r[0], (UUID) r[1], (String) r[2], (String) r[3],
                         Times.toLocalDate(r[4]))).toList();
     }
 
     @Override
-    public int addDeadlineNotice(UUID tenantId, UUID companyId, String period) {
+    public int addDeadlineNotice(UUID domainId, UUID companyId, String period) {
         return em.createNativeStatement("""
-                        INSERT INTO xhandler.sire_deadline_notice (tenant_id, company_id, period) VALUES (:t, :c, :p)
+                        INSERT INTO xhandler.sire_deadline_notice (domain_id, company_id, period) VALUES (:t, :c, :p)
                         ON CONFLICT (company_id, period) DO NOTHING""")
-                .setParameter("t", tenantId).setParameter("c", companyId).setParameter("p", period).execute();
+                .setParameter("t", domainId).setParameter("c", companyId).setParameter("p", period).execute();
     }
 
     @Override

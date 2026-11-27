@@ -16,8 +16,8 @@ import io.github.projectopenubl.xhandler.keys.PlatformKeys;
 import io.github.projectopenubl.xhandler.managers.NotificationManager;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.models.PseProvider;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -34,11 +34,11 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /**
- * PSE mode of a company (DESIGN.md §1.1, §3.2): the tenant authorizes the platform in SUNAT's SOL
+ * PSE mode of a company (DESIGN.md §1.1, §3.2): the domain authorizes the platform in SUNAT's SOL
  * and registers that authorization here (with evidence); then the platform signs with its PSE
  * certificate and sends with its own SOL users. Revoking it is notified (§26.6).
  */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}/pse")
+@Path("/api/v1/domains/{domain}/companies/{companyId}/pse")
 public class PseResource {
 
     private final ModelToRepresentation modelToRepresentation;
@@ -48,14 +48,14 @@ public class PseResource {
 
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final PseProvider pseProvider;
     private final AuditManager auditor;
     private final FileStore files;
     private final NotificationManager notifications;
     private final PlatformKeys platformKeys;
 
-    public PseResource(TenantAccess access, PseProvider pseProvider, AuditManager auditor, FileStore files, NotificationManager notifications,
+    public PseResource(DomainAccess access, PseProvider pseProvider, AuditManager auditor, FileStore files, NotificationManager notifications,
             PlatformKeys platformKeys, CompanyManager companyManager, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.companyManager = companyManager;
@@ -70,8 +70,9 @@ public class PseResource {
     @Operation(operationId = "listPseAuthorizations")
     @GET
     @Transactional
-    public List<AuthorizationRepresentation> list(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        access.enter(tenantId, Role.VIEWER);
+    public List<AuthorizationRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         companyManager.getCompany(companyId);
         return pseProvider.getAuthorizations(companyId).stream().map(r -> new AuthorizationRepresentation(r.id(), r.authorizedAt(), r.evidence(),
                 r.registeredBy(), r.approvedAt(), r.revokedAt())).toList();
@@ -82,9 +83,10 @@ public class PseResource {
     @POST
     @Path("/authorization")
     @Transactional
-    public AuthorizationRepresentation authorize(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public AuthorizationRepresentation authorize(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid AuthorizationRequestRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (company.getRucVerifiedAt() == null) {
             throw ApiException.conflict("ruc_not_verified", "Verifique el RUC de la empresa antes de registrar la autorización de PSE.");
@@ -111,21 +113,22 @@ public class PseResource {
         if (!pdf && !png && !jpeg) {
             throw ApiException.invalid("invalid_request", "La evidencia debe ser un PDF, PNG o JPEG.", null);
         }
-        String evidence = files.put(company.getTenantId(), bytes).key();
+        String evidence = files.put(company.getDomainId(), bytes).key();
         UUID id = Ids.newId();
-        pseProvider.addAuthorization(id, tenantId, companyId, request.authorizedAt(), evidence, scope.actor().auditName());
+        pseProvider.addAuthorization(id, domainId, companyId, request.authorizedAt(), evidence, scope.actor().auditName());
         auditor.record(scope, "pse.authorization_registered", "company", companyId, Map.of("authorized_at", request.authorizedAt().toString()));
         return new AuthorizationRepresentation(id, request.authorizedAt(), true, scope.actor().auditName(), null, null);
     }
 
 
-    /** The tenant revoked the platform in SOL: PSE stops, the company goes back to software mode. */
+    /** The domain revoked the platform in SOL: PSE stops, the company goes back to software mode. */
     @Operation(operationId = "revokePseAuthorization")
     @DELETE
     @Path("/authorization")
     @Transactional
-    public RevokedRepresentation revoke(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+    public RevokedRepresentation revoke(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         long pending = pseProvider.countPendingPseDocuments(companyId);
         if (pending > 0) {
@@ -139,7 +142,7 @@ public class PseResource {
         }
         company.setEmissionMode("software");
         auditor.record(scope, "pse.authorization_revoked", "company", companyId);
-        notifications.publish(tenantId, NotificationManager.PSE_AUTHORIZATION, "Autorización de PSE revocada: " + company.getRuc(),
+        notifications.publish(domainId, NotificationManager.PSE_AUTHORIZATION, "Autorización de PSE revocada: " + company.getRuc(),
                 "La empresa " + company.getRazonSocial() + " dejó de autorizar a la plataforma como PSE. Sus documentos se firmarán con su propio "
                         + "certificado y se enviarán con su usuario SOL.", null);
         return new RevokedRepresentation(companyId, company.getEmissionMode());
@@ -149,9 +152,10 @@ public class PseResource {
     @PUT
     @Path("/mode")
     @Transactional
-    public CompanyRepresentation mode(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public CompanyRepresentation mode(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid EmissionModeRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if ("pse".equals(request.emissionMode())) {
             if (!pseProvider.hasApprovedAuthorization(companyId)) {

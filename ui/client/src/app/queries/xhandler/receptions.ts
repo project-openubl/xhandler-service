@@ -16,7 +16,7 @@ import {
   receiveDocument,
   type ReceptionView,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import { downloadFile } from "../utils/fileDownload";
 import type { ListParams } from "../utils/listParams";
@@ -63,23 +63,17 @@ export const hasReceptionFile = ({
 
 export const receptionKeys = {
   all: () => [ReceptionsQueryKey] as const,
-  list: (tenantId: string, companyId: string) =>
-    [...receptionKeys.all(), tenantId, companyId, "list"] as const,
+  list: (domain: string, companyId: string) =>
+    [...receptionKeys.all(), domain, companyId, "list"] as const,
 
-  detail: (tenantId: string, companyId: string, receptionId: string) =>
-    [
-      ...receptionKeys.all(),
-      tenantId,
-      companyId,
-      "detail",
-      receptionId,
-    ] as const,
+  detail: (domain: string, companyId: string, receptionId: string) =>
+    [...receptionKeys.all(), domain, companyId, "detail", receptionId] as const,
 
   listQuery: (
-    tenantId: string,
+    domain: string,
     companyId: string,
     params: IReceptionListParams,
-  ) => [...receptionKeys.list(tenantId, companyId), params] as const,
+  ) => [...receptionKeys.list(domain, companyId), params] as const,
 };
 
 type ReceptionListOptions = Omit<
@@ -88,12 +82,12 @@ type ReceptionListOptions = Omit<
 >;
 
 export const receptionsListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   params: IReceptionListParams;
   options?: ReceptionListOptions;
@@ -101,11 +95,11 @@ export const receptionsListQueryOptions = ({
   queryOptions<PageReceptionView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: receptionKeys.listQuery(tenantId, companyId, params),
+    queryKey: receptionKeys.listQuery(domain, companyId, params),
     queryFn: async () =>
       (
         await listReceptions({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           query: params,
           throwOnError: true,
         })
@@ -121,28 +115,28 @@ export const useReceptionsListQuery = ({
   params: IReceptionListParams;
   options?: ReceptionListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery(
-    receptionsListQueryOptions({ tenantId, companyId, params, options }),
+    receptionsListQueryOptions({ domain, companyId, params, options }),
   );
 };
 
 /** `GET …/receptions/{id}`: one received document, with its latest validity check. */
 export const receptionDetailQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
   receptionId,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   receptionId: string;
 }) =>
   queryOptions<ReceptionView, XhandlerAxiosError>({
-    queryKey: receptionKeys.detail(tenantId, companyId, receptionId),
+    queryKey: receptionKeys.detail(domain, companyId, receptionId),
     queryFn: async () =>
       (
         await getReception({
-          path: { tenantId, companyId, receptionId },
+          path: { domain, companyId, receptionId },
           throwOnError: true,
         })
       ).data,
@@ -156,12 +150,12 @@ export const useReceptionQuery = ({
   companyId: string;
   reception: ReceptionView | null;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const receptionId = reception?.id ?? "";
   return useQuery({
-    ...receptionDetailQueryOptions({ tenantId, companyId, receptionId }),
+    ...receptionDetailQueryOptions({ domain, companyId, receptionId }),
     placeholderData: reception ?? undefined,
-    enabled: !!tenantId && !!receptionId,
+    enabled: !!domain && !!receptionId,
   });
 };
 
@@ -179,14 +173,14 @@ export const useReceptionFileDownloadMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useMutation<void, XhandlerAxiosError, IReceptionFileVariables>({
     mutationFn: ({ companyId, reception, kind }) =>
       downloadFile({
         request: () =>
           downloadReceptionFile({
             path: {
-              tenantId,
+              domain,
               companyId,
               receptionId: reception.id ?? "",
               kind,
@@ -220,20 +214,20 @@ export const useReceptionUploadMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<ReceptionView, XhandlerAxiosError, IReceptionUpload>({
     mutationFn: async (upload) =>
       (
         await receiveDocument({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body: upload,
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: receptionKeys.list(tenantId, companyId),
+        queryKey: receptionKeys.list(domain, companyId),
       });
       await options?.onSuccess?.(data, variables);
     },

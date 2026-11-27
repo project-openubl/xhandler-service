@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { ReceptionList } from "./ReceptionList";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/empresas/$companyId_/recepciones",
+  "/_authenticated/dominios/$domain/empresas/$companyId_/recepciones",
 );
 
 export const ReceptionListRoute: React.FC = () => {

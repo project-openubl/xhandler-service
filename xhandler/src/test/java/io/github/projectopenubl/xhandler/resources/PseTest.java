@@ -1,7 +1,9 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
@@ -64,9 +66,9 @@ class PseTest {
         }
         assertTrue(pool.size() >= 1);
 
-        UUID tenant = tenantOf("alice");
-        UUID company = companies.verified(tenant, "production");
-        String base = "/api/v1/tenants/" + tenant + "/companies/" + company;
+        UUID domain = domainOf("alice");
+        UUID company = companies.verified(domain, "production");
+        String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
         as("alice").body(Map.of("emission_mode", "pse")).put(base + "/pse/mode").then().statusCode(409).body("kind", equalTo("pse_not_authorized"));
         String today = io.github.projectopenubl.xhandler.utils.Deadlines.todayInLima().toString();
         // The evidence must be a PDF or an image
@@ -88,7 +90,7 @@ class PseTest {
         // No company certificate and no company SOL user: the platform's are used
         String id = as("alice").body(invoice()).post(base + "/documents").then().statusCode(201).extract().path("id");
         await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(
-                as("alice").get("/api/v1/tenants/" + tenant + "/documents/" + id).then().extract().path("status")));
+                as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + id).then().extract().path("status")));
         var finalize = new JsonMapper().readTree(EngineStub.lastBody("/v1/sign/finalize"));
         X509Certificate signer = (X509Certificate) CertificateFactory.getInstance("X.509")
                 .generateCertificate(new ByteArrayInputStream(Base64.getDecoder().decode(finalize.get("certificate").asString())));
@@ -97,8 +99,8 @@ class PseTest {
 
         as("olga").get("/api/admin/v1/pse/rejected-rate").then().statusCode(200).body("limit", equalTo(0.05f));
 
-        // Revoking goes back to software mode and tells the tenant
+        // Revoking goes back to software mode and tells the domain
         as("alice").delete(base + "/pse/authorization").then().statusCode(200).body("emission_mode", equalTo("software"));
-        as("alice").get("/api/v1/tenants/" + tenant + "/notifications").then().body("items.kind", hasItem("pse.authorization_revoked"));
+        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/notifications").then().body("items.kind", hasItem("pse.authorization_revoked"));
     }
 }

@@ -8,7 +8,7 @@ import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.ReportProvider;
@@ -27,12 +27,12 @@ public class ReportJob implements JobHandler {
 
     public static final String NAME = "report.generate";
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final RegisterManager registers;
     private final FileStore files;
     private final ReportProvider reportProvider;
 
-    public ReportJob(TenantAccess access, RegisterManager registers, FileStore files, ReportProvider reportProvider, CompanyProvider companyProvider) {
+    public ReportJob(DomainAccess access, RegisterManager registers, FileStore files, ReportProvider reportProvider, CompanyProvider companyProvider) {
         this.companyProvider = companyProvider;
         this.access = access;
         this.registers = registers;
@@ -53,7 +53,7 @@ public class ReportJob implements JobHandler {
         } catch (RuntimeException e) {
             // Whatever failed, the report must not stay pending
             org.jboss.logging.Logger.getLogger(ReportJob.class).errorf(e, "report %s failed", reportId);
-            finish(context.tenantId(), reportId, "failed", null, null, null, "No se pudo generar el reporte.");
+            finish(context.domainId(), reportId, "failed", null, null, null, "No se pudo generar el reporte.");
             return Map.of("status", "failed");
         }
     }
@@ -61,7 +61,7 @@ public class ReportJob implements JobHandler {
     private Map<String, Object> generate(JobContext context, UUID reportId) {
         record Input(String register, String format, String period, String ruc, String razonSocial, List<RegisterManager.Row> rows) {}
         Input input = QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(context.tenantId());
+            access.enterAsPlatform(context.domainId());
             ReportProvider.ReportRequestRow r = reportProvider.getReportRequest(reportId);
             CompanyModel company = companyProvider.getCompany(r.companyId()).orElse(null);
             String register = r.register();
@@ -73,7 +73,7 @@ public class ReportJob implements JobHandler {
         long missing = input.rows().stream().filter(RegisterManager.Row::amountsMissing).count();
         if (missing > 0) {
             // Never zeros instead of the real bases: the backfill job completes them (§11.9)
-            finish(context.tenantId(), reportId, "failed", null, null, null,
+            finish(context.domainId(), reportId, "failed", null, null, null,
                     missing + " comprobantes aún no tienen el desglose de impuestos; se completa en unos minutos. Vuelva a generar el reporte.");
             return Map.of("status", "failed", "missing_amounts", missing);
         }
@@ -87,18 +87,18 @@ public class ReportJob implements JobHandler {
                         input.period(), input.rows());
             };
         } catch (IllegalStateException e) {
-            finish(context.tenantId(), reportId, "failed", null, null, null,
+            finish(context.domainId(), reportId, "failed", null, null, null,
                     "Falta el tipo de cambio de algún comprobante en moneda extranjera.");
             return Map.of("status", "failed");
         }
-        FileStore.Stored stored = files.put(context.tenantId(), file.content());
-        finish(context.tenantId(), reportId, "done", stored.key(), file.name(), input.rows().size(), null);
+        FileStore.Stored stored = files.put(context.domainId(), file.content());
+        finish(context.domainId(), reportId, "done", stored.key(), file.name(), input.rows().size(), null);
         return Map.of("status", "done", "rows", input.rows().size());
     }
 
-    private void finish(UUID tenantId, UUID reportId, String status, String ref, String name, Integer rows, String detail) {
+    private void finish(UUID domainId, UUID reportId, String status, String ref, String name, Integer rows, String detail) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             reportProvider.finishReport(reportId, status, ref, name, rows, detail);
         });
     }

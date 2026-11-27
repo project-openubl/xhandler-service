@@ -1,9 +1,11 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import io.github.projectopenubl.xhandler.utils.RegisterFormats;
 
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
@@ -46,7 +48,7 @@ class TaxComplianceTest {
     @Inject
     EntityManager em;
 
-    UUID tenant;
+    UUID domain;
     UUID company;
     String ruc;
     String base;
@@ -54,9 +56,9 @@ class TaxComplianceTest {
 
     @BeforeEach
     void setUp() {
-        tenant = tenantOf("alice");
-        company = companies.verified(tenant, "fake");
-        base = "/api/v1/tenants/" + tenant + "/companies/" + company;
+        domain = domainOf("alice");
+        company = companies.verified(domain, "fake");
+        base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
         ruc = as("alice").get(base).then().extract().path("ruc");
         period = Deadlines.todayInLima().format(DateTimeFormatter.ofPattern("yyyyMM"));
     }
@@ -70,7 +72,7 @@ class TaxComplianceTest {
         String id = as("alice").body(Map.of("document", Map.of("kind", "Invoice", "spec", spec))).post(base + "/documents").then()
                 .statusCode(201).extract().path("id");
         await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(
-                as("alice").get("/api/v1/tenants/" + tenant + "/documents/" + id).then().extract().path("status")));
+                as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + id).then().extract().path("status")));
         return id;
     }
 
@@ -79,7 +81,7 @@ class TaxComplianceTest {
     }
 
     String serieNumero(String documentId) {
-        return as("alice").get("/api/v1/tenants/" + tenant + "/documents/" + documentId).then().extract().path("serie_numero");
+        return as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + documentId).then().extract().path("serie_numero");
     }
 
     Map<String, Object> report(String register, String format) {
@@ -113,7 +115,7 @@ class TaxComplianceTest {
         byte[] sireZip = file(report("sales", "sire").get("id"));
         assertTrue(RegisterFormats.unzipFirst(sireZip).contains("|" + factura.split("-")[0] + "|"));
 
-        // Purchases come from receptions (none yet) and another tenant sees nothing
+        // Purchases come from receptions (none yet) and another domain sees nothing
         assertEquals(0, report("purchases", "csv").get("rows"));
         as("bob").get(base + "/reports").then().statusCode(404);
 
@@ -140,7 +142,7 @@ class TaxComplianceTest {
         as("alice").body(Map.of("username", ruc + "SIRE", "password", "x", "client_id", "id", "client_secret", "secret"))
                 .put(base + "/credentials/sire").then().statusCode(200);
         as("alice").get(sireBase).then().body("status", equalTo("requested"));
-        sire.poll(tenant, UUID.fromString(id));
+        sire.poll(domain, UUID.fromString(id));
         await().atMost(Duration.ofSeconds(20)).until(() -> EngineStub.requests().stream().anyMatch(r -> r.path().equals("/v1/sire/proposal")));
 
         // SUNAT's proposal: the factura (same total), not the boleta, plus one it has that isn't stored
@@ -155,7 +157,7 @@ class TaxComplianceTest {
                         + zip + "\"}]}")
                 : EngineStub.Reply.ok("{\"state\":\"ok\",\"ticket_state\":\"done\",\"description\":\"Terminado\",\"files\":[]}"));
         await().atMost(Duration.ofSeconds(20)).until(() -> {
-            sire.poll(tenant, UUID.fromString(id));
+            sire.poll(domain, UUID.fromString(id));
             return "proposal_ready".equals(as("alice").get(sireBase).then().extract().path("status"));
         });
         as("alice").get(sireBase).then().body("reconciliation.matches", equalTo(false))
@@ -182,9 +184,9 @@ class TaxComplianceTest {
         await().atMost(Duration.ofSeconds(20)).until(() -> "submitted".equals(as("alice").get(sireBase).then().extract().path("status")));
         String replacement = EngineStub.lastBody("/v1/sire/replace");
         assertTrue(replacement.contains("\"book\":\"rvie\"") && replacement.contains("\"period\":\"" + period + "\""), replacement);
-        sire.poll(tenant, UUID.fromString(id));
+        sire.poll(domain, UUID.fromString(id));
         as("alice").get(sireBase).then().body("status", equalTo("accepted")).body("replacement_file", equalTo(true));
-        as("alice").get("/api/v1/tenants/" + tenant + "/notifications").then().body("items.kind", hasItem("sire.accepted"));
+        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/notifications").then().body("items.kind", hasItem("sire.accepted"));
     }
 
     @Test
@@ -193,28 +195,28 @@ class TaxComplianceTest {
         String credit = emit(Map.of("cliente", cliente(), "detalles", List.of(),
                 "forma_pago", Map.of("cuotas", List.of(Map.of("importe", 1180, "fecha_pago", Deadlines.todayInLima().plusDays(30).toString())))));
         String cash = emit(Map.of("cliente", cliente(), "detalles", List.of(), "fecha_emision", today));
-        String docs = "/api/v1/tenants/" + tenant + "/documents/";
+        String docs = "/api/v1/domains/" + nameOf(domain) + "/documents/";
         as("alice").get(docs + credit + "/conformity").then().statusCode(200).body("state", equalTo("pending"));
         as("alice").get(docs + cash + "/conformity").then().statusCode(404);
 
         UUID conformityId = (UUID) io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().call(() -> {
-            em.createNativeQuery("SELECT set_config('app.tenant_id', :t, true)").setParameter("t", tenant.toString()).getSingleResult();
+            em.createNativeQuery("SELECT set_config('app.domain_id', :t, true)").setParameter("t", domain.toString()).getSingleResult();
             return em.createNativeQuery("SELECT id FROM xhandler.conformity WHERE document_id = :d").setParameter("d", UUID.fromString(credit))
                     .getSingleResult();
         });
         // Without the API credentials nothing is asked; with them, SUNAT says pending, then objected
-        conformity.check(tenant, conformityId);
+        conformity.check(domain, conformityId);
         as("alice").get(docs + credit + "/conformity").then().body("state", equalTo("pending"))
                 .body("check_detail", org.hamcrest.Matchers.containsString("credenciales"));
         as("alice").body(Map.of("username", ruc + "SIRE", "password", "x", "client_id", "id", "client_secret", "secret"))
                 .put(base + "/credentials/sire").then().statusCode(200);
-        conformity.check(tenant, conformityId);
+        conformity.check(domain, conformityId);
         as("alice").get(docs + credit + "/conformity").then().body("state", equalTo("pending"));
         EngineStub.on("/v1/conformity", body -> EngineStub.Reply.ok("{\"state\":\"ok\",\"conformity\":\"objected\",\"description\":\"Disconforme\"}"));
-        conformity.check(tenant, conformityId);
+        conformity.check(domain, conformityId);
         as("alice").get(docs + credit + "/conformity").then().body("state", equalTo("objected"))
                 .body("suggested_credit_note.kind", equalTo("CreditNote")).body("suggested_credit_note.spec.tipo_nota", equalTo("13"));
-        as("alice").get("/api/v1/tenants/" + tenant + "/notifications").then().body("items.kind", hasItem("conformity.objected"));
+        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/notifications").then().body("items.kind", hasItem("conformity.objected"));
         String export = as("alice").get(base + "/conformity/export?state=objected").then().statusCode(200).extract().asString();
         assertTrue(export.contains(serieNumero(credit)) && export.contains("objected"), export);
         as("alice").get(base + "/conformity?state=bad").then().statusCode(422);

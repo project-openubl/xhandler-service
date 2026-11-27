@@ -13,8 +13,8 @@ import io.github.projectopenubl.xhandler.models.CredentialModel;
 
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.GET;
@@ -28,7 +28,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** Company secrets. They can be written, but never read back through the API. */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}/credentials")
+@Path("/api/v1/domains/{domain}/companies/{companyId}/credentials")
 public class CredentialResource {
 
     private final CredentialProvider credentialProvider;
@@ -37,12 +37,12 @@ public class CredentialResource {
 
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final CredentialManager credentials;
     private final io.github.projectopenubl.xhandler.clients.Egress egress;
     private final io.github.projectopenubl.xhandler.managers.SireManager sire;
 
-    public CredentialResource(TenantAccess access, CredentialManager credentials, io.github.projectopenubl.xhandler.clients.Egress egress,
+    public CredentialResource(DomainAccess access, CredentialManager credentials, io.github.projectopenubl.xhandler.clients.Egress egress,
             io.github.projectopenubl.xhandler.managers.SireManager sire, CompanyManager companyManager, CredentialProvider credentialProvider) {
         this.credentialProvider = credentialProvider;
         this.companyManager = companyManager;
@@ -55,8 +55,9 @@ public class CredentialResource {
     @Operation(operationId = "listCredentials")
     @GET
     @Transactional
-    public List<CredentialRepresentation> list(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        access.enter(tenantId, Role.VIEWER);
+    public List<CredentialRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         CompanyModel company = companyManager.getCompany(companyId);
         List<CredentialModel> list = credentialProvider.getCredentials(company.getId());
         return list.stream().map(c -> new CredentialRepresentation(c.getKind(), c.getLabel(), c.getUpdatedAt())).toList();
@@ -67,8 +68,9 @@ public class CredentialResource {
     @Path("/sol")
     @Transactional
     public CredentialRepresentation putSol(
-            @PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @Valid SolCredentialsRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+            @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid SolCredentialsRepresentation request) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompany(companyId);
         CredentialModel stored = credentials.store(scope, company, "sol",
                 Map.of("username", request.username(), "password", request.password()), mask(request.username()));
@@ -81,8 +83,9 @@ public class CredentialResource {
     @Path("/gre")
     @Transactional
     public CredentialRepresentation putGre(
-            @PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @Valid GreCredentialsRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+            @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid GreCredentialsRepresentation request) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompany(companyId);
         CredentialModel stored = credentials.store(scope, company, "gre", Map.of("username", request.username(), "password",
                 request.password(), "client_id", request.clientId(), "client_secret", request.clientSecret()), mask(request.username()));
@@ -95,8 +98,9 @@ public class CredentialResource {
     @Path("/sire")
     @Transactional
     public CredentialRepresentation putSire(
-            @PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @Valid SireCredentialsRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+            @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid SireCredentialsRepresentation request) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompany(companyId);
         CredentialModel stored = credentials.store(scope, company, "sire", Map.of("username", request.username(), "password",
                 request.password(), "client_id", request.clientId(), "client_secret", request.clientSecret()), mask(request.username()));
@@ -111,10 +115,11 @@ public class CredentialResource {
     @Path("/smtp")
     @Transactional
     public CredentialRepresentation putSmtp(
-            @PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @Valid SmtpCredentialsRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+            @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid SmtpCredentialsRepresentation request) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompany(companyId);
-        // A tenant-supplied host: it must resolve to public addresses (DESIGN.md §16)
+        // A user-supplied host: it must resolve to public addresses (DESIGN.md §16)
         egress.checkHost(request.host());
         CredentialModel stored = credentials.store(scope, company, "smtp", Map.of("host", request.host(), "port", String.valueOf(request.port()),
                 "username", request.username(), "password", request.password(), "from", request.from(),
@@ -128,8 +133,9 @@ public class CredentialResource {
     @Path("/lookup")
     @Transactional
     public CredentialRepresentation putLookup(
-            @PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @Valid LookupCredentialsRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+            @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid LookupCredentialsRepresentation request) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompany(companyId);
         egress.check(request.url().replace("{tipo}", "ruc").replace("{numero}", "20000000001"));
         Map<String, String> fields = new java.util.HashMap<>(Map.of("url", request.url()));

@@ -19,9 +19,9 @@ import {
 
 import { ControlledTextField } from "@app/components/ControlledTextField";
 import { FormSubmitError } from "@app/components/FormSubmitError";
+import { DOMAIN_ROLE_LABELS } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
-import { TENANT_ROLE_LABELS } from "@app/hooks/useTenantRole";
 import {
   ASSIGNABLE_MEMBER_ROLES,
   MEMBER_KINDS,
@@ -55,7 +55,7 @@ interface IAddMemberModalProps {
   onClose: () => void;
 }
 
-/** Adds a person or an API client to the organization with a role. */
+/** Adds a person or an API client to the domain with a role. */
 export const AddMemberModal: React.FC<IAddMemberModalProps> = ({
   isOpen,
   onClose,
@@ -155,7 +155,7 @@ const AddMemberForm: React.FC<IAddMemberFormProps> = ({ onClose }) => {
                     <FormSelectOption
                       key={role}
                       value={role}
-                      label={TENANT_ROLE_LABELS[role]}
+                      label={DOMAIN_ROLE_LABELS[role]}
                     />
                   ))}
                 </FormSelect>

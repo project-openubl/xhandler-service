@@ -4,13 +4,13 @@ import { dirname } from "node:path";
 import { test as setup } from "@playwright/test";
 
 import { authenticate } from "@support/helpers/auth";
-import { ensureFixtures, FIXTURES_PATH } from "@support/helpers/tenants";
+import { ensureFixtures, FIXTURES_PATH } from "@support/helpers/domains";
 
 const AUTH_STATE_PATH = ".auth/user.json";
 
 setup("authenticate", async ({ page }) => {
   await authenticate(page);
-  // What the organization specs need, on a fresh stack or one that outlived earlier runs.
+  // What the domain specs need, on a fresh stack or one that outlived earlier runs.
   const fixtures = await ensureFixtures(page);
   // .auth/ doesn't exist on a fresh checkout until storageState() below creates it
   mkdirSync(dirname(FIXTURES_PATH), { recursive: true });

@@ -19,8 +19,8 @@ import io.github.projectopenubl.xhandler.keys.SignatureLog;
 import io.github.projectopenubl.xhandler.keys.SigningService;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.math.BigDecimal;
@@ -55,7 +55,7 @@ public class UblUploadManager {
     static final int MAX_BYTES = 5 * 1024 * 1024;
     static final Set<String> TIPOS = Set.of("01", "03", "07", "08", "09", "31", "20", "40");
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final Engine engine;
     private final SigningService signing;
     private final SignatureLog signatureLog;
@@ -67,7 +67,7 @@ public class UblUploadManager {
     private final ObjectMapper json;
     private final io.github.projectopenubl.xhandler.managers.EmitManager emit;
 
-    public UblUploadManager(TenantAccess access, Engine engine, SigningService signing, SignatureLog signatureLog, FileStore files,
+    public UblUploadManager(DomainAccess access, Engine engine, SigningService signing, SignatureLog signatureLog, FileStore files,
             NumberingManager numbering, RouteManager routes, AccessLinkManager links, AuditManager auditor, ObjectMapper json,
             io.github.projectopenubl.xhandler.managers.EmitManager emit, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentFileProvider documentFileProvider, DocumentProvider documentProvider, JobQueueProvider jobQueueProvider, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
@@ -89,12 +89,12 @@ public class UblUploadManager {
         this.json = json;
     }
 
-    public DocumentRepresentation upload(UUID tenantId, UUID companyId, byte[] xmlBytes, String correlationId) {
+    public DocumentRepresentation upload(UUID domainId, UUID companyId, byte[] xmlBytes, String correlationId) {
         if (xmlBytes == null || xmlBytes.length == 0 || xmlBytes.length > MAX_BYTES) {
             throw ApiException.invalid("invalid_document", "El XML debe tener entre 1 byte y 5 MB.", null);
         }
         // Authorize before the engine parses anything
-        QuarkusTransaction.requiringNew().run(() -> access.enter(tenantId, Role.OPERATOR));
+        QuarkusTransaction.requiringNew().run(() -> access.enter(domainId, Role.OPERATOR));
         // In the encoding it declares, so a pre-signed ISO-8859-1 document keeps its exact bytes
         String xml = io.github.projectopenubl.xhandler.utils.XmlText.decode(xmlBytes);
         EngineModels.InspectResponse identity = engine.inspect(xml);
@@ -110,7 +110,7 @@ public class UblUploadManager {
         UUID documentId = Ids.newId();
         // The same gates as any emit (§5): permits, bounded series waits, company checks, issue date
         return emit.admitted(() -> QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+            DomainScope scope = access.enter(domainId, Role.OPERATOR);
             emit.boundLockWaits();
             CompanyModel company = companyProvider.getCompanyForShare(companyId).orElse(null);
             if (company == null || company.getDeletedAt() != null) {
@@ -130,21 +130,21 @@ public class UblUploadManager {
             LocalDate fecha = io.github.projectopenubl.xhandler.managers.EmitManager.checkIssueDate(
                     identity.fechaEmision() == null ? Deadlines.todayInLima() : LocalDate.parse(identity.fechaEmision()));
             RouteManager.Assignment route = routes.assign(company, company.getSunatEnv(), tipo);
-            long numero = numbering.claim(tenantId, company.getId(), company.getSunatEnv(), tipo, identity.serie(), identity.numero());
+            long numero = numbering.claim(domainId, company.getId(), company.getSunatEnv(), tipo, identity.serie(), identity.numero());
             String signedXml = xml;
             String digest = identity.digestValue();
             if (!identity.signed()) {
                 SigningService.Signed signed = signing.sign(company, company.getSunatEnv(), xml, tipo);
-                signatureLog.record(tenantId, documentId, identity.serie() + "-" + numero, signed.signingKeyId(), signed.platformKeyId(), signed.digestValue(),
+                signatureLog.record(domainId, documentId, identity.serie() + "-" + numero, signed.signingKeyId(), signed.platformKeyId(), signed.digestValue(),
                         scope.actor().auditName());
                 signedXml = signed.xml();
                 digest = signed.digestValue();
             }
-            FileStore.Stored input = files.put(tenantId, xmlBytes);
-            FileStore.Stored stored = files.put(tenantId, signedXml.getBytes(StandardCharsets.UTF_8));
+            FileStore.Stored input = files.put(domainId, xmlBytes);
+            FileStore.Stored stored = files.put(domainId, signedXml.getBytes(StandardCharsets.UTF_8));
             Instant now = Instant.now();
             DocumentModel doc = documentProvider.newDocument(documentId);
-            doc.setTenantId(tenantId);
+            doc.setDomainId(domainId);
             doc.setCompanyId(company.getId());
             doc.setSunatEnv(company.getSunatEnv());
             doc.setOrigin("adapter");

@@ -93,7 +93,7 @@ const renderAt = async ({ url, ui }: { url: string; ui: React.FC }) => {
   });
   const list = createRoute({
     getParentRoute: () => root,
-    path: "/$tenantId/list",
+    path: "/$domain/list",
     component: ui,
   });
   const router = createRouter({
@@ -228,7 +228,7 @@ describe("usePersistentState", () => {
   });
 
   describe('with storage "session"', () => {
-    it("keeps the state per tenant and restores it after a remount", async () => {
+    it("keeps the state per domain and restores it after a remount", async () => {
       const Toggle: React.FC = () => {
         const [shown, setShown] = useState(true);
         return (
@@ -243,7 +243,7 @@ describe("usePersistentState", () => {
       await expect.element(screen.getByText("page 2 of 10")).toBeVisible();
       expect(search(router)).toBe("");
       expect(Object.keys(window.sessionStorage)).toEqual([
-        "openubl-ui/state:/$tenantId/list:d:pagination",
+        "openubl-ui/state:/$domain/list:d:pagination",
       ]);
 
       await screen.getByRole("button", { name: "Toggle" }).click();
@@ -269,7 +269,7 @@ describe("usePersistentState", () => {
         url: "/d/list",
         ui: () => <Pager storage="local" />,
       });
-      const key = "openubl-ui/state:/$tenantId/list:d:pagination";
+      const key = "openubl-ui/state:/$domain/list:d:pagination";
       const newValue = JSON.stringify({ page: "5" });
       window.localStorage.setItem(key, newValue);
       window.dispatchEvent(

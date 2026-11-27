@@ -6,7 +6,7 @@ import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.xml.EngineModels;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.util.Map;
@@ -104,9 +104,9 @@ public class RouteManager {
         return credentialProvider.getCredential(company.getId(), kind).map(c -> c.getId());
     }
 
-    /** Reads the secret (audited) and builds the target. Runs with the company's tenant open. */
+    /** Reads the secret (audited) and builds the target. Runs with the company's domain open. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public Target target(TenantScope scope, CompanyModel company, DocumentModel document) {
+    public Target target(DomainScope scope, CompanyModel company, DocumentModel document) {
         EngineModels.Environment environment = EngineModels.Environment.of(document.getSunatEnv());
         String kind = document.isGuia() ? "gre" : "sol";
         EngineModels.Credentials secret = null;

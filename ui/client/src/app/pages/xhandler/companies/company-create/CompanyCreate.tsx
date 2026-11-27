@@ -22,22 +22,22 @@ import { ControlledTextField } from "@app/components/ControlledTextField";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { UnauthorizedState } from "@app/components/UnauthorizedState";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
-import { useTenantRole } from "@app/hooks/useTenantRole";
 import { useCompanyCreateMutation } from "@app/queries/xhandler/companies";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
 import { companyCreateSchema } from "./companyCreateSchema";
 
-/** Registers a company (RUC) in the organization; it starts unverified, in SUNAT beta. */
+/** Registers a company (RUC) in the domain; it starts unverified, in SUNAT beta. */
 export const CompanyCreate: React.FC = () => {
   const formId = useId();
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can } = useTenantRole();
+  const { can } = useDomainRole();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   // One key per registration intent: a retry of the same submission reuses it.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -78,12 +78,12 @@ export const CompanyCreate: React.FC = () => {
         onSuccess: (company) =>
           company.id
             ? navigate({
-                to: "/organizaciones/$tenantId/empresas/$companyId",
-                params: { tenantId, companyId: company.id },
+                to: "/dominios/$domain/empresas/$companyId",
+                params: { domain, companyId: company.id },
               })
             : navigate({
-                to: "/organizaciones/$tenantId/empresas",
-                params: { tenantId },
+                to: "/dominios/$domain/empresas",
+                params: { domain },
               }),
       },
     );
@@ -95,7 +95,7 @@ export const CompanyCreate: React.FC = () => {
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
@@ -146,8 +146,8 @@ export const CompanyCreate: React.FC = () => {
                     variant="link"
                     onClick={() =>
                       navigate({
-                        to: "/organizaciones/$tenantId/empresas",
-                        params: { tenantId },
+                        to: "/dominios/$domain/empresas",
+                        params: { domain },
                       })
                     }
                   >

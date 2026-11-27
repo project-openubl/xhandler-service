@@ -34,10 +34,10 @@ import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   useCatalogEntriesListQuery,
   useCatalogEntryDeleteMutation,
@@ -77,9 +77,9 @@ const entryName = (kind: ICatalogKind, entry: Entry) =>
  * addresses, one tab each, that documents may reference instead of repeating the data.
  */
 export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { disabledProps } = useTenantRole();
+  const { disabledProps } = useDomainRole();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   // undefined: closed; null: a new entry; an entry: editing it.
   const [editing, setEditing] = useState<Entry | null | undefined>(undefined);
@@ -196,14 +196,14 @@ export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>

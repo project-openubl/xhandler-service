@@ -7,7 +7,7 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
-/** A tenant's webhook endpoint. Its signing secret is sealed like any other secret (§6). */
+/** A domain's webhook endpoint. Its signing secret is sealed like any other secret (§6). */
 @Entity
 @Table(name = "webhook_subscription")
 public class WebhookSubscriptionEntity extends PanacheEntityBase {
@@ -15,7 +15,7 @@ public class WebhookSubscriptionEntity extends PanacheEntityBase {
     @Id
     private UUID id;
 
-    private UUID tenantId;
+    private UUID domainId;
     private String url;
 
     private String[] events;
@@ -41,12 +41,12 @@ public class WebhookSubscriptionEntity extends PanacheEntityBase {
         this.id = id;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public String getUrl() {

@@ -13,7 +13,7 @@ import java.util.List;
 /**
  * Originals follow their RA/RC/RR (DESIGN.md §11.3): voided when it is accepted, back to their
  * previous status (and the user told) when it is not. Runs in the transaction that wrote the
- * voiding document's outcome, with its tenant open.
+ * voiding document's outcome, with its domain open.
  */
 @ApplicationScoped
 public class VoidingOutcomes {
@@ -61,7 +61,7 @@ public class VoidingOutcomes {
                 original.setVoidedByDocumentId(null);
                 documentEventProvider.addDocumentEvent(original, voiding.getSunatCode(), "voiding " + voiding.serieNumero() + " not accepted: "
                         + voiding.getSunatDescription(), "platform:worker", change.correlationId());
-                webhooks.publish(original.getTenantId(), "document.void_rejected", "xh:document:" + original.getId(), WebhookEvents.DOCUMENT_SCHEMA,
+                webhooks.publish(original.getDomainId(), "document.void_rejected", "xh:document:" + original.getId(), WebhookEvents.DOCUMENT_SCHEMA,
                         WebhookEvents.documentData(original));
             }
             original.setStatusBeforeVoiding(null);

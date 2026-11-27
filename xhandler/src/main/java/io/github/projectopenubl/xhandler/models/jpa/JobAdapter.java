@@ -46,13 +46,13 @@ public class JobAdapter implements JobModel, JpaModel<JobEntity> {
     }
 
     @Override
-    public UUID getTenantId() {
-        return entity.getTenantId();
+    public UUID getDomainId() {
+        return entity.getDomainId();
     }
 
     @Override
-    public void setTenantId(UUID tenantId) {
-        entity.setTenantId(tenantId);
+    public void setDomainId(UUID domainId) {
+        entity.setDomainId(domainId);
     }
 
     @Override

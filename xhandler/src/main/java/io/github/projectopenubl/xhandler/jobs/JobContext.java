@@ -5,11 +5,11 @@ import java.util.UUID;
 import java.util.function.BooleanSupplier;
 
 /**
- * A running job. {@code tenantId} is null for platform jobs. {@link #cancelRequested()} reads the
+ * A running job. {@code domainId} is null for platform jobs. {@link #cancelRequested()} reads the
  * database: call it at safe points only, never after a SUNAT call has started (§10.8 rule 6).
  */
 public record JobContext(
-        UUID id, UUID tenantId, String name, int attempt, JsonNode args, String correlationId, BooleanSupplier cancelCheck) {
+        UUID id, UUID domainId, String name, int attempt, JsonNode args, String correlationId, BooleanSupplier cancelCheck) {
 
     public boolean cancelRequested() {
         return cancelCheck.getAsBoolean();

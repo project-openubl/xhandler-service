@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /**
  * Company catalogs (DESIGN.md §17) and the RUC/DNI lookup counter; every method joins the caller's
- * transaction, which entered the tenant.
+ * transaction, which entered the domain.
  */
 public interface CatalogProvider {
 
@@ -24,7 +24,7 @@ public interface CatalogProvider {
 
     Optional<CatalogRow> getEntryByKey(UUID companyId, String kind, String key);
 
-    void addEntry(UUID id, UUID tenantId, UUID companyId, String kind, String key, String data, String deviceId);
+    void addEntry(UUID id, UUID domainId, UUID companyId, String kind, String key, String data, String deviceId);
 
     void updateEntry(UUID id, String key, String data);
 

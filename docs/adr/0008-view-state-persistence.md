@@ -29,7 +29,7 @@ from pulp-ui-2's ADR 0013.)
 - [ ] Lists on one screen never overwrite each other: nested or reused ones are prefixed with a
       name the screen chooses.
 - [ ] A value that isn't valid any more falls back to its default instead of failing.
-- [ ] State kept in the browser tab or the browser is kept per tenant.
+- [ ] State kept in the browser tab or the browser is kept per domain.
 - [ ] Changing a filter, the sort or the page size goes back to the first page; restored filters
       show in the toolbar and clear like any other.
 - [ ] A tab group's open tab follows the same rules: a page's tabs are kept in the address

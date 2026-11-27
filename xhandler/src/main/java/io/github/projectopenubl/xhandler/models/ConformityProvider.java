@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * Factura negociable conformity (DESIGN.md §11.8); every method joins the caller's transaction,
- * which entered the tenant (except {@link #getConformitiesToCheck}, cross-tenant).
+ * which entered the domain (except {@link #getConformitiesToCheck}, cross-domain).
  */
 public interface ConformityProvider {
 
@@ -21,8 +21,8 @@ public interface ConformityProvider {
     /** What the poller needs about a conformity. */
     record ConformityCheck(UUID documentId, Instant windowEndsAt, Instant remindedAt) {}
 
-    /** A conformity due for a check, with its tenant. */
-    record DueConformity(UUID tenantId, UUID conformityId) {}
+    /** A conformity due for a check, with its domain. */
+    record DueConformity(UUID domainId, UUID conformityId) {}
 
     Optional<ConformityRow> getDocumentConformity(UUID documentId);
 
@@ -30,12 +30,12 @@ public interface ConformityProvider {
     List<ConformityRow> getConformities(UUID companyId, String state, int limit, int offset);
 
     /** Follows a factura accepted at {@code acceptedAt}; does nothing when it's already followed. */
-    void addConformity(UUID id, UUID tenantId, UUID companyId, UUID documentId, String buyerRuc, Instant acceptedAt, Instant windowEndsAt);
+    void addConformity(UUID id, UUID domainId, UUID companyId, UUID documentId, String buyerRuc, Instant acceptedAt, Instant windowEndsAt);
 
     /** Closes the document's pending conformity (the factura was voided). */
     void closeConformity(UUID documentId);
 
-    /** Conformities due for a check, across tenants (SECURITY DEFINER {@code conformities_to_check}). */
+    /** Conformities due for a check, across domains (SECURITY DEFINER {@code conformities_to_check}). */
     List<DueConformity> getConformitiesToCheck();
 
     /** Throws {@code NoResultException} when the conformity doesn't exist. */

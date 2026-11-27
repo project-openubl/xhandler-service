@@ -19,7 +19,7 @@ public class WebhookDeliveryEntity extends PanacheEntityBase {
     @Id
     private UUID id;
 
-    private UUID tenantId;
+    private UUID domainId;
     private UUID subscriptionId;
     private UUID eventId;
     private String eventType;
@@ -46,12 +46,12 @@ public class WebhookDeliveryEntity extends PanacheEntityBase {
         this.id = id;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public UUID getSubscriptionId() {

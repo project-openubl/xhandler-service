@@ -1,6 +1,6 @@
 package io.github.projectopenubl.xhandler.managers;
 
-import io.github.projectopenubl.xhandler.models.TenantProvider;
+import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.jobs.handlers.NotificationEmailJob;
 
 import io.github.projectopenubl.xhandler.utils.Ids;
@@ -10,8 +10,8 @@ import io.github.projectopenubl.xhandler.events.DocumentStatusChanged;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.security.Actor;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.models.TenantModel;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.models.DomainModel;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Observes;
 import io.github.projectopenubl.xhandler.models.NotificationProvider;
@@ -21,14 +21,14 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Tenant notifications (DESIGN.md §26.6), separate from webhooks: in-app, and emailed to the
- * tenant's notification address, per the tenant's preferences per kind. Written in the transaction
+ * Domain notifications (DESIGN.md §26.6), separate from webhooks: in-app, and emailed to the
+ * domain's notification address, per the domain's preferences per kind. Written in the transaction
  * of the event; emails go out through a job.
  */
 @ApplicationScoped
 public class NotificationManager {
 
-    private final TenantProvider tenantProvider;
+    private final DomainProvider domainProvider;
 
     public static final String DOCUMENT_EXCEPTION = "document.exception";
     public static final String DOCUMENT_AT_RISK = "document.at_risk";
@@ -42,25 +42,25 @@ public class NotificationManager {
     private final NotificationProvider notificationProvider;
     private final Jobs jobs;
 
-    public NotificationManager(NotificationProvider notificationProvider, Jobs jobs, TenantProvider tenantProvider) {
-        this.tenantProvider = tenantProvider;
+    public NotificationManager(NotificationProvider notificationProvider, Jobs jobs, DomainProvider domainProvider) {
+        this.domainProvider = domainProvider;
         this.notificationProvider = notificationProvider;
         this.jobs = jobs;
     }
 
-    /** With the tenant open. */
+    /** With the domain open. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public void publish(UUID tenantId, String kind, String title, String body, UUID documentId) {
+    public void publish(UUID domainId, String kind, String title, String body, UUID documentId) {
         java.util.Optional<NotificationProvider.NotificationPreference> preference = notificationProvider.getNotificationPreference(kind);
         boolean email = preference.isEmpty() || Boolean.TRUE.equals(preference.get().email());
         boolean inApp = preference.isEmpty() || Boolean.TRUE.equals(preference.get().inApp());
         if (inApp) {
-            notificationProvider.addNotification(Ids.newId(), tenantId, kind, title, body, documentId);
+            notificationProvider.addNotification(Ids.newId(), domainId, kind, title, body, documentId);
         }
-        TenantModel tenant = tenantProvider.getTenant(tenantId).orElse(null);
-        if (email && tenant != null && tenant.getNotificationEmail() != null) {
-            jobs.enqueue(new TenantScope(tenantId, Actor.PLATFORM, Role.PLATFORM), NotificationEmailJob.NAME, 3,
-                    Map.of("to", tenant.getNotificationEmail(), "title", title, "body", body), List.of(), null);
+        DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
+        if (email && domain != null && domain.getNotificationEmail() != null) {
+            jobs.enqueue(new DomainScope(domainId, Actor.PLATFORM, Role.PLATFORM), NotificationEmailJob.NAME, 3,
+                    Map.of("to", domain.getNotificationEmail(), "title", title, "body", body), List.of(), null);
         }
     }
 
@@ -70,11 +70,11 @@ public class NotificationManager {
             return;
         }
         if ("exception".equals(d.getStatus())) {
-            publish(d.getTenantId(), DOCUMENT_EXCEPTION, "Documento con error: " + d.serieNumero(),
+            publish(d.getDomainId(), DOCUMENT_EXCEPTION, "Documento con error: " + d.serieNumero(),
                     "SUNAT no aceptó procesar el documento " + d.serieNumero() + ": " + nz(d.getSunatDescription())
                             + ". Corrija la causa y reenvíelo.", d.getId());
         } else if ("rejected".equals(d.getStatus()) && d.getDeliveredAt() != null) {
-            publish(d.getTenantId(), REJECTED_AFTER_DELIVERY, "Documento rechazado ya entregado: " + d.serieNumero(),
+            publish(d.getDomainId(), REJECTED_AFTER_DELIVERY, "Documento rechazado ya entregado: " + d.serieNumero(),
                     "SUNAT rechazó el documento " + d.serieNumero() + ", que ya fue entregado al comprador: " + nz(d.getSunatDescription())
                             + ". Avise al comprador.", d.getId());
         }
@@ -82,7 +82,7 @@ public class NotificationManager {
 
     void onAtRisk(@Observes DeadlineAlerts.DocumentAtRisk risk) {
         DocumentModel d = risk.document();
-        publish(d.getTenantId(), DOCUMENT_AT_RISK, "Documento cerca de su plazo: " + d.serieNumero(),
+        publish(d.getDomainId(), DOCUMENT_AT_RISK, "Documento cerca de su plazo: " + d.serieNumero(),
                 "El documento " + d.serieNumero() + " aún no tiene respuesta de SUNAT y su plazo legal vence el " + d.getDeadlineAt()
                         + ". Se sigue reintentando.", d.getId());
     }

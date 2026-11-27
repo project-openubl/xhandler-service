@@ -26,14 +26,14 @@ import {
 } from "@app/components/ConformityStateLabel";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { ListPagination } from "@app/components/ListPagination";
 import { SingleSelectFilter } from "@app/components/SingleSelectFilter";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import {
   CONFORMITY_STATES,
@@ -65,7 +65,7 @@ const formatTime = (value: string | undefined): string =>
 export const ConformityList: React.FC<IConformityListProps> = ({
   companyId,
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
 
@@ -116,8 +116,8 @@ export const ConformityList: React.FC<IConformityListProps> = ({
       {
         cell: item.document_id ? (
           <Link
-            to="/organizaciones/$tenantId/empresas/$companyId/conformidad/$documentId"
-            params={{ tenantId, companyId, documentId: item.document_id }}
+            to="/dominios/$domain/empresas/$companyId/conformidad/$documentId"
+            params={{ domain, companyId, documentId: item.document_id }}
           >
             {item.serie_numero}
           </Link>
@@ -164,21 +164,21 @@ export const ConformityList: React.FC<IConformityListProps> = ({
   return (
     <>
       <DocumentTitle title={`Facturas negociables - ${title}`} />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones">Organizaciones</Link>
+            <Link to="/dominios">Dominios</Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>

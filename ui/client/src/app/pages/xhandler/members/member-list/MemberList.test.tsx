@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useTenantRole } from "@app/hooks/useTenantRole";
 import {
   useMemberRemoveMutation,
   useMembersListQuery,
@@ -10,8 +10,8 @@ import {
 
 import { MemberList } from "./MemberList";
 
-vi.mock(import("@app/components/TenantContextSelector"), () => ({
-  TenantContextSelector: () => null,
+vi.mock(import("@app/components/DomainContextSelector"), () => ({
+  DomainContextSelector: () => null,
 }));
 vi.mock(import("./components/AddMemberModal"), () => ({
   AddMemberModal: () => null,
@@ -22,14 +22,14 @@ vi.mock(import("./components/ChangeMemberRoleModal"), () => ({
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(),
 }));
-vi.mock(import("@app/hooks/useTenantRole"), () => ({
-  TENANT_ROLE_LABELS: {
+vi.mock(import("@app/hooks/useDomainRole"), () => ({
+  DOMAIN_ROLE_LABELS: {
     owner: "Propietario",
     admin: "Administrador",
     operator: "Operador",
     viewer: "Lector",
   },
-  useTenantRole: vi.fn(),
+  useDomainRole: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/members"), () => ({
   useMembersListQuery: vi.fn(),
@@ -40,7 +40,7 @@ const RANK = ["owner", "admin", "operator", "viewer"];
 
 const setUp = ({ role }: { role: "owner" | "admin" | "operator" }) => {
   const can = (minimum: string) => RANK.indexOf(role) <= RANK.indexOf(minimum);
-  vi.mocked(useTenantRole).mockReturnValue({
+  vi.mocked(useDomainRole).mockReturnValue({
     role,
     can,
     disabledProps: (minimum: string) =>
@@ -50,7 +50,7 @@ const setUp = ({ role }: { role: "owner" | "admin" | "operator" }) => {
             isAriaDisabled: true,
             tooltipProps: { content: "Necesitas otro rol" },
           },
-  } as unknown as ReturnType<typeof useTenantRole>);
+  } as unknown as ReturnType<typeof useDomainRole>);
   vi.mocked(useNotifications).mockReturnValue({
     addNotification: vi.fn(),
   } as unknown as ReturnType<typeof useNotifications>);
@@ -142,9 +142,7 @@ describe("MemberList", () => {
     await openActions(screen, 1);
     await screen.getByRole("menuitem", { name: "Quitar" }).click();
     await expect
-      .element(
-        screen.getByText("bob dejará de tener acceso a esta organización."),
-      )
+      .element(screen.getByText("bob dejará de tener acceso a este dominio."))
       .toBeVisible();
     await screen.getByRole("button", { name: "Quitar", exact: true }).click();
 

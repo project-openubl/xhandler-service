@@ -19,11 +19,11 @@ public class JpaIdempotencyProvider implements IdempotencyProvider {
     }
 
     @Override
-    public boolean insertKey(UUID tenantId, String key, String requestHash, UUID claim) {
+    public boolean insertKey(UUID domainId, String key, String requestHash, UUID claim) {
         int inserted = em.createNativeStatement("""
-                        INSERT INTO xhandler.idempotency_key (tenant_id, key, request_hash, claim) VALUES (:tenant, :key, :hash, :claim)
-                        ON CONFLICT (tenant_id, key) DO NOTHING""")
-                .setParameter("tenant", tenantId)
+                        INSERT INTO xhandler.idempotency_key (domain_id, key, request_hash, claim) VALUES (:domain, :key, :hash, :claim)
+                        ON CONFLICT (domain_id, key) DO NOTHING""")
+                .setParameter("domain", domainId)
                 .setParameter("key", key)
                 .setParameter("hash", requestHash)
                 .setParameter("claim", claim)
@@ -32,12 +32,12 @@ public class JpaIdempotencyProvider implements IdempotencyProvider {
     }
 
     @Override
-    public Optional<IdempotencyKey> getKeyForUpdate(UUID tenantId, String key) {
+    public Optional<IdempotencyKey> getKeyForUpdate(UUID domainId, String key) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("""
                         SELECT request_hash, status_code, CAST(response AS text), created_at < now() - interval '2 minutes'
-                        FROM xhandler.idempotency_key WHERE tenant_id = :tenant AND key = :key FOR UPDATE""")
-                .setParameter("tenant", tenantId)
+                        FROM xhandler.idempotency_key WHERE domain_id = :domain AND key = :key FOR UPDATE""")
+                .setParameter("domain", domainId)
                 .setParameter("key", key)
                 .getResultList();
         return rows.stream().findFirst().map(row -> new IdempotencyKey((String) row[0],
@@ -45,32 +45,32 @@ public class JpaIdempotencyProvider implements IdempotencyProvider {
     }
 
     @Override
-    public void takeOverKey(UUID tenantId, String key, UUID claim) {
-        em.createNativeStatement("UPDATE xhandler.idempotency_key SET created_at = now(), claim = :claim WHERE tenant_id = :tenant AND key = :key")
+    public void takeOverKey(UUID domainId, String key, UUID claim) {
+        em.createNativeStatement("UPDATE xhandler.idempotency_key SET created_at = now(), claim = :claim WHERE domain_id = :domain AND key = :key")
                 .setParameter("claim", claim)
-                .setParameter("tenant", tenantId)
+                .setParameter("domain", domainId)
                 .setParameter("key", key)
                 .execute();
     }
 
     @Override
-    public int completeKey(UUID tenantId, String key, UUID claim, int status, String body) {
+    public int completeKey(UUID domainId, String key, UUID claim, int status, String body) {
         return em.createNativeStatement("""
                         UPDATE xhandler.idempotency_key SET status_code = :status, response = CAST(:body AS jsonb), completed_at = now()
-                        WHERE tenant_id = :tenant AND key = :key AND claim = :claim AND status_code IS NULL""")
+                        WHERE domain_id = :domain AND key = :key AND claim = :claim AND status_code IS NULL""")
                 .setParameter("status", status)
                 .setParameter("body", body)
-                .setParameter("tenant", tenantId)
+                .setParameter("domain", domainId)
                 .setParameter("key", key)
                 .setParameter("claim", claim)
                 .execute();
     }
 
     @Override
-    public void deleteKey(UUID tenantId, String key, UUID claim) {
+    public void deleteKey(UUID domainId, String key, UUID claim) {
         em.createNativeStatement(
-                        "DELETE FROM xhandler.idempotency_key WHERE tenant_id = :tenant AND key = :key AND claim = :claim AND status_code IS NULL")
-                .setParameter("tenant", tenantId)
+                        "DELETE FROM xhandler.idempotency_key WHERE domain_id = :domain AND key = :key AND claim = :claim AND status_code IS NULL")
+                .setParameter("domain", domainId)
                 .setParameter("key", key)
                 .setParameter("claim", claim)
                 .execute();

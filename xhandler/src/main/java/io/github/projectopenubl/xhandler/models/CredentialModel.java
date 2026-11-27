@@ -6,9 +6,9 @@ import java.util.UUID;
 
 public interface CredentialModel extends Model {
 
-    UUID getTenantId();
+    UUID getDomainId();
 
-    void setTenantId(UUID tenantId);
+    void setDomainId(UUID domainId);
 
     UUID getCompanyId();
 
@@ -45,7 +45,7 @@ public interface CredentialModel extends Model {
     void setUpdatedAt(Instant updatedAt);
 
     default String context() {
-        return "credential:" + getId() + ":" + getTenantId() + ":" + getCompanyId() + ":" + getKind();
+        return "credential:" + getId() + ":" + getDomainId() + ":" + getCompanyId() + ":" + getKind();
     }
 
     default SecretBox.Sealed sealed() {

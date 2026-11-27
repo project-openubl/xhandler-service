@@ -45,26 +45,26 @@ public class JpaNumberingProvider implements NumberingProvider {
     }
 
     @Override
-    public void upsertSeriesCounter(UUID id, UUID tenantId, UUID companyId, String sunatEnv, String tipoComprobante, String serie,
+    public void upsertSeriesCounter(UUID id, UUID domainId, UUID companyId, String sunatEnv, String tipoComprobante, String serie,
             long nextNumber) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.series (id, tenant_id, company_id, sunat_env, tipo_comprobante, serie, next_number)
+                        INSERT INTO xhandler.series (id, domain_id, company_id, sunat_env, tipo_comprobante, serie, next_number)
                         VALUES (:id, :t, :c, :env, :tipo, :serie, :next)
                         ON CONFLICT (company_id, sunat_env, tipo_comprobante, serie)
                         DO UPDATE SET next_number = greatest(series.next_number, excluded.next_number), updated_at = now()""")
-                .setParameter("id", id).setParameter("t", tenantId)
+                .setParameter("id", id).setParameter("t", domainId)
                 .setParameter("c", companyId).setParameter("env", sunatEnv).setParameter("tipo", tipoComprobante)
                 .setParameter("serie", serie).setParameter("next", nextNumber).execute();
     }
 
     @Override
-    public int nextDailyNumber(UUID tenantId, UUID companyId, String sunatEnv, String kind, LocalDate day) {
+    public int nextDailyNumber(UUID domainId, UUID companyId, String sunatEnv, String kind, LocalDate day) {
         Object next = em.createNativeQuery("""
-                        INSERT INTO xhandler.daily_counter (tenant_id, company_id, sunat_env, kind, day, next_number)
-                        VALUES (:tenant, :company, :env, :kind, :day, 2)
+                        INSERT INTO xhandler.daily_counter (domain_id, company_id, sunat_env, kind, day, next_number)
+                        VALUES (:domain, :company, :env, :kind, :day, 2)
                         ON CONFLICT (company_id, sunat_env, kind, day) DO UPDATE SET next_number = daily_counter.next_number + 1
                         RETURNING next_number - 1""")
-                .setParameter("tenant", tenantId)
+                .setParameter("domain", domainId)
                 .setParameter("company", companyId)
                 .setParameter("env", sunatEnv)
                 .setParameter("kind", kind)

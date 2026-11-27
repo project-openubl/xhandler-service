@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The platform's own credentials and keys (DESIGN.md §6, §7.1), outside any tenant; every method
+ * The platform's own credentials and keys (DESIGN.md §6, §7.1), outside any domain; every method
  * joins the caller's transaction (except {@link #getActivePlatformKey}, which also runs without one).
  */
 public interface PlatformSecretProvider {
@@ -51,8 +51,8 @@ public interface PlatformSecretProvider {
     /** {@code xhandler.rewrap_platform_key} (the app role can't update {@code key_ref}). */
     void rewrapPlatformKey(UUID id, String keyRef);
 
-    /** {@code xhandler.all_tenant_ids()}. */
-    List<UUID> getAllTenantIds();
+    /** {@code xhandler.all_domain_ids()}. */
+    List<UUID> getAllDomainIds();
 
     /** Marks the active key of the purpose replaced. */
     void replaceActivePlatformKey(String purpose);

@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Storage of {@link SigningKeyModel}s; every method joins the caller's transaction, which entered the tenant. */
+/** Storage of {@link SigningKeyModel}s; every method joins the caller's transaction, which entered the domain. */
 public interface SigningKeyProvider {
 
     /** Creates a signingKey with {@code id}: {@code init} sets its fields before it is persisted. */

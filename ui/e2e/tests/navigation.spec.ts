@@ -11,9 +11,7 @@ test.describe("app shell", () => {
     await expect(
       nav.getByRole("button", { name: "Comprobantes electrónicos" }),
     ).toBeVisible();
-    await expect(
-      nav.getByRole("link", { name: "Organizaciones" }),
-    ).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Dominios" })).toBeVisible();
     if (SEARCHPE_ENABLED) {
       await expect(
         nav.getByRole("link", { name: "Consulta RUC" }),

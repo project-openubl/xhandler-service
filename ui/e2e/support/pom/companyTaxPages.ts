@@ -4,15 +4,15 @@ import { DataViewList } from "./DataViewList";
 import { firstCompany } from "./documentDataPages";
 
 /**
- * The address of the first company of the user's first organization
- * (`/organizaciones/<tenant>/empresas/<company>`), or undefined when there is none.
+ * The address of the first company of the user's first domain
+ * (`/dominios/<domain>/empresas/<company>`), or undefined when there is none.
  */
 export const firstCompanyPath = async (
   page: Page,
 ): Promise<string | undefined> => {
   const company = await firstCompany(page);
   return company
-    ? `/organizaciones/${company.tenantId}/empresas/${company.companyId}`
+    ? `/dominios/${company.domain}/empresas/${company.companyId}`
     : undefined;
 };
 

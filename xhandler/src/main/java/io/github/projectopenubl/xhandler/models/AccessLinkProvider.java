@@ -8,11 +8,11 @@ import java.util.UUID;
 public interface AccessLinkProvider {
 
     /** The document a link opens. */
-    record LinkedDocument(UUID tenantId, UUID documentId) {}
+    record LinkedDocument(UUID domainId, UUID documentId) {}
 
-    /** Stores a link by its token hash; runs with the document's tenant open. */
-    void addAccessLink(UUID id, UUID tenantId, UUID documentId, String tokenHash, Instant expiresAt);
+    /** Stores a link by its token hash; runs with the document's domain open. */
+    void addAccessLink(UUID id, UUID domainId, UUID documentId, String tokenHash, Instant expiresAt);
 
-    /** The document of a valid link, across tenants (SECURITY DEFINER {@code access_token_document}). */
+    /** The document of a valid link, across domains (SECURITY DEFINER {@code access_token_document}). */
     Optional<LinkedDocument> getLinkedDocument(String tokenHash);
 }

@@ -1,5 +1,5 @@
 # Network policies (DESIGN.md §16): deny by default; the pods reach only what
-# they need. Tenant-supplied hosts (webhooks, SMTP, lookup URLs) are reached
+# they need. User-supplied hosts (webhooks, SMTP, lookup URLs) are reached
 # only on public addresses: private, link-local, CGNAT and metadata ranges are
 # excluded here, on top of the app's and the engine's own checks. SUNAT goes
 # through the egress proxy (static IPs).
@@ -10,7 +10,7 @@
 # private-address dependencies are denied here on purpose and must be allowed
 # one by one — the network HSM (e.g. 1792 Luna, 9004 nShield, 2223-2225
 # CloudHSM), a VPC-private Keycloak, S3/MinIO interface endpoints, and a
-# collector in another namespace. IPv4 only; tenant webhooks on ports other
+# collector in another namespace. IPv4 only; customer webhooks on ports other
 # than 443 are not reachable.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -89,7 +89,7 @@ spec:
               app.kubernetes.io/name: egress-proxy
       ports:
         - { port: 3128, protocol: TCP }
-    # Public internet only: Keycloak, S3, webhooks (443), tenant SMTP (25, 465, 587, 2525)
+    # Public internet only: Keycloak, S3, webhooks (443), customer SMTP (25, 465, 587, 2525)
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0

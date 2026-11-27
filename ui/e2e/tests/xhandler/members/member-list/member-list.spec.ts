@@ -1,17 +1,17 @@
 import { expect, test } from "@support/fixtures";
-import { MembersPage } from "@support/pom/tenantAdminPages";
+import { MembersPage } from "@support/pom/domainAdminPages";
 
-test("lists the organization's members and validates a new one", async ({
+test("lists the domain's members and validates a new one", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const members = new MembersPage(page);
-  await members.goto(tenantId!);
+  await members.goto(domain!);
   await members.expectLoaded();
-  // The e2e user signed up the organization: it is listed as its owner.
+  // The e2e user signed up the domain: it is listed as its owner.
   await expect(members.table.getByText("Propietario").first()).toBeVisible();
 
   await page.getByRole("button", { name: "Agregar miembro" }).click();
@@ -24,14 +24,14 @@ test("lists the organization's members and validates a new one", async ({
 
 test("adds an API client, changes its role and removes it", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
   const clientId = `e2e-erp-${Date.now()}`;
 
   const members = new MembersPage(page);
-  await members.goto(tenantId!);
+  await members.goto(domain!);
   await members.expectLoaded();
 
   await page.getByRole("button", { name: "Agregar miembro" }).click();

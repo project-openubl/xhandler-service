@@ -64,11 +64,12 @@ npm run test:ui -w e2e          # Playwright UI mode
 | `E2E_BROWSER_CHANNEL`       | (Playwright's Chromium) | `chrome` to use the installed Google Chrome                   |
 | `E2E_PUBLIC_DOCUMENT_TOKEN` | (the setup's document)  | A buyer link's token (`access_url`) for the buyer-portal spec |
 
-`auth.setup.ts` logs in once and prepares, through the xhandler API, what the organization specs
+`auth.setup.ts` logs in once and prepares, through the xhandler API, what the domain specs
 read, so they run instead of skipping on a fresh stack (`ensureFixtures` in
-`support/helpers/tenants.ts`): an organization (it signs the e2e user up), a company on the SUNAT
-fake, a factura the company issues to itself and receives back (the documents and receptions
-lists, and the buyer link for `tests/public/`) and a webhook. It writes their ids to `.auth/fixtures.json`; the `public` project depends on
+`support/helpers/domains.ts`): a domain with a random name (it signs the e2e user up), a
+company on the SUNAT fake, a factura the company issues to itself and receives back (the
+documents and receptions lists, and the buyer link for `tests/public/`) and a webhook. It writes
+the domain's name and their ids to `.auth/fixtures.json`; the `public` project depends on
 the setup for the buyer link, while its browser still has no session.
 
 On this stack the whole suite runs; the only skip is the padrón import (`E2E_SEARCHPE_IMPORT`).

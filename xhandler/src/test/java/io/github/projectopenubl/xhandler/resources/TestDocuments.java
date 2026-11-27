@@ -7,7 +7,7 @@ import io.github.projectopenubl.xhandler.utils.Deadlines;
 
 import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.nio.charset.StandardCharsets;
@@ -31,10 +31,10 @@ public class TestDocuments {
 
     private static final AtomicLong NUMERO = new AtomicLong(System.currentTimeMillis() % 1_000_000_000L);
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final FileStore files;
 
-    public TestDocuments(TenantAccess access, FileStore files, DocumentFileProvider documentFileProvider, DocumentProvider documentProvider) {
+    public TestDocuments(DomainAccess access, FileStore files, DocumentFileProvider documentFileProvider, DocumentProvider documentProvider) {
         this.documentProvider = documentProvider;
         this.documentFileProvider = documentFileProvider;
         this.access = access;
@@ -43,12 +43,12 @@ public class TestDocuments {
 
     public record Created(UUID id, String marker) {}
 
-    public Created pending(UUID tenantId, UUID companyId, String endpoint, Consumer<DocumentModel> customize) {
+    public Created pending(UUID domainId, UUID companyId, String endpoint, Consumer<DocumentModel> customize) {
         String marker = "doc-" + UUID.randomUUID();
         return QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             DocumentModel doc = documentProvider.newDocument(Ids.newId());
-            doc.setTenantId(tenantId);
+            doc.setDomainId(domainId);
             doc.setCompanyId(companyId);
             doc.setSunatEnv("fake");
             doc.setKind("Invoice");
@@ -70,37 +70,37 @@ public class TestDocuments {
             doc.setIssueYear((short) doc.getFechaEmision().getYear());
             documentProvider.persist(doc);
             String xml = "<Invoice><cbc:ID>" + doc.serieNumero() + "</cbc:ID><marker>" + marker + "</marker></Invoice>";
-            FileStore.Stored stored = files.put(tenantId, xml.getBytes(StandardCharsets.UTF_8));
+            FileStore.Stored stored = files.put(domainId, xml.getBytes(StandardCharsets.UTF_8));
             documentFileProvider.addDocumentFile(doc, "xml_signed", stored);
             return new Created(doc.getId(), marker);
         });
     }
 
-    public DocumentModel get(UUID tenantId, UUID documentId) {
+    public DocumentModel get(UUID domainId, UUID documentId) {
         return QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             DocumentModel doc = documentProvider.getDocument(documentId).orElse(null);
             io.quarkus.hibernate.orm.panache.Panache.getEntityManager().detach(io.github.projectopenubl.xhandler.models.jpa.DocumentAdapter.toEntity(doc));
             return doc;
         });
     }
 
-    public void update(UUID tenantId, UUID documentId, Consumer<DocumentModel> change) {
+    public void update(UUID domainId, UUID documentId, Consumer<DocumentModel> change) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             change.accept(documentProvider.getDocumentForUpdate(documentId).orElse(null));
         });
     }
 
     /** Makes a document due now (skips its backoff or lease). */
-    public void dueNow(UUID tenantId, UUID documentId) {
-        update(tenantId, documentId, d -> d.setNextAttemptAt(Instant.now().minus(Duration.ofSeconds(1))));
+    public void dueNow(UUID domainId, UUID documentId) {
+        update(domainId, documentId, d -> d.setNextAttemptAt(Instant.now().minus(Duration.ofSeconds(1))));
     }
 
     /** Makes several documents due in one transaction. */
-    public void dueNow(UUID tenantId, java.util.List<UUID> documentIds) {
+    public void dueNow(UUID domainId, java.util.List<UUID> documentIds) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             for (UUID id : documentIds.stream().sorted().toList()) {
                 DocumentModel doc = documentProvider.getDocumentForUpdate(id).orElse(null);
                 doc.setNextAttemptAt(Instant.now().minus(Duration.ofSeconds(1)));

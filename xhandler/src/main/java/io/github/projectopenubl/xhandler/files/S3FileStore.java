@@ -32,9 +32,9 @@ public class S3FileStore implements FileStore {
     }
 
     @Override
-    public Stored put(UUID tenantId, byte[] content) {
+    public Stored put(UUID domainId, byte[] content) {
         String sha256 = FileStore.sha256(content);
-        String key = FileStore.keyOf(tenantId, sha256);
+        String key = FileStore.keyOf(domainId, sha256);
         // Content-addressed: if it is there, it is these bytes
         if (send("HEAD", key, null).statusCode() != 200) {
             HttpResponse<byte[]> response = send("PUT", key, content);

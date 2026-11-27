@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Platform administration queries (DESIGN.md §15, §24.1): cross-tenant lookups and platform-wide
+ * Platform administration queries (DESIGN.md §15, §24.1): cross-domain lookups and platform-wide
  * tables. Every method joins the caller's transaction.
  */
 public interface PlatformProvider {
@@ -18,18 +18,18 @@ public interface PlatformProvider {
 
     record JobSummary(String name, String state, String worker, String error) {}
 
-    /** A tenant as the platform sees it: account metadata, not its documents. */
-    record TenantRow(UUID id, String name, String status, String createdBy, Instant createdAt, boolean sendingPaused, boolean auditHold, boolean archivePlan, Instant deleteAfter,
+    /** A domain as the platform sees it: account metadata, not its documents. */
+    record DomainRow(UUID id, String name, String description, String status, String createdBy, Instant createdAt, boolean sendingPaused, boolean auditHold, boolean archivePlan, Instant deleteAfter,
             long companies) {}
 
-    /** The tenant of a document, whichever tenant it is (SECURITY DEFINER). */
-    Optional<UUID> getDocumentTenant(UUID documentId);
+    /** The domain of a document, whichever domain it is (SECURITY DEFINER). */
+    Optional<UUID> getDocumentDomain(UUID documentId);
 
-    /** Tenants of the whole platform, newest first, filtered by name or id prefix (SECURITY DEFINER). */
-    List<TenantRow> getTenants(String query, int limit, int offset);
+    /** Domains of the whole platform, newest first, filtered by name, description or id prefix (SECURITY DEFINER). */
+    List<DomainRow> getDomains(String query, int limit, int offset);
 
-    /** One tenant of the platform, deleted ones excluded (SECURITY DEFINER). */
-    Optional<TenantRow> getTenant(UUID id);
+    /** One domain of the platform, deleted ones excluded (SECURITY DEFINER). */
+    Optional<DomainRow> getDomain(UUID id);
 
     List<EndpointRow> getEndpoints();
 

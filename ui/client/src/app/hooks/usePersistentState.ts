@@ -72,14 +72,14 @@ const getStoreConfig = ({
   key,
   prefix,
   routeId,
-  tenantId,
+  domain,
 }: {
   storage: PersistentStorage;
   fieldNames: string[];
   key: string;
   prefix: string;
   routeId: string | undefined;
-  tenantId: string | undefined;
+  domain: string | undefined;
 }): StoreConfig => {
   const scoped = (name: string) => (prefix ? `${prefix}.${name}` : name);
   switch (storage) {
@@ -95,7 +95,7 @@ const getStoreConfig = ({
     default:
       return {
         storage,
-        key: `openubl-ui/state:${routeId ?? ""}:${tenantId ?? ""}:${scoped(key)}`,
+        key: `openubl-ui/state:${routeId ?? ""}:${domain ?? ""}:${scoped(key)}`,
       };
   }
 };
@@ -165,7 +165,7 @@ export const usePersistentState = <S extends PersistentStateSchema>({
   type T = z.output<S>;
   const router = useRouter();
   const prefix = use(PersistentStateScopeContext);
-  const { tenantId } = useParams({ strict: false });
+  const { domain } = useParams({ strict: false });
   const routeId = useMatch({ strict: false, select: (match) => match.routeId });
   const [memoryStore] = useState(createMemoryStore);
 
@@ -177,7 +177,7 @@ export const usePersistentState = <S extends PersistentStateSchema>({
       key,
       prefix,
       routeId,
-      tenantId,
+      domain,
     }),
   );
 

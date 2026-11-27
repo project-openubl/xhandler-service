@@ -21,8 +21,8 @@ import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.managers.IdempotencyManager;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
@@ -42,8 +42,8 @@ import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** Companies (RUCs) of a tenant and their series. */
-@Path("/api/v1/tenants/{tenantId}/companies")
+/** Companies (RUCs) of a domain and their series. */
+@Path("/api/v1/domains/{domain}/companies")
 public class CompanyResource {
 
     private final RepresentationToModel representationToModel;
@@ -62,12 +62,12 @@ public class CompanyResource {
 
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final AuditManager auditor;
     private final IdempotencyManager idempotency;
 
     public CompanyResource(
-            TenantAccess access,
+            DomainAccess access,
             AuditManager auditor,
             IdempotencyManager idempotency,
             CompanyProvider companyProvider, SeriesProvider seriesProvider, CompanyManager companyManager, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel) {
@@ -87,18 +87,19 @@ public class CompanyResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createCompany")
     @POST
-    public Response create(@PathParam("tenantId") UUID tenantId, @HeaderParam("Idempotency-Key") String idempotencyKey,
+    public Response create(@PathParam("domain") String domainName, @HeaderParam("Idempotency-Key") String idempotencyKey,
             @Valid CreateCompanyRepresentation request) {
-        return idempotency.create(tenantId, Role.ADMIN, idempotencyKey, idempotency.hash("company", tenantId, request), () -> {
-            TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        return idempotency.create(domainId, Role.ADMIN, idempotencyKey, idempotency.hash("company", domainId, request), () -> {
+            DomainScope scope = access.enter(domainId, Role.ADMIN);
             CompanyModel company = companyProvider.newCompany(Ids.newId());
-            company.setTenantId(tenantId);
+            company.setDomainId(domainId);
             representationToModel.updateCompany(request, company);
             // Unverified duplicates of a RUC are allowed: the RUC is claimed at verification (P3)
             companyProvider.persist(company);
             for (DefaultSeries.Entry entry : DefaultSeries.ENTRIES) {
                 SeriesModel series = seriesProvider.newSeries(Ids.newId());
-                series.setTenantId(tenantId);
+                series.setDomainId(domainId);
                 series.setCompanyId(company.getId());
                 series.setSunatEnv(company.getSunatEnv());
                 series.setTipoComprobante(entry.tipoComprobante());
@@ -115,8 +116,9 @@ public class CompanyResource {
     @GET
     @Transactional
     public PageRepresentation<CompanyRepresentation> list(
-            @PathParam("tenantId") UUID tenantId, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        access.enter(tenantId, Role.VIEWER);
+            @PathParam("domain") String domainName, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<CompanyModel> companies = companyProvider.getCompanies(from, size);
@@ -127,8 +129,9 @@ public class CompanyResource {
     @GET
     @Path("/{companyId}")
     @Transactional
-    public CompanyRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        access.enter(tenantId, Role.VIEWER);
+    public CompanyRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         return modelToRepresentation.toRepresentation(companyManager.getCompany(companyId));
     }
 
@@ -136,8 +139,9 @@ public class CompanyResource {
     @GET
     @Path("/{companyId}/series")
     @Transactional
-    public List<SeriesRepresentation> series(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        access.enter(tenantId, Role.VIEWER);
+    public List<SeriesRepresentation> series(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         CompanyModel company = companyManager.getCompany(companyId);
         List<SeriesModel> series = seriesProvider.getSeries(company.getId(), company.getSunatEnv());
         return series.stream().map(modelToRepresentation::toRepresentation).toList();
@@ -150,13 +154,14 @@ public class CompanyResource {
     @Operation(operationId = "createSeries")
     @POST
     @Path("/{companyId}/series")
-    public Response createSeries(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public Response createSeries(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @HeaderParam("Idempotency-Key") String idempotencyKey, @Valid CreateSeriesRepresentation request) {
-        return idempotency.create(tenantId, Role.ADMIN, idempotencyKey, idempotency.hash("series", companyId, request), () -> {
-            TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        return idempotency.create(domainId, Role.ADMIN, idempotencyKey, idempotency.hash("series", companyId, request), () -> {
+            DomainScope scope = access.enter(domainId, Role.ADMIN);
             CompanyModel company = companyManager.getCompany(companyId);
             SeriesModel series = seriesProvider.newSeries(Ids.newId());
-            series.setTenantId(tenantId);
+            series.setDomainId(domainId);
             series.setCompanyId(company.getId());
             series.setSunatEnv(company.getSunatEnv());
             // Onboarding from another provider: continue its numbering (DESIGN.md §9.2.1, 1033)
@@ -189,9 +194,10 @@ public class CompanyResource {
     @PUT
     @Path("/{companyId}/series/{seriesId}")
     @Transactional
-    public SeriesRepresentation updateSeries(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public SeriesRepresentation updateSeries(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("seriesId") UUID seriesId, @Valid UpdateSeriesRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         companyManager.getCompany(companyId);
         if (!seriesProvider.seriesExists(companyId, seriesId)) {
             throw ApiException.notFound();

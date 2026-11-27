@@ -5,7 +5,7 @@ import tools.jackson.databind.ObjectMapper;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.IdempotencyProvider;
@@ -41,10 +41,10 @@ public class IdempotencyManager {
     public record Begun(UUID claim, Stored replay) {}
 
     private final IdempotencyProvider keys;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final ObjectMapper json;
 
-    public IdempotencyManager(IdempotencyProvider keys, TenantAccess access, ObjectMapper json) {
+    public IdempotencyManager(IdempotencyProvider keys, DomainAccess access, ObjectMapper json) {
         this.keys = keys;
         this.access = access;
         this.json = json;
@@ -53,11 +53,11 @@ public class IdempotencyManager {
     /**
      * A {@code 201} create under an optional {@code Idempotency-Key} (company, series, member and
      * webhook creates; DESIGN.md §12). {@code work} runs in a transaction of its own and must open
-     * the tenant itself ({@link TenantAccess#enter}); with a key, the caller is authorized at
+     * the domain itself ({@link DomainAccess#enter}); with a key, the caller is authorized at
      * {@code minimum} before the key is touched, and {@code stored} gives the body kept for replay
      * (a secret shown once is left out of it, never stored).
      */
-    public <T> Response create(UUID tenantId, Role minimum, String key, String requestHash, Supplier<T> work, Function<T, Object> stored) {
+    public <T> Response create(UUID domainId, Role minimum, String key, String requestHash, Supplier<T> work, Function<T, Object> stored) {
         if (key == null) {
             return Response.status(201).entity(QuarkusTransaction.requiringNew().call(work::get)).build();
         }
@@ -65,20 +65,20 @@ public class IdempotencyManager {
             throw ApiException.invalid("invalid_request", "La Idempotency-Key debe tener entre 1 y 255 caracteres.", null);
         }
         // Authorize before touching the idempotency table
-        QuarkusTransaction.requiringNew().run(() -> access.enter(tenantId, minimum));
-        Begun begun = begin(tenantId, key, requestHash);
+        QuarkusTransaction.requiringNew().run(() -> access.enter(domainId, minimum));
+        Begun begun = begin(domainId, key, requestHash);
         if (begun.replay() != null) {
             return Response.status(begun.replay().status()).entity(begun.replay().body()).build();
         }
         try {
             T created = QuarkusTransaction.requiringNew().call(() -> {
                 T result = work.get();
-                complete(tenantId, key, begun.claim(), 201, json.valueToTree(stored.apply(result)));
+                complete(domainId, key, begun.claim(), 201, json.valueToTree(stored.apply(result)));
                 return result;
             });
             return Response.status(201).entity(created).build();
         } catch (RuntimeException e) {
-            abandon(tenantId, key, begun.claim());
+            abandon(domainId, key, begun.claim());
             throw e;
         }
     }
@@ -94,14 +94,14 @@ public class IdempotencyManager {
     }
 
     /** Claims the key, or returns the stored response. Throws 409/422 as described above. */
-    public Begun begin(UUID tenantId, String key, String requestHash) {
+    public Begun begin(UUID domainId, String key, String requestHash) {
         UUID claim = UUID.randomUUID();
         return QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(tenantId);
-            if (keys.insertKey(tenantId, key, requestHash, claim)) {
+            access.enterAsPlatform(domainId);
+            if (keys.insertKey(domainId, key, requestHash, claim)) {
                 return new Begun(claim, null);
             }
-            Optional<IdempotencyProvider.IdempotencyKey> rows = keys.getKeyForUpdate(tenantId, key);
+            Optional<IdempotencyProvider.IdempotencyKey> rows = keys.getKeyForUpdate(domainId, key);
             if (rows.isEmpty()) {
                 // Removed by a failing first request in the meantime
                 throw ApiException.conflict("idempotency_in_progress", "Una solicitud con la misma Idempotency-Key está en proceso.");
@@ -114,7 +114,7 @@ public class IdempotencyManager {
             if (row.statusCode() == null) {
                 if (row.stale()) {
                     // Abandoned by a crashed process: take it over with a new claim
-                    keys.takeOverKey(tenantId, key, claim);
+                    keys.takeOverKey(domainId, key, claim);
                     return new Begun(claim, null);
                 }
                 throw ApiException.conflict("idempotency_in_progress", "Una solicitud con la misma Idempotency-Key está en proceso.");
@@ -128,18 +128,18 @@ public class IdempotencyManager {
      * claim was taken over meanwhile, so this request rolls back instead of creating a duplicate.
      */
     @Transactional(Transactional.TxType.MANDATORY)
-    public void complete(UUID tenantId, String key, UUID claim, int status, Object body) {
-        int updated = keys.completeKey(tenantId, key, claim, status, write(body));
+    public void complete(UUID domainId, String key, UUID claim, int status, Object body) {
+        int updated = keys.completeKey(domainId, key, claim, status, write(body));
         if (updated != 1) {
             throw ApiException.conflict("idempotency_in_progress", "Una solicitud con la misma Idempotency-Key está en proceso.");
         }
     }
 
     /** The request failed: free the key (only its own claim) so the client can retry. */
-    public void abandon(UUID tenantId, String key, UUID claim) {
+    public void abandon(UUID domainId, String key, UUID claim) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
-            keys.deleteKey(tenantId, key, claim);
+            access.enterAsPlatform(domainId);
+            keys.deleteKey(domainId, key, claim);
         });
     }
 

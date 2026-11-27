@@ -7,7 +7,7 @@ import io.github.projectopenubl.xhandler.models.CredentialModel;
 
 import io.github.projectopenubl.xhandler.keys.KeyVault;
 import io.github.projectopenubl.xhandler.models.SigningKeyModel;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.PlatformSecretProvider;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -16,7 +16,7 @@ import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
- * Re-wraps everything protected by an old master key with the current one, tenant by tenant, without
+ * Re-wraps everything protected by an old master key with the current one, domain by domain, without
  * downtime: old master keys stay readable until nothing references them (DESIGN.md §6). Exposed
  * through the admin API (P2).
  */
@@ -29,14 +29,14 @@ public class KeyRotationManager {
 
     private static final Logger LOG = Logger.getLogger(KeyRotationManager.class);
 
-    public record Result(int tenants, int credentials, int signingKeys) {}
+    public record Result(int domains, int credentials, int signingKeys) {}
 
     private final PlatformSecretProvider platformSecretProvider;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final SecretBox box;
     private final KeyVault vault;
 
-    public KeyRotationManager(PlatformSecretProvider platformSecretProvider, TenantAccess access, SecretBox box, KeyVault vault, CredentialProvider credentialProvider, SigningKeyProvider signingKeyProvider) {
+    public KeyRotationManager(PlatformSecretProvider platformSecretProvider, DomainAccess access, SecretBox box, KeyVault vault, CredentialProvider credentialProvider, SigningKeyProvider signingKeyProvider) {
         this.signingKeyProvider = signingKeyProvider;
         this.credentialProvider = credentialProvider;
         this.platformSecretProvider = platformSecretProvider;
@@ -48,10 +48,10 @@ public class KeyRotationManager {
     public Result rewrapAll() {
         int credentials = 0;
         int keys = 0;
-        List<UUID> tenants = QuarkusTransaction.requiringNew().call(this::tenantIds);
-        for (UUID tenantId : tenants) {
-            // One transaction per tenant, so a failure leaves the others done
-            int[] counts = QuarkusTransaction.requiringNew().call(() -> rewrapTenant(tenantId));
+        List<UUID> domains = QuarkusTransaction.requiringNew().call(this::domainIds);
+        for (UUID domainId : domains) {
+            // One transaction per domain, so a failure leaves the others done
+            int[] counts = QuarkusTransaction.requiringNew().call(() -> rewrapDomain(domainId));
             credentials += counts[0];
             keys += counts[1];
         }
@@ -59,9 +59,9 @@ public class KeyRotationManager {
         int[] platform = QuarkusTransaction.requiringNew().call(this::rewrapPlatform);
         credentials += platform[0];
         keys += platform[1];
-        LOG.infof("key rotation: %d tenants, %d credentials and %d signing keys re-wrapped with %s",
-                tenants.size(), credentials, keys, vault.currentMasterKeyId());
-        return new Result(tenants.size(), credentials, keys);
+        LOG.infof("key rotation: %d domains, %d credentials and %d signing keys re-wrapped with %s",
+                domains.size(), credentials, keys, vault.currentMasterKeyId());
+        return new Result(domains.size(), credentials, keys);
     }
 
     private int[] rewrapPlatform() {
@@ -83,12 +83,12 @@ public class KeyRotationManager {
         return new int[] {secrets.size(), keys};
     }
 
-    private List<UUID> tenantIds() {
-        return platformSecretProvider.getAllTenantIds();
+    private List<UUID> domainIds() {
+        return platformSecretProvider.getAllDomainIds();
     }
 
-    private int[] rewrapTenant(UUID tenantId) {
-        access.enterAsPlatform(tenantId);
+    private int[] rewrapDomain(UUID domainId) {
+        access.enterAsPlatform(domainId);
         String current = vault.currentMasterKeyId();
         // Locked, so a concurrent update of the secret can't be overwritten with the old ciphertext
         List<CredentialModel> credentials = credentialProvider.getCredentialsToRewrapForUpdate(current);

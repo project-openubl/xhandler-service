@@ -22,27 +22,27 @@ export class VersionsPage extends DataViewList {
   }
 }
 
-export class TenantsPage extends DataViewList {
+export class DomainsPage extends DataViewList {
   constructor(page: Page) {
-    super(page, "Organizaciones", "Tabla de organizaciones");
+    super(page, "Dominios", "Tabla de dominios");
   }
 
   async goto() {
-    await this.page.goto("/organizaciones");
+    await this.page.goto("/dominios");
   }
 
-  /** The first organization's id from its link, or undefined when the user has none. */
-  async firstTenantId(): Promise<string | undefined> {
+  /** The first domain's name from its link, or undefined when the user has none. */
+  async firstDomain(): Promise<string | undefined> {
     await this.goto();
     await this.expectLoaded();
     // Count only once the table settled: while loading it has no link either.
     await expect(
-      this.firstRowOrEmpty("Aún no perteneces a ninguna organización"),
+      this.firstRowOrEmpty("Aún no perteneces a ningún dominio"),
     ).toBeVisible();
     const link = this.table.getByRole("link").first();
     if ((await link.count()) === 0) return undefined;
     const href = await link.getAttribute("href");
-    return href?.match(/\/organizaciones\/([^/]+)/)?.[1];
+    return href?.match(/\/dominios\/([^/]+)/)?.[1];
   }
 }
 
@@ -51,8 +51,8 @@ export class CompaniesPage extends DataViewList {
     super(page, "Empresas", "Tabla de empresas");
   }
 
-  async goto(tenantId: string) {
-    await this.page.goto(`/organizaciones/${tenantId}/empresas`);
+  async goto(domain: string) {
+    await this.page.goto(`/dominios/${domain}/empresas`);
   }
 }
 
@@ -61,7 +61,7 @@ export class JobsPage extends DataViewList {
     super(page, "Trabajos", "Tabla de trabajos");
   }
 
-  async goto(tenantId: string) {
-    await this.page.goto(`/organizaciones/${tenantId}/trabajos`);
+  async goto(domain: string) {
+    await this.page.goto(`/dominios/${domain}/trabajos`);
   }
 }

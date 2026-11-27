@@ -27,13 +27,16 @@
           }
         }
       },
-      "AdminTenant" : {
+      "AdminDomain" : {
         "type" : "object",
         "properties" : {
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
           "name" : {
+            "type" : "string"
+          },
+          "description" : {
             "type" : "string"
           },
           "status" : {
@@ -122,8 +125,11 @@
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
-          "tenant_id" : {
+          "domain_id" : {
             "$ref" : "#/components/schemas/UUID"
+          },
+          "domain" : {
+            "type" : "string"
           },
           "serie_numero" : {
             "type" : "string"
@@ -140,6 +146,50 @@
           "attempts" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "DomainArchivePlan" : {
+        "type" : "object",
+        "properties" : {
+          "domain_id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "archive_plan" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DomainAuditHold" : {
+        "type" : "object",
+        "properties" : {
+          "domain_id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "audit_hold" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DomainSending" : {
+        "type" : "object",
+        "properties" : {
+          "domain_id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "sending_paused" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "DomainStatus" : {
+        "type" : "object",
+        "properties" : {
+          "domain_id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "status" : {
+            "type" : "string"
           }
         }
       },
@@ -224,7 +274,7 @@
       "KeyRotation" : {
         "type" : "object",
         "properties" : {
-          "tenants" : {
+          "domains" : {
             "type" : "integer",
             "format" : "int32"
           },
@@ -284,8 +334,11 @@
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
-          "tenant_id" : {
+          "domain_id" : {
             "$ref" : "#/components/schemas/UUID"
+          },
+          "domain" : {
+            "type" : "string"
           },
           "company_id" : {
             "$ref" : "#/components/schemas/UUID"
@@ -424,50 +477,6 @@
           }
         }
       },
-      "TenantArchivePlan" : {
-        "type" : "object",
-        "properties" : {
-          "tenant_id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "archive_plan" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "TenantAuditHold" : {
-        "type" : "object",
-        "properties" : {
-          "tenant_id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "audit_hold" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "TenantSending" : {
-        "type" : "object",
-        "properties" : {
-          "tenant_id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "sending_paused" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "TenantStatus" : {
-        "type" : "object",
-        "properties" : {
-          "tenant_id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "status" : {
-            "type" : "string"
-          }
-        }
-      },
       "UUID" : {
         "type" : "string",
         "format" : "uuid",
@@ -492,7 +501,7 @@
         },
         "required" : [ "kind", "message", "detail" ]
       },
-      "PageAdminTenant" : {
+      "PageAdminDomain" : {
         "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
         "type" : "object",
         "required" : [ "items", "limit", "offset" ],
@@ -500,7 +509,7 @@
           "items" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/AdminTenant"
+              "$ref" : "#/components/schemas/AdminDomain"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
           },
@@ -528,16 +537,16 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
-    "/api/admin/v1/data-protection/tenants/{tenantId}/archive-plan" : {
+    "/api/admin/v1/data-protection/domains/{domain}/archive-plan" : {
       "put" : {
-        "summary" : "Activa o quita el plan de archivo de una organización",
-        "operationId" : "adminSetTenantArchivePlan",
+        "summary" : "Activa o quita el plan de archivo de un dominio",
+        "operationId" : "adminSetDomainArchivePlan",
         "parameters" : [ {
-          "name" : "tenantId",
+          "name" : "domain",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "$ref" : "#/components/schemas/UUID"
+            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -556,7 +565,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TenantArchivePlan"
+                  "$ref" : "#/components/schemas/DomainArchivePlan"
                 }
               }
             }
@@ -588,22 +597,22 @@
             }
           }
         },
-        "tags" : [ "Tenant Lifecycle Admin Resource" ],
+        "tags" : [ "Domain Lifecycle Admin Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
       }
     },
-    "/api/admin/v1/data-protection/tenants/{tenantId}/audit-hold" : {
+    "/api/admin/v1/data-protection/domains/{domain}/audit-hold" : {
       "put" : {
-        "summary" : "Activa o quita la retención por fiscalización de una organización",
-        "operationId" : "adminSetTenantAuditHold",
+        "summary" : "Activa o quita la retención por fiscalización de un dominio",
+        "operationId" : "adminSetDomainAuditHold",
         "parameters" : [ {
-          "name" : "tenantId",
+          "name" : "domain",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "$ref" : "#/components/schemas/UUID"
+            "type" : "string"
           }
         } ],
         "requestBody" : {
@@ -622,7 +631,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TenantAuditHold"
+                  "$ref" : "#/components/schemas/DomainAuditHold"
                 }
               }
             }
@@ -654,22 +663,22 @@
             }
           }
         },
-        "tags" : [ "Tenant Lifecycle Admin Resource" ],
+        "tags" : [ "Domain Lifecycle Admin Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
       }
     },
-    "/api/admin/v1/data-protection/tenants/{tenantId}/exit/cancel" : {
+    "/api/admin/v1/data-protection/domains/{domain}/exit/cancel" : {
       "post" : {
-        "summary" : "Cancela la salida de una organización antes de que se borren sus datos",
-        "operationId" : "adminCancelTenantExit",
+        "summary" : "Cancela la salida de un dominio antes de que se borren sus datos",
+        "operationId" : "adminCancelDomainExit",
         "parameters" : [ {
-          "name" : "tenantId",
+          "name" : "domain",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "$ref" : "#/components/schemas/UUID"
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -678,7 +687,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TenantStatus"
+                  "$ref" : "#/components/schemas/DomainStatus"
                 }
               }
             }
@@ -707,7 +716,7 @@
             }
           }
         },
-        "tags" : [ "Tenant Lifecycle Admin Resource" ],
+        "tags" : [ "Domain Lifecycle Admin Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
@@ -715,7 +724,7 @@
     },
     "/api/admin/v1/documents/{id}/hold" : {
       "post" : {
-        "summary" : "Retiene un documento de cualquier organización",
+        "summary" : "Retiene un documento de cualquier dominio",
         "operationId" : "adminHoldDocument",
         "parameters" : [ {
           "name" : "id",
@@ -821,7 +830,7 @@
     },
     "/api/admin/v1/documents/{id}/retry" : {
       "post" : {
-        "summary" : "Reintenta un documento de cualquier organización",
+        "summary" : "Reintenta un documento de cualquier dominio",
         "operationId" : "adminRetryDocument",
         "parameters" : [ {
           "name" : "id",
@@ -841,6 +850,539 @@
                 }
               }
             }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains" : {
+      "get" : {
+        "summary" : "Dominios de la plataforma, los más nuevos primero (filtro por nombre, descripción o id)",
+        "operationId" : "adminListDomains",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageAdminDomain"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains/{domain}" : {
+      "get" : {
+        "summary" : "Un dominio de la plataforma",
+        "operationId" : "adminGetDomain",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminDomain"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains/{domain}/companies" : {
+      "get" : {
+        "summary" : "Empresas de un dominio (queda auditado)",
+        "operationId" : "adminListDomainCompanies",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/AdminCompany"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains/{domain}/companies/{companyId}/hold" : {
+      "post" : {
+        "summary" : "Pausa los envíos a SUNAT de una empresa",
+        "operationId" : "adminHoldCompanySending",
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanySending"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains/{domain}/companies/{companyId}/release" : {
+      "post" : {
+        "summary" : "Reanuda los envíos a SUNAT de una empresa",
+        "operationId" : "adminReleaseCompanySending",
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanySending"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains/{domain}/email-suppressions" : {
+      "post" : {
+        "summary" : "Suprime un correo de un dominio (rebote o queja)",
+        "operationId" : "adminSuppressEmail",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailSuppression"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/EmailSuppression"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains/{domain}/hold" : {
+      "post" : {
+        "summary" : "Pausa los envíos a SUNAT de un dominio",
+        "operationId" : "adminHoldDomainSending",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DomainSending"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains/{domain}/release" : {
+      "post" : {
+        "summary" : "Reanuda los envíos a SUNAT de un dominio",
+        "operationId" : "adminReleaseDomainSending",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DomainSending"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Admin Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/admin/v1/domains/{domain}/retry" : {
+      "post" : {
+        "summary" : "Reintenta en bloque los documentos de un dominio que cumplan el filtro",
+        "operationId" : "adminRetryDomainDocuments",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BulkRetry"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Count"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
           },
           "401" : {
             "description" : "Sin token o con un token inválido (sin cuerpo)."
@@ -1147,7 +1689,7 @@
     },
     "/api/admin/v1/jobs/{id}" : {
       "get" : {
-        "summary" : "Un trabajo de cualquier organización",
+        "summary" : "Un trabajo de cualquier dominio",
         "operationId" : "adminGetJob",
         "parameters" : [ {
           "name" : "id",
@@ -1200,7 +1742,7 @@
     },
     "/api/admin/v1/jobs/{id}/cancel" : {
       "post" : {
-        "summary" : "Cancela un trabajo de cualquier organización",
+        "summary" : "Cancela un trabajo de cualquier dominio",
         "operationId" : "adminCancelJob",
         "parameters" : [ {
           "name" : "id",
@@ -2067,539 +2609,6 @@
           }
         },
         "tags" : [ "Sire Calendar Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants" : {
-      "get" : {
-        "summary" : "Organizaciones de la plataforma, las más nuevas primero (filtro por nombre o id)",
-        "operationId" : "adminListTenants",
-        "parameters" : [ {
-          "name" : "limit",
-          "in" : "query",
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }, {
-          "name" : "offset",
-          "in" : "query",
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }, {
-          "name" : "q",
-          "in" : "query",
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PageAdminTenant"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants/{tenantId}" : {
-      "get" : {
-        "summary" : "Una organización de la plataforma",
-        "operationId" : "adminGetTenant",
-        "parameters" : [ {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AdminTenant"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants/{tenantId}/companies" : {
-      "get" : {
-        "summary" : "Empresas de una organización (queda auditado)",
-        "operationId" : "adminListTenantCompanies",
-        "parameters" : [ {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/AdminCompany"
-                  }
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants/{tenantId}/companies/{companyId}/hold" : {
-      "post" : {
-        "summary" : "Pausa los envíos a SUNAT de una empresa",
-        "operationId" : "adminHoldCompanySending",
-        "parameters" : [ {
-          "name" : "companyId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        }, {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CompanySending"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants/{tenantId}/companies/{companyId}/release" : {
-      "post" : {
-        "summary" : "Reanuda los envíos a SUNAT de una empresa",
-        "operationId" : "adminReleaseCompanySending",
-        "parameters" : [ {
-          "name" : "companyId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        }, {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/CompanySending"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants/{tenantId}/email-suppressions" : {
-      "post" : {
-        "summary" : "Suprime un correo de una organización (rebote o queja)",
-        "operationId" : "adminSuppressEmail",
-        "parameters" : [ {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/EmailSuppression"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/EmailSuppression"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants/{tenantId}/hold" : {
-      "post" : {
-        "summary" : "Pausa los envíos a SUNAT de una organización",
-        "operationId" : "adminHoldTenantSending",
-        "parameters" : [ {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TenantSending"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants/{tenantId}/release" : {
-      "post" : {
-        "summary" : "Reanuda los envíos a SUNAT de una organización",
-        "operationId" : "adminReleaseTenantSending",
-        "parameters" : [ {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/TenantSending"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/tenants/{tenantId}/retry" : {
-      "post" : {
-        "summary" : "Reintenta en bloque los documentos de una organización que cumplan el filtro",
-        "operationId" : "adminRetryTenantDocuments",
-        "parameters" : [ {
-          "name" : "tenantId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/BulkRetry"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/Count"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Admin Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]

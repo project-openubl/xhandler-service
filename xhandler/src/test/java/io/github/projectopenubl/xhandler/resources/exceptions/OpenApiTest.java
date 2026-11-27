@@ -96,9 +96,9 @@ class OpenApiTest {
     @Test
     void raw_responses_document_their_real_status_and_body() {
         // 201 with a body, and no default 200 left behind
-        JsonNode createTenant = operation("createTenant").get("responses");
-        assertEquals("#/components/schemas/TenantView", createTenant.at("/201/content/application~1json/schema/$ref").asString());
-        assertFalse(createTenant.has("200"), "createTenant: " + createTenant);
+        JsonNode createDomain = operation("createDomain").get("responses");
+        assertEquals("#/components/schemas/Domain", createDomain.at("/201/content/application~1json/schema/$ref").asString());
+        assertFalse(createDomain.has("200"), "createDomain: " + createDomain);
         // 202 plus the job's body
         JsonNode createReport = operation("createReport").get("responses");
         assertEquals("#/components/schemas/ReportView", createReport.at("/202/content/application~1json/schema/$ref").asString());
@@ -134,7 +134,7 @@ class OpenApiTest {
                 Map.entry("revokePseAuthorization", "RevokedView"),
                 Map.entry("getNotificationSettings", "NotificationSettings"),
                 Map.entry("updateNotificationSettings", "NotificationSettings"),
-                Map.entry("exitTenant", "ExitView"),
+                Map.entry("exitDomain", "ExitView"),
                 Map.entry("updateMember", "MemberView"),
                 Map.entry("updateSeries", "SeriesView"));
         expected.forEach((id, schema) -> assertEquals("#/components/schemas/" + schema,

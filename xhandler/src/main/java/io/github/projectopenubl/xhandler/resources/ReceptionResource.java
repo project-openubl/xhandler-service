@@ -14,8 +14,8 @@ import io.github.projectopenubl.xhandler.xml.Engine;
 import io.github.projectopenubl.xhandler.xml.EngineModels;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 
 import tools.jackson.databind.json.JsonMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -52,7 +52,7 @@ import tools.jackson.core.JacksonException;
  * Its validity is checked with SUNAT, now if possible and again by a job while unknown. Kept for
  * the purchases side of SIRE.
  */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}/receptions")
+@Path("/api/v1/domains/{domain}/companies/{companyId}/receptions")
 public class ReceptionResource {
 
     private final CompanyManager companyManager;
@@ -61,14 +61,14 @@ public class ReceptionResource {
     static final int MAX_XML = 5 * 1024 * 1024;
     static final int MAX_ATTACHMENT = 10 * 1024 * 1024;
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final Engine engine;
     private final FileStore files;
     private final ReceptionProvider receptionProvider;
     private final AuditManager auditor;
     private final ReceptionValidity validity;
 
-    public ReceptionResource(TenantAccess access, Engine engine, FileStore files, ReceptionProvider receptionProvider, AuditManager auditor, ReceptionValidity validity, CompanyManager companyManager) {
+    public ReceptionResource(DomainAccess access, Engine engine, FileStore files, ReceptionProvider receptionProvider, AuditManager auditor, ReceptionValidity validity, CompanyManager companyManager) {
         this.companyManager = companyManager;
         this.access = access;
         this.engine = engine;
@@ -83,14 +83,15 @@ public class ReceptionResource {
     @Operation(operationId = "receiveDocument")
     @POST
     @Consumes(MediaType.MULTIPART_FORM_DATA)
-    public Response receive(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @RestForm("xml") FileUpload xml,
+    public Response receive(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @RestForm("xml") FileUpload xml,
             @RestForm("pdf") FileUpload pdf, @RestForm("cdr") FileUpload cdr) throws IOException {
+        UUID domainId = access.idOf(domainName);
         if (xml == null) {
             throw ApiException.invalid("invalid_request", "Envíe el XML del comprobante (campo xml).", null);
         }
         // Authorize before reading uploads or making the engine parse them
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enter(tenantId, Role.OPERATOR);
+            access.enter(domainId, Role.OPERATOR);
             companyManager.getCompany(companyId);
         });
         byte[] xmlBytes = read(xml, MAX_XML, "El XML");
@@ -101,7 +102,7 @@ public class ReceptionResource {
             throw ApiException.invalid("invalid_document", "El XML no es un comprobante.", null);
         }
         UUID id = QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+            DomainScope scope = access.enter(domainId, Role.OPERATOR);
             CompanyModel company = companyManager.getCompany(companyId);
             if (!"6".equals(identity.customerTipo()) || !company.getRuc().equals(identity.customerNumero())) {
                 throw ApiException.invalid("invalid_document", "El comprobante no está emitido a la empresa (RUC del adquirente).", null);
@@ -109,10 +110,10 @@ public class ReceptionResource {
             UUID receptionId = Ids.newId();
             try {
                 String amounts = amountsJson(identity);
-                String xmlRef = files.put(tenantId, xmlBytes).key();
-                String pdfRef = pdfBytes == null ? null : files.put(tenantId, pdfBytes).key();
-                String cdrRef = cdrBytes == null ? null : files.put(tenantId, cdrBytes).key();
-                receptionProvider.addReception(new ReceptionProvider.NewReception(receptionId, tenantId, companyId, identity.ruc(),
+                String xmlRef = files.put(domainId, xmlBytes).key();
+                String pdfRef = pdfBytes == null ? null : files.put(domainId, pdfBytes).key();
+                String cdrRef = cdrBytes == null ? null : files.put(domainId, cdrBytes).key();
+                receptionProvider.addReception(new ReceptionProvider.NewReception(receptionId, domainId, companyId, identity.ruc(),
                         identity.tipoComprobante(), identity.serie(), identity.numero(),
                         identity.fechaEmision() == null ? null : LocalDate.parse(identity.fechaEmision()), identity.moneda(),
                         identity.total() == null ? null : new BigDecimal(identity.total()), identity.digestValue(), xmlRef, pdfRef, cdrRef,
@@ -128,13 +129,13 @@ public class ReceptionResource {
             return receptionId;
         });
         try {
-            validity.check(tenantId, id);
+            validity.check(domainId, id);
         } catch (RuntimeException e) {
             // The reception is stored; the validity job checks it later
             org.jboss.logging.Logger.getLogger(ReceptionResource.class).warnf("validity check of reception %s failed: %s", id, e.toString());
         }
         return Response.status(201).entity(QuarkusTransaction.requiringNew().call(() -> {
-            access.enter(tenantId, Role.OPERATOR);
+            access.enter(domainId, Role.OPERATOR);
             return find(id);
         })).build();
     }
@@ -142,10 +143,11 @@ public class ReceptionResource {
     @Operation(operationId = "listReceptions")
     @GET
     @Transactional
-    public PageRepresentation<ReceptionRepresentation> list(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public PageRepresentation<ReceptionRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @QueryParam("from") LocalDate from, @QueryParam("to") LocalDate to, @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
-        access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -157,9 +159,10 @@ public class ReceptionResource {
     @GET
     @Path("/{receptionId}")
     @Transactional
-    public ReceptionRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public ReceptionRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("receptionId") UUID receptionId) {
-        access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         companyManager.getCompany(companyId);
         if (!receptionProvider.existsReception(receptionId, companyId)) {
             throw ApiException.notFound();
@@ -176,9 +179,10 @@ public class ReceptionResource {
     @GET
     @Path("/{receptionId}/files/{kind}")
     @Transactional
-    public Response file(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("receptionId") UUID receptionId,
+    public Response file(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("receptionId") UUID receptionId,
             @PathParam("kind") String kind) {
-        TenantScope scope = access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.VIEWER);
         if (!List.of("xml", "pdf", "cdr").contains(kind)) {
             throw ApiException.notFound();
         }

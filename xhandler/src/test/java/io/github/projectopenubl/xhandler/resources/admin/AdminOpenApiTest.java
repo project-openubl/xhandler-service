@@ -32,7 +32,7 @@ class AdminOpenApiTest {
 
     /** Every resource of the admin API; a new one must be added here and carry the admin profile. */
     private static final List<Class<?>> ADMIN_RESOURCES = List.of(AdminResource.class, PseAdminResource.class,
-            SireCalendarAdminResource.class, TenantLifecycleAdminResource.class);
+            SireCalendarAdminResource.class, DomainLifecycleAdminResource.class);
 
     private static final Set<String> METHODS = Set.of("get", "put", "post", "delete");
 
@@ -69,7 +69,7 @@ class AdminOpenApiTest {
 
         published.get("paths").propertyNames().iterator().forEachRemaining(
                 path -> assertFalse(path.startsWith("/api/admin/"), "the admin API stays out of the public document: " + path));
-        assertFalse(published.at("/components/schemas").has("AdminTenant"), "admin schemas stay out of the public document");
+        assertFalse(published.at("/components/schemas").has("AdminDomain"), "admin schemas stay out of the public document");
     }
 
     @Test

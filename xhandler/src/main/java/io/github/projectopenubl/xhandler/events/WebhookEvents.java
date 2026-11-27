@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Turns domain events into webhook deliveries (DESIGN.md §12), in the transaction that caused them
+ * Turns document events into webhook deliveries (DESIGN.md §12), in the transaction that caused them
  * (an outbox: nothing is delivered for a rolled-back change). Payloads are CloudEvents 1.0 with a
  * versioned {@code dataschema}.
  */
@@ -49,17 +49,17 @@ public class WebhookEvents {
         if (type == null) {
             return;
         }
-        publish(d.getTenantId(), type, "xh:document:" + d.getId(), DOCUMENT_SCHEMA, documentData(d));
+        publish(d.getDomainId(), type, "xh:document:" + d.getId(), DOCUMENT_SCHEMA, documentData(d));
         if ("rejected".equals(d.getStatus()) && d.getDeliveredAt() != null) {
             // A document the buyer already has was rejected: warn (§9.3)
-            publish(d.getTenantId(), "document.rejected_after_delivery", "xh:document:" + d.getId(), DOCUMENT_SCHEMA, documentData(d));
+            publish(d.getDomainId(), "document.rejected_after_delivery", "xh:document:" + d.getId(), DOCUMENT_SCHEMA, documentData(d));
         }
     }
 
-    /** Queues an event for every active subscription of the tenant that wants it. */
+    /** Queues an event for every active subscription of the domain that wants it. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public int publish(UUID tenantId, String type, String subject, String dataSchema, Map<String, Object> data) {
-        List<WebhookSubscriptionModel> subscriptions = webhookSubscriptionProvider.getActiveWebhookSubscriptions(tenantId);
+    public int publish(UUID domainId, String type, String subject, String dataSchema, Map<String, Object> data) {
+        List<WebhookSubscriptionModel> subscriptions = webhookSubscriptionProvider.getActiveWebhookSubscriptions(domainId);
         UUID eventId = Ids.newId();
         Instant now = Instant.now();
         Map<String, Object> event = new LinkedHashMap<>();
@@ -78,7 +78,7 @@ public class WebhookEvents {
                 continue;
             }
             WebhookDeliveryModel delivery = webhookDeliveryProvider.newWebhookDelivery(Ids.newId());
-            delivery.setTenantId(tenantId);
+            delivery.setDomainId(domainId);
             delivery.setSubscriptionId(subscription.getId());
             delivery.setEventId(eventId);
             delivery.setEventType(type);

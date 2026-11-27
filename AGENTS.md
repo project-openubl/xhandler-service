@@ -28,7 +28,7 @@ every rule whose `globs` match.
 ## Layout
 
 ```
-xhandler/   multi-tenant document service
+xhandler/   multi-tenant document service (tenants are domains)
   src/        Quarkus app (Java 25, pom.xml beside it): everything but the SUNAT documents
   engine/     Rust sidecar on xhandler-rust: build, sign, send; also the SUNAT fake
   sdk/        clients generated from the OpenAPI document
@@ -105,10 +105,12 @@ Code in `xhandler/src` lives under `io.github.projectopenubl.xhandler`, layered 
   JSON is snake_case.
 - Java: Google Java Style, records for data between components, stateless CDI beans; entities
   and sessions never cross threads. Concurrency rules (§10.8) apply to jobs, documents, numbering.
-- **Tenancy (§6)**: every `@Transactional` method on tenant data calls
-  `TenantAccess.enter(tenantId, minimumRole)` first. PostgreSQL row-level security isolates
-  tenants; the app runs as `xhandler_app`, never as owner or superuser. Cross-tenant lookups
-  are `SECURITY DEFINER` functions in migrations. Foreign and unknown tenants are both 404.
+- **Domains (§6)**, the tenants, as in pulpcore: paths name them (`/api/v1/domains/{domain}/…`,
+  a slug that can be renamed); everything below the resource works on the `uuid`. Every
+  `@Transactional` method on domain data calls `DomainAccess.enter(domain, minimumRole)` first
+  (or `access.idOf(domain)`, then `enter(domainId, …)`). PostgreSQL row-level security isolates
+  domains; the app runs as `xhandler_app`, never as owner or superuser. Cross-domain lookups
+  are `SECURITY DEFINER` functions in migrations. Foreign and unknown domains are both 404.
 - **Secrets**: private keys only through `KeyVault`, secrets only through
   `CredentialManager`/`SecretBox`; never log or return them; reads are audited (`AuditManager`:
   log lines on `xhandler.audit`, no table).

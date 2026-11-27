@@ -9,9 +9,9 @@ public interface DocumentEventModel extends Model {
 
     void setAt(Instant at);
 
-    UUID getTenantId();
+    UUID getDomainId();
 
-    void setTenantId(UUID tenantId);
+    void setDomainId(UUID domainId);
 
     UUID getDocumentId();
 

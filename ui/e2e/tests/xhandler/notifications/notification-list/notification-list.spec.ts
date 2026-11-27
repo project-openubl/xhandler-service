@@ -1,15 +1,15 @@
 import { expect, test } from "@support/fixtures";
-import { NotificationsPage } from "@support/pom/tenantAdminPages";
+import { NotificationsPage } from "@support/pom/domainAdminPages";
 
 test("lists notifications and keeps the unread filter in the URL", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const notifications = new NotificationsPage(page);
-  await notifications.goto(tenantId!);
+  await notifications.goto(domain!);
   await notifications.expectLoaded();
 
   await page.getByText("Solo no leídas").click();

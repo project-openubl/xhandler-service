@@ -53,17 +53,19 @@ export const AddSenderDomainModal: React.FC<IAddSenderDomainModalProps> = ({
   });
 
   const addDomain = useSenderDomainAddMutation({
-    onSuccess: (domain) =>
+    onSuccess: (senderDomain) =>
       addNotification({
         variant: "success",
-        title: `Se agregó el dominio ${domain.domain ?? ""}`.trim(),
-        description: "Publica el registro TXT y luego verifica el dominio.",
+        title:
+          `Se agregó el dominio de correo ${senderDomain.domain ?? ""}`.trim(),
+        description:
+          "Publica el registro TXT y luego verifica el dominio de correo.",
       }),
     onError: (error) =>
       setSubmitError(
         getMutationErrorMessage({
           error,
-          fallback: "No se pudo agregar el dominio",
+          fallback: "No se pudo agregar el dominio de correo",
         }),
       ),
   });
@@ -78,7 +80,7 @@ export const AddSenderDomainModal: React.FC<IAddSenderDomainModalProps> = ({
 
   return (
     <Modal isOpen variant="small" onClose={onClose} aria-labelledby={titleId}>
-      <ModalHeader title="Nuevo dominio remitente" labelId={titleId} />
+      <ModalHeader title="Nuevo dominio de correo" labelId={titleId} />
       <ModalBody>
         <Form id={formId} onSubmit={handleSubmit(onSubmit)}>
           <FormSubmitError error={submitError} />
@@ -87,7 +89,7 @@ export const AddSenderDomainModal: React.FC<IAddSenderDomainModalProps> = ({
             name="domain"
             render={({ field }) => (
               <FormGroup
-                label="Dominio"
+                label="Dominio de correo"
                 isRequired
                 fieldId={`${formId}-domain`}
               >
@@ -107,8 +109,8 @@ export const AddSenderDomainModal: React.FC<IAddSenderDomainModalProps> = ({
                       </HelperTextItem>
                     ) : (
                       <HelperTextItem>
-                        Con el dominio verificado, los correos salen con la
-                        dirección de la empresa.
+                        Con el dominio de correo verificado, los correos salen
+                        con la dirección de la empresa.
                       </HelperTextItem>
                     )}
                   </HelperText>

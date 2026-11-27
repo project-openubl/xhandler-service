@@ -20,8 +20,8 @@ import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.managers.RegisterManager;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -45,7 +45,7 @@ import tools.jackson.core.JacksonException;
  * §11.7): request SUNAT's proposal, see its reconciliation with the stored documents, submit the
  * replacement. SUNAT is called by jobs; these endpoints answer {@code 202}.
  */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}/sire")
+@Path("/api/v1/domains/{domain}/companies/{companyId}/sire")
 public class SireResource {
 
     private final CompanyManager companyManager;
@@ -60,14 +60,14 @@ public class SireResource {
 
     private static final ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final Jobs jobs;
     private final SireProvider sireProvider;
     private final FileStore files;
     private final AuditManager auditor;
     private final RegisterManager registers;
 
-    public SireResource(TenantAccess access, Jobs jobs, SireProvider sireProvider, FileStore files, AuditManager auditor, RegisterManager registers,
+    public SireResource(DomainAccess access, Jobs jobs, SireProvider sireProvider, FileStore files, AuditManager auditor, RegisterManager registers,
             CompanyManager companyManager) {
         this.companyManager = companyManager;
         this.registers = registers;
@@ -92,15 +92,16 @@ public class SireResource {
     @POST
     @Path("/{book}/{period}/proposal")
     @Transactional
-    public Response requestProposal(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public Response requestProposal(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("book") String book, @PathParam("period") String period) {
+        UUID domainId = access.idOf(domainName);
         check(book, period);
-        TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Role.OPERATOR);
         CompanyModel company = companyManager.getCompany(companyId);
         if ("beta".equals(company.getSunatEnv())) {
             throw ApiException.conflict("sire_not_available", "SUNAT no tiene ambiente de pruebas para SIRE.");
         }
-        int created = sireProvider.addPeriod(Ids.newId(), tenantId, companyId, company.getSunatEnv(), book, period, scope.actor().auditName());
+        int created = sireProvider.addPeriod(Ids.newId(), domainId, companyId, company.getSunatEnv(), book, period, scope.actor().auditName());
         SireProvider.PeriodState existing = sireProvider.getPeriodStateForUpdate(companyId, company.getSunatEnv(), book, period);
         UUID id = existing.id();
         if (created == 0) {
@@ -132,10 +133,11 @@ public class SireResource {
     @POST
     @Path("/{book}/{period}/replace")
     @Transactional
-    public Response replace(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("book") String book,
+    public Response replace(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("book") String book,
             @PathParam("period") String period, ReplaceRequestRepresentation request) {
+        UUID domainId = access.idOf(domainName);
         check(book, period);
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         CompanyModel company = companyManager.getCompany(companyId);
         UUID id = find(companyId, company.getSunatEnv(), book, period);
         boolean acknowledge = request != null && Boolean.TRUE.equals(request.acknowledgeDifferences());
@@ -182,10 +184,11 @@ public class SireResource {
     @GET
     @Path("/{book}/{period}")
     @Transactional
-    public SirePeriodRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("book") String book,
+    public SirePeriodRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("book") String book,
             @PathParam("period") String period) {
+        UUID domainId = access.idOf(domainName);
         check(book, period);
-        access.enter(tenantId, Role.VIEWER);
+        access.enter(domainId, Role.VIEWER);
         CompanyModel company = companyManager.getCompany(companyId);
         return view(find(companyId, company.getSunatEnv(), book, period));
     }
@@ -194,13 +197,14 @@ public class SireResource {
     @Operation(operationId = "listSirePeriods")
     @GET
     @Transactional
-    public PageRepresentation<SirePeriodSummaryRepresentation> list(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public PageRepresentation<SirePeriodSummaryRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Schema(description = "rvie (ventas) o rce (compras); sin filtro, ambos.") @QueryParam("book") String book,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+        UUID domainId = access.idOf(domainName);
         if (book != null && !"rvie".equals(book) && !"rce".equals(book)) {
             throw ApiException.invalid("invalid_request", "book debe ser rvie o rce.", "book");
         }
-        access.enter(tenantId, Role.VIEWER);
+        access.enter(domainId, Role.VIEWER);
         CompanyModel company = companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -217,10 +221,11 @@ public class SireResource {
     @GET
     @Path("/{book}/{period}/files/{kind}")
     @Transactional
-    public Response file(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("book") String book,
+    public Response file(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("book") String book,
             @PathParam("period") String period, @PathParam("kind") String kind) {
+        UUID domainId = access.idOf(domainName);
         check(book, period);
-        TenantScope scope = access.enter(tenantId, Role.VIEWER);
+        DomainScope scope = access.enter(domainId, Role.VIEWER);
         CompanyModel company = companyManager.getCompany(companyId);
         UUID id = find(companyId, company.getSunatEnv(), book, period);
         Optional<String> ref = switch (kind) {

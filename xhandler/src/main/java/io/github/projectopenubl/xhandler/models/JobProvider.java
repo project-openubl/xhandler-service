@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Storage of {@link JobModel}s; every method joins the caller's transaction, which entered the tenant. */
+/** Storage of {@link JobModel}s; every method joins the caller's transaction, which entered the domain. */
 public interface JobProvider {
 
     /** Creates a job with {@code id}: {@code init} sets its fields before it is persisted. */
@@ -36,7 +36,7 @@ public interface JobProvider {
     List<JobModel> getJobs(String state, String name, int offset, int limit);
 
     /** Asks a job to stop (one conditional update); returns its new state, or null. */
-    String cancelTenantJob(UUID jobId);
+    String cancelDomainJob(UUID jobId);
 
     long countActiveJobs(String endpoint);
 }

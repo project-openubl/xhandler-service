@@ -24,7 +24,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 public class AccessLinkManager {
 
     /** A link resolved to its document. */
-    public record Resolved(UUID tenantId, UUID documentId) {}
+    public record Resolved(UUID domainId, UUID documentId) {}
 
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -41,13 +41,13 @@ public class AccessLinkManager {
         this.validity = validity;
     }
 
-    /** Creates a link; the token is only ever returned here. Runs with the document's tenant open. */
+    /** Creates a link; the token is only ever returned here. Runs with the document's domain open. */
     @Transactional(Transactional.TxType.MANDATORY)
     public String create(DocumentModel document) {
         byte[] raw = new byte[16];
         RANDOM.nextBytes(raw);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(raw);
-        accessLinkProvider.addAccessLink(Ids.newId(), document.getTenantId(), document.getId(), hash(token), Instant.now().plus(validity));
+        accessLinkProvider.addAccessLink(Ids.newId(), document.getDomainId(), document.getId(), hash(token), Instant.now().plus(validity));
         return token;
     }
 
@@ -59,13 +59,13 @@ public class AccessLinkManager {
         return publicBaseUrl + "/p/documentos/" + token;
     }
 
-    /** The document a token opens, if valid (cross-tenant lookup through a SECURITY DEFINER function). */
+    /** The document a token opens, if valid (cross-domain lookup through a SECURITY DEFINER function). */
     @Transactional(Transactional.TxType.MANDATORY)
     public Optional<Resolved> resolve(String token) {
         if (token == null || !token.matches("[A-Za-z0-9_-]{22}")) {
             return Optional.empty();
         }
-        return accessLinkProvider.getLinkedDocument(hash(token)).map(r -> new Resolved(r.tenantId(), r.documentId()));
+        return accessLinkProvider.getLinkedDocument(hash(token)).map(r -> new Resolved(r.domainId(), r.documentId()));
     }
 
     static String hash(String token) {

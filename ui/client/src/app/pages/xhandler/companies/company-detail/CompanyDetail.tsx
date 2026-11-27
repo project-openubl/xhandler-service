@@ -28,10 +28,10 @@ import { DocumentTitle } from "@app/components/DocumentTitle";
 import { GatedButton } from "@app/components/GatedButton";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentTab } from "@app/hooks/usePersistentTab";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   useCompanyVerifyMutation,
   useSuspenseCompanyDetailQuery,
@@ -66,11 +66,11 @@ const TAB_TITLES: Record<CompanyDetailTab, string> = {
   credenciales: "Credenciales",
 };
 
-/** One company (RUC) of the tenant in the URL: the bottom of tenant → company. */
+/** One company (RUC) of the domain in the URL: the bottom of domain → company. */
 export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { disabledProps } = useTenantRole();
+  const { disabledProps } = useDomainRole();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const title = company.razon_social || company.ruc || companyId;
   const { tab, selectTab } = usePersistentTab({
@@ -132,10 +132,10 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones">Organizaciones</Link>
+            <Link to="/dominios">Dominios</Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>

@@ -1,5 +1,5 @@
 import { expect, test } from "@support/fixtures";
-import { readFixtures } from "@support/helpers/tenants";
+import { readFixtures } from "@support/helpers/domains";
 import { ReceptionsPage } from "@support/pom/documentDataPages";
 
 test("lists a company's receptions and filters them by issue date", async ({
@@ -9,7 +9,7 @@ test("lists a company's receptions and filters them by issue date", async ({
   const fixtures = readFixtures();
   test.skip(!fixtures, "the setup prepared no company");
   const company = {
-    tenantId: fixtures!.tenantId,
+    domain: fixtures!.domain,
     companyId: fixtures!.companyId,
   };
 

@@ -28,16 +28,16 @@ import {
   DocumentStatusLabel,
 } from "@app/components/DocumentStatusLabel";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { SingleSelectFilter } from "@app/components/SingleSelectFilter";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import { DEFAULT_REFETCH_INTERVAL, RENDER_DATE_FORMAT } from "@app/constants";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   DOCUMENT_STATUSES,
   isDocumentSettling,
@@ -65,10 +65,10 @@ const STATUS_OPTIONS = DOCUMENT_STATUSES.map((status) => ({
   label: DOCUMENT_STATUS_PRESENTATION[status].label,
 }));
 
-/** The tenant's issued documents, newest first, filtered server-side (DESIGN.md §12). */
+/** The domain's issued documents, newest first, filtered server-side (DESIGN.md §12). */
 export const DocumentList: React.FC = () => {
-  const tenantId = useSelectedTenantId();
-  const { disabledProps } = useTenantRole();
+  const domain = useSelectedDomain();
+  const { disabledProps } = useDomainRole();
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [pagination, setPagination] = usePersistentState({
     ...DOCUMENT_LIST_STATE.pagination,
@@ -132,8 +132,8 @@ export const DocumentList: React.FC = () => {
       {
         cell: document.id ? (
           <Link
-            to="/organizaciones/$tenantId/documentos/$documentId"
-            params={{ tenantId, documentId: document.id }}
+            to="/dominios/$domain/documentos/$documentId"
+            params={{ domain, documentId: document.id }}
           >
             {document.serie_numero ?? document.id}
           </Link>
@@ -187,7 +187,7 @@ export const DocumentList: React.FC = () => {
     emptyState: (
       <TableEmptyState
         title="No hay comprobantes"
-        body="Los comprobantes que emitan las empresas de esta organización aparecerán aquí."
+        body="Los comprobantes que emitan las empresas de este dominio aparecerán aquí."
         isFiltered={isFiltered}
         onClearFilters={clearAllFilters}
       />
@@ -207,7 +207,7 @@ export const DocumentList: React.FC = () => {
   return (
     <>
       <DocumentTitle title="Comprobantes" />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Flex
           justifyContent={{ default: "justifyContentSpaceBetween" }}
@@ -216,8 +216,8 @@ export const DocumentList: React.FC = () => {
           <FlexItem>
             <Content component={ContentVariants.h1}>Comprobantes</Content>
             <Content component={ContentVariants.p}>
-              Los comprobantes emitidos por las empresas de esta organización y
-              su estado en SUNAT.
+              Los comprobantes emitidos por las empresas de este dominio y su
+              estado en SUNAT.
             </Content>
           </FlexItem>
           <FlexItem>

@@ -12,22 +12,22 @@ import {
 } from "@patternfly/react-core";
 
 import { DocumentTitle } from "@app/components/DocumentTitle";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { PersistentStateScopeProvider } from "@app/context/PersistentStateScope/PersistentStateScopeProvider";
 
 import { EmailSuppressionTable } from "./components/EmailSuppressionTable";
 import { SenderDomainTable } from "./components/SenderDomainTable";
 
-/** The tenant's email setup: sender domains and the addresses mail no longer goes to. */
+/** The domain's email setup: sender domains and the addresses mail no longer goes to. */
 export const EmailSettings: React.FC = () => (
   <>
     <DocumentTitle title="Correo" />
-    <TenantContextSelector />
+    <DomainContextSelector />
     <PageSection>
       <Content component={ContentVariants.h1}>Correo</Content>
       <Content component={ContentVariants.p}>
-        Los dominios con los que se envían los comprobantes por correo y las
-        direcciones a las que ya no se envía.
+        Los dominios de correo con los que se envían los comprobantes por correo
+        y las direcciones a las que ya no se envía.
       </Content>
     </PageSection>
     <PageSection>

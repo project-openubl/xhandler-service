@@ -21,9 +21,9 @@ import type { CompanyView } from "@app/client/xhandler";
 import { ControlledTextField } from "@app/components/ControlledTextField";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
-import { useTenantRole } from "@app/hooks/useTenantRole";
 import {
   PDF_FORMATS,
   useCompanySettingsMutation,
@@ -48,7 +48,7 @@ export const CompanySettingsForm: React.FC<ICompanySettingsFormProps> = ({
 }) => {
   const formId = useId();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const isReadOnly = !can("admin");
 

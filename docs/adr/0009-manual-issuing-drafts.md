@@ -16,7 +16,7 @@ data (its ADR 0001); [0001](README.md) left that open until document types neede
 
 ## Rules
 
-- [ ] **Emisión manual** lists the organization's drafts, newest first, filterable by status
+- [ ] **Emisión manual** lists the domain's drafts, newest first, filterable by status
       (borrador, emitido).
 - [ ] A new draft asks only for the company and the document type (factura, boleta de venta,
       nota de crédito, nota de débito); everything else is filled in the draft's own page.

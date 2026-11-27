@@ -16,7 +16,7 @@ import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.managers.EmitManager;
 import io.github.projectopenubl.xhandler.managers.VoidingManager;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.github.projectopenubl.xhandler.models.AdapterTokenProvider;
 import jakarta.ws.rs.HeaderParam;
@@ -52,12 +52,12 @@ public class NubefactResource {
     private final CompanyProvider companyProvider;
 
     private final AdapterTokenProvider adapterTokens;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final EmitManager emit;
     private final VoidingManager voiding;
     private final ObjectMapper json;
 
-    public NubefactResource(AdapterTokenProvider adapterTokens, TenantAccess access, EmitManager emit, VoidingManager voiding, ObjectMapper json, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentProvider documentProvider, ModelToRepresentation modelToRepresentation) {
+    public NubefactResource(AdapterTokenProvider adapterTokens, DomainAccess access, EmitManager emit, VoidingManager voiding, ObjectMapper json, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentProvider documentProvider, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.documentProvider = documentProvider;
         this.documentEventProvider = documentEventProvider;
@@ -69,7 +69,7 @@ public class NubefactResource {
         this.json = json;
     }
 
-    record Client(UUID tenantId, UUID companyId, String sunatEnv, UUID tokenId, String label) {}
+    record Client(UUID domainId, UUID companyId, String sunatEnv, UUID tokenId, String label) {}
 
     @APIResponse(responseCode = "200", description = "Respuesta con el formato de Nubefact (objeto libre).",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = JsonNode.class)))
@@ -106,7 +106,7 @@ public class NubefactResource {
         // Per company and environment: two companies (or beta and production) may share a number
         String key = "nubefact:" + client.companyId() + ":" + client.sunatEnv() + ":" + converted.tipo() + ":" + converted.serie() + ":"
                 + converted.numero();
-        EmitManager.Emitted emitted = emit.emitNumbered(client.tenantId(), client.companyId(), key,
+        EmitManager.Emitted emitted = emit.emitNumbered(client.domainId(), client.companyId(), key,
                 new EmitRequestRepresentation(converted.document(), converted.serie(), null, Map.of("adapter", "nubefact")),
                 converted.numero(), UUID.randomUUID().toString(), true);
         return Response.ok(NubefactAdapter.answer(emitted.body(), null, null, null)).build();
@@ -119,10 +119,10 @@ public class NubefactResource {
             throw ApiException.conflict("not_an_adapter_document", "El comprobante no fue emitido por la API compatible con Nubefact.");
         }
         String motivo = request.path("motivo").asString("Anulación");
-        DocumentModel voidingDocument = voiding.voidDocumentAsPlatform(client.tenantId(), UUID.fromString(view.path("id").asString()),
+        DocumentModel voidingDocument = voiding.voidDocumentAsPlatform(client.domainId(), UUID.fromString(view.path("id").asString()),
                 new VoidRequestRepresentation(motivo, true, null), UUID.randomUUID().toString());
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(client.tenantId());
+            access.enterAsPlatform(client.domainId());
             documentEventProvider.addDocumentEvent(documentProvider.getDocument(UUID.fromString(view.path("id").asString())).orElse(null), null,
                     "void requested by Nubefact token " + client.tokenId() + " (" + client.label() + ")", "token:" + client.tokenId(), null);
         });
@@ -135,7 +135,7 @@ public class NubefactResource {
         String serie = request.path("serie").asString();
         long numero = request.path("numero").asLong();
         return QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(client.tenantId());
+            access.enterAsPlatform(client.domainId());
             List<DocumentModel> found = documentProvider.getDocumentsByNumber(client.companyId(), client.sunatEnv(), tipo, serie, numero);
             if (found.isEmpty()) {
                 throw ApiException.notFound();
@@ -160,10 +160,10 @@ public class NubefactResource {
             if (row == null || !companyId.equals(row.companyId())) {
                 throw new ApiException(401, "unauthorized", "Token inválido.");
             }
-            UUID tenant = row.tenantId();
-            access.enterAsPlatform(tenant);
+            UUID domain = row.domainId();
+            access.enterAsPlatform(domain);
             CompanyModel company = companyProvider.getCompany(companyId).orElse(null);
-            return new Client(tenant, companyId, company.getSunatEnv(), row.tokenId(), row.label());
+            return new Client(domain, companyId, company.getSunatEnv(), row.tokenId(), row.label());
         });
     }
 }
