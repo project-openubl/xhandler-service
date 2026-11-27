@@ -86,7 +86,8 @@ in dev mode both apps share one Keycloak from Dev Services (CONTRIBUTING.md).
 - **SUNAT**: tests and scripts use beta or the fake, never production.
 - **Services share nothing but their APIs**: each keeps its database, migrations and conventions.
 - **Migrations**: never edit an applied one, add a new one. "Applied" includes your local test
-  database (Dev Services reuse it).
+  database (Dev Services reuse it). xhandler's migrations were squashed into `V1__baseline.sql`
+  before the first deployment; a database migrated before that is reset (CONTRIBUTING.md).
 - **Commits**: Conventional Commits, scoped when useful (`feat(ui):`, `fix(operator):`, `ci:`).
 - Java in `searchpe/` carries the `tools/copyright.txt` header (`mvn license:format`).
 
