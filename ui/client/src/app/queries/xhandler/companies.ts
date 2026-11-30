@@ -9,10 +9,13 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  activateCompany,
   changeCompanyEnvironment,
   type CompanyView,
   type CreateCompany,
   createCompany,
+  deactivateCompany,
+  deleteCompany,
   getCompany,
   listCompanies,
   type ListCompaniesData,
@@ -238,3 +241,64 @@ export const useCompanyVerifyMutation = (
       ).data,
     options,
   });
+
+/** `POST …/deactivate` (admin): the company stops issuing; its documents stay. */
+export const useCompanyDeactivateMutation = (
+  companyId: string,
+  options?: IMutationCallbacks<CompanyView, void, XhandlerAxiosError>,
+) =>
+  useCompanyWrite<void>({
+    request: async ({ domain }) =>
+      (
+        await deactivateCompany({
+          path: { domain, companyId },
+          throwOnError: true,
+        })
+      ).data,
+    options,
+  });
+
+/** `POST …/activate` (admin): issues again; `409 ruc_claimed` if its RUC was verified elsewhere. */
+export const useCompanyActivateMutation = (
+  companyId: string,
+  options?: IMutationCallbacks<CompanyView, void, XhandlerAxiosError>,
+) =>
+  useCompanyWrite<void>({
+    request: async ({ domain }) =>
+      (
+        await activateCompany({
+          path: { domain, companyId },
+          throwOnError: true,
+        })
+      ).data,
+    options,
+  });
+
+/**
+ * `DELETE …/companies/{id}` (`delete_company`): `204`, or `409 company_has_documents` when it
+ * issued or received documents (deactivate it instead).
+ */
+export const useCompanyDeleteMutation = (
+  options?: IMutationCallbacks<void, CompanyView, XhandlerAxiosError>,
+) => {
+  const domain = useSelectedDomain();
+  const queryClient = useQueryClient();
+  return useMutation<void, XhandlerAxiosError, CompanyView>({
+    mutationFn: async (company) => {
+      await deleteCompany({
+        path: { domain, companyId: company.id ?? "" },
+        throwOnError: true,
+      });
+    },
+    onSuccess: async (data, company) => {
+      queryClient.removeQueries({
+        queryKey: companyKeys.detail(domain, company.id ?? ""),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: companyKeys.list(domain),
+      });
+      await options?.onSuccess?.(data, company);
+    },
+    onError: options?.onError,
+  });
+};

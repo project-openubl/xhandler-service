@@ -84,6 +84,16 @@ public class JpaCompanyProvider implements CompanyProvider {
     }
 
     @Override
+    public boolean hasTaxRecords(UUID companyId) {
+        Object exists = repository.getEntityManager()
+                .createNativeQuery("SELECT EXISTS (SELECT 1 FROM xhandler.document WHERE company_id = :c)"
+                        + " OR EXISTS (SELECT 1 FROM xhandler.reception WHERE company_id = :c)")
+                .setParameter("c", companyId)
+                .getSingleResult();
+        return (Boolean) exists;
+    }
+
+    @Override
     public int countRecentFailedVerifications(String ruc) {
         Object failures = repository.getEntityManager()
                 .createNativeQuery("SELECT xhandler.recent_failed_verifications(:ruc, interval '1 hour')")

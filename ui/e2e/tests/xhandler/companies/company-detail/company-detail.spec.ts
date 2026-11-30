@@ -1,4 +1,5 @@
 import { expect, test } from "@support/fixtures";
+import { randomRuc } from "@support/pom/domainAdminPages";
 
 test("an unknown company is a 404 page", async ({ page, domainsPage }) => {
   const domain = await domainsPage.firstDomain();
@@ -100,4 +101,47 @@ test("creates a series, moves its next number forward and deactivates it", async
   await row.getByRole("button", { name: /acciones|kebab/i }).click();
   await page.getByRole("menuitem", { name: "Activar" }).click();
   await expect(row).not.toContainText("Inactiva");
+});
+
+test("deactivates, reactivates and deletes a company without documents", async ({
+  page,
+  domainsPage,
+}) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
+
+  // A company of its own, so the shared one keeps working for the other specs.
+  const ruc = randomRuc();
+  await page.goto(`/dominios/${domain}/empresas/nueva`);
+  await page.getByRole("textbox", { name: "RUC" }).fill(ruc);
+  await page
+    .getByRole("textbox", { name: "Razón social" })
+    .fill(`E2E ${ruc} SAC`);
+  await page.getByRole("button", { name: "Registrar empresa" }).click();
+  const refused = page.getByText("No se pudo registrar la empresa");
+  const detail = page.getByLabel("Datos de la empresa");
+  await expect(refused.or(detail)).toBeVisible();
+  test.skip(
+    await refused.isVisible(),
+    "the domain reached its unverified-company limit",
+  );
+
+  await page.getByRole("button", { name: "Acciones" }).click();
+  await page.getByRole("menuitem", { name: "Desactivar" }).click();
+  await page.getByRole("button", { name: "Desactivar", exact: true }).click();
+  await expect(detail).toContainText("Desactivada");
+
+  await page.getByRole("button", { name: "Acciones" }).click();
+  await page.getByRole("menuitem", { name: "Reactivar" }).click();
+  await expect(detail).not.toContainText("Desactivada");
+
+  // Deleting asks for the RUC typed.
+  await page.getByRole("button", { name: "Acciones" }).click();
+  await page.getByRole("menuitem", { name: "Eliminar" }).click();
+  const confirm = page.getByRole("button", { name: "Eliminar", exact: true });
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("dialog").getByRole("textbox").fill(ruc);
+  await confirm.click();
+  await expect(page).toHaveURL(new RegExp(`/dominios/${domain}/empresas$`));
+  await expect(page.getByRole("link", { name: ruc })).toHaveCount(0);
 });

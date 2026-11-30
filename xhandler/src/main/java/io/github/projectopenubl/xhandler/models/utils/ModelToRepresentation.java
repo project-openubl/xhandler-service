@@ -37,7 +37,7 @@ public class ModelToRepresentation {
     public CompanyRepresentation toRepresentation(CompanyModel c) {
         return new CompanyRepresentation(c.getId(), c.getRuc(), c.getRazonSocial(), c.getNombreComercial(), c.getSunatEnv(), c.getEmissionMode(),
                 c.getRucVerifiedAt(), c.getEmail(), c.isDeliveredOnEmitDefault(), c.isSendingPaused(), c.getDireccion(), c.getPdfFormat(),
-                c.isEmailOnAccept(), c.getLogoRef() != null, c.getLibroReclamacionesUrl(), c.getEmailSubject(),
+                c.isEmailOnAccept(), c.getLogoRef() != null, c.getLibroReclamacionesUrl(), c.isActive(), c.getEmailSubject(),
                 c.getEmailBody());
     }
 

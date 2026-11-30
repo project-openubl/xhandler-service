@@ -1,7 +1,7 @@
 import type React from "react";
 import { useState } from "react";
 
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import dayjs from "dayjs";
 
 import {
@@ -24,8 +24,10 @@ import {
   TabTitleText,
 } from "@patternfly/react-core";
 
+import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { GatedButton } from "@app/components/GatedButton";
+import { PageHeaderActionsMenu } from "@app/components/PageHeaderActionsMenu";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
 import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
@@ -33,6 +35,9 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentTab } from "@app/hooks/usePersistentTab";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
+  useCompanyActivateMutation,
+  useCompanyDeactivateMutation,
+  useCompanyDeleteMutation,
   useCompanyVerifyMutation,
   useSuspenseCompanyDetailQuery,
 } from "@app/queries/xhandler/companies";
@@ -79,6 +84,59 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
   });
   const [isEnvironmentOpen, setIsEnvironmentOpen] = useState(false);
   const [isLogoOpen, setIsLogoOpen] = useState(false);
+  const [isDeactivateOpen, setIsDeactivateOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const navigate = useNavigate();
+  const isActive = company.active !== false;
+
+  const deactivate = useCompanyDeactivateMutation(companyId, {
+    onSuccess: (data) =>
+      addNotification({
+        variant: "success",
+        title: `Se desactivó la empresa ${data.ruc ?? ""}`.trim(),
+      }),
+    onError: (error) =>
+      addNotification({
+        variant: "danger",
+        ...getMutationErrorMessage({
+          error,
+          fallback: "No se pudo desactivar la empresa",
+        }),
+      }),
+  });
+  const activate = useCompanyActivateMutation(companyId, {
+    onSuccess: (data) =>
+      addNotification({
+        variant: "success",
+        title: `Se reactivó la empresa ${data.ruc ?? ""}`.trim(),
+      }),
+    onError: (error) =>
+      addNotification({
+        variant: "danger",
+        ...getMutationErrorMessage({
+          error,
+          fallback: "No se pudo reactivar la empresa",
+        }),
+      }),
+  });
+  const deleteCompany = useCompanyDeleteMutation({
+    onSuccess: (_data, deleted) => {
+      addNotification({
+        variant: "success",
+        title: `Se eliminó la empresa ${deleted.ruc ?? ""}`.trim(),
+      });
+      return navigate({ to: "/dominios/$domain/empresas", params: { domain } });
+    },
+    onError: (error, deleted) =>
+      addNotification({
+        variant: "danger",
+        ...getMutationErrorMessage({
+          error,
+          fallback:
+            `No se pudo eliminar la empresa ${deleted.ruc ?? ""}`.trim(),
+        }),
+      }),
+  });
 
   const verify = useCompanyVerifyMutation(companyId, {
     onSuccess: (data) =>
@@ -98,6 +156,10 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
 
   const fields: { label: string; value: React.ReactNode }[] = [
     { label: "RUC", value: company.ruc ?? "-" },
+    {
+      label: "Estado",
+      value: isActive ? "Activa" : "Desactivada: no emite comprobantes",
+    },
     { label: "Razón social", value: company.razon_social ?? "-" },
     { label: "Nombre comercial", value: company.nombre_comercial || "-" },
     { label: "Dirección", value: company.direccion || "-" },
@@ -149,6 +211,11 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
             <Content component={ContentVariants.h1}>{title}</Content>
             <Flex spaceItems={{ default: "spaceItemsSm" }}>
               <SunatEnvLabel sunatEnv={company.sunat_env} />
+              {isActive ? null : (
+                <Label color="grey" isCompact>
+                  Desactivada
+                </Label>
+              )}
               {company.ruc_verified_at ? (
                 <Label color="green" isCompact>
                   RUC verificado
@@ -185,6 +252,36 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
               >
                 Subir logo
               </GatedButton>
+              <PageHeaderActionsMenu
+                actions={[
+                  isActive
+                    ? {
+                        key: "deactivate",
+                        dropdownItemProps: {
+                          children: "Desactivar",
+                          onClick: () => setIsDeactivateOpen(true),
+                          ...disabledProps("xhandler.change_company"),
+                        },
+                      }
+                    : {
+                        key: "activate",
+                        dropdownItemProps: {
+                          children: "Reactivar",
+                          onClick: () => activate.mutate(),
+                          isDisabled: activate.isPending,
+                          ...disabledProps("xhandler.change_company"),
+                        },
+                      },
+                  {
+                    key: "delete",
+                    dropdownItemProps: {
+                      children: "Eliminar",
+                      onClick: () => setIsDeleteOpen(true),
+                      ...disabledProps("xhandler.delete_company"),
+                    },
+                  },
+                ]}
+              />
             </Flex>
           </FlexItem>
         </Flex>
@@ -250,6 +347,33 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
         isOpen={isEnvironmentOpen}
         company={company}
         onClose={() => setIsEnvironmentOpen(false)}
+      />
+      <ConfirmActionModal
+        isOpen={isDeactivateOpen}
+        title="¿Desactivar la empresa?"
+        body="No podrá emitir comprobantes hasta que la reactive. Sus comprobantes se conservan y los pendientes siguen enviándose a SUNAT."
+        confirmLabel="Desactivar"
+        confirmVariant="primary"
+        isConfirming={deactivate.isPending}
+        onConfirm={() =>
+          deactivate.mutate(undefined, {
+            onSuccess: () => setIsDeactivateOpen(false),
+          })
+        }
+        onCancel={() => setIsDeactivateOpen(false)}
+      />
+      <ConfirmActionModal
+        isOpen={isDeleteOpen}
+        title="¿Eliminar la empresa?"
+        titleIconVariant="warning"
+        body="Solo se puede eliminar una empresa sin comprobantes ni recepciones; si los tiene, desactívela. Sus borradores se descartan. No se puede deshacer."
+        confirmText={company.ruc ?? ""}
+        confirmLabel="Eliminar"
+        confirmVariant="danger"
+        isConfirming={deleteCompany.isPending}
+        // Success navigates away; on error the dialog stays open for a retry
+        onConfirm={() => deleteCompany.mutate(company)}
+        onCancel={() => setIsDeleteOpen(false)}
       />
       <LogoUploadModal
         isOpen={isLogoOpen}

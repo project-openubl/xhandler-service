@@ -76,6 +76,15 @@ public class JpaDocumentDraftProvider implements DocumentDraftProvider {
     }
 
     @Override
+    public int deleteOpenDrafts(UUID companyId) {
+        return repository.getEntityManager()
+                .createNativeQuery("UPDATE xhandler.document_draft SET deleted_at = now(), updated_at = now()"
+                        + " WHERE company_id = :c AND status = 'draft' AND deleted_at IS NULL")
+                .setParameter("c", companyId)
+                .executeUpdate();
+    }
+
+    @Override
     public List<DocumentDraftModel> getDocumentDrafts(UUID companyId, String status, int offset, int limit) {
         StringBuilder query = new StringBuilder("deletedAt is null");
         Map<String, Object> params = new HashMap<>();

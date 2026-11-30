@@ -73,7 +73,16 @@ export const CompanyList: React.FC = () => {
         ),
       },
       {
-        cell: company.razon_social ?? "-",
+        cell: (
+          <>
+            {company.razon_social ?? "-"}{" "}
+            {company.active === false ? (
+              <Label color="grey" isCompact>
+                Desactivada
+              </Label>
+            ) : null}
+          </>
+        ),
         props: { modifier: "truncate" as const },
       },
       { cell: <SunatEnvLabel sunatEnv={company.sunat_env} /> },

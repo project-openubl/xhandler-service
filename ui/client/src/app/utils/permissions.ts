@@ -32,6 +32,7 @@ export const DOMAIN_PERMISSION_ACTIONS = {
   "xhandler.manage_roles_domain": "asignar roles",
   "xhandler.add_company": "registrar empresas",
   "xhandler.change_company": "cambiar la empresa",
+  "xhandler.delete_company": "eliminar la empresa",
   "xhandler.change_certificate": "subir el certificado",
   "xhandler.change_credential": "cambiar las credenciales",
   "xhandler.manage_pse": "gestionar el PSE",

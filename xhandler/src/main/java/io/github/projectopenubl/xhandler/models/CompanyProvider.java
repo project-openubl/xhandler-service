@@ -38,6 +38,9 @@ public interface CompanyProvider {
     /** Companies not deleted, oldest first. */
     List<CompanyModel> getCompanies(int offset, int limit);
 
+    /** Whether the company issued or received any document: tax records it must keep (DESIGN.md §6). */
+    boolean hasTaxRecords(UUID companyId);
+
     /** Failed RUC verifications of a RUC in the last hour, across domains. */
     int countRecentFailedVerifications(String ruc);
 

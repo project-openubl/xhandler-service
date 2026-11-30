@@ -10,6 +10,7 @@ import io.github.projectopenubl.xhandler.representations.idm.CompanyRepresentati
 import io.github.projectopenubl.xhandler.managers.CompanyManager;
 import io.github.projectopenubl.xhandler.models.SeriesProvider;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
+import io.github.projectopenubl.xhandler.models.DocumentDraftProvider;
 import io.github.projectopenubl.xhandler.models.DefaultSeries;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.models.SeriesModel;
@@ -26,6 +27,7 @@ import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.HeaderParam;
 import jakarta.ws.rs.POST;
@@ -34,6 +36,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -56,6 +59,8 @@ public class CompanyResource {
 
     private final CompanyProvider companyProvider;
 
+    private final DocumentDraftProvider draftProvider;
+
 
 
 
@@ -70,7 +75,9 @@ public class CompanyResource {
             DomainAccess access,
             AuditManager auditor,
             IdempotencyManager idempotency,
-            CompanyProvider companyProvider, SeriesProvider seriesProvider, CompanyManager companyManager, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel) {
+            CompanyProvider companyProvider, SeriesProvider seriesProvider, CompanyManager companyManager, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
+            DocumentDraftProvider draftProvider) {
+        this.draftProvider = draftProvider;
         this.representationToModel = representationToModel;
         this.modelToRepresentation = modelToRepresentation;
         this.companyManager = companyManager;
@@ -133,6 +140,79 @@ public class CompanyResource {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId, Permission.VIEW_COMPANY);
         return modelToRepresentation.toRepresentation(companyManager.getCompany(companyId));
+    }
+
+    /**
+     * Deletes a company that never issued nor received a document (DESIGN.md §6, as pulpcore
+     * protects a domain's content): the row is soft-deleted, its RUC claim released and its open
+     * drafts discarded. One with tax records must keep them: it can only be deactivated. The row
+     * lock waits for running emits (they share-lock the company) and stops new ones.
+     */
+    @APIResponse(responseCode = "204", description = "Empresa eliminada.")
+    @APIResponse(responseCode = "409", description = "La empresa tiene comprobantes o recepciones.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "deleteCompany")
+    @DELETE
+    @Path("/{companyId}")
+    @Transactional
+    public Response delete(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Permission.DELETE_COMPANY);
+        CompanyModel company = companyManager.getCompanyForUpdate(companyId);
+        if (companyProvider.hasTaxRecords(companyId)) {
+            throw ApiException.conflict("company_has_documents",
+                    "La empresa tiene comprobantes o recepciones que deben conservarse: no se puede eliminar. Puede desactivarla.");
+        }
+        company.setActive(false);
+        company.setDeletedAt(Instant.now());
+        int drafts = draftProvider.deleteOpenDrafts(companyId);
+        auditor.record(scope, "company.deleted", "company", companyId, Map.of("ruc", company.getRuc(), "drafts", drafts));
+        return Response.noContent().build();
+    }
+
+    /** Stops the company from issuing documents (its documents stay readable and keep going to SUNAT). */
+    @Operation(operationId = "deactivateCompany")
+    @POST
+    @Path("/{companyId}/deactivate")
+    @Transactional
+    public CompanyRepresentation deactivate(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        CompanyModel company = companyManager.getCompanyForUpdate(companyId);
+        if (company.isActive()) {
+            company.setActive(false);
+            auditor.record(scope, "company.deactivated", "company", companyId, Map.of());
+        }
+        return modelToRepresentation.toRepresentation(company);
+    }
+
+    /** Lets a deactivated company issue again; refused if another company verified its RUC meanwhile. */
+    @APIResponse(responseCode = "200", description = "La empresa reactivada.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = CompanyRepresentation.class)))
+    @APIResponse(responseCode = "409", description = "Otra empresa verificó el mismo RUC.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "activateCompany")
+    @POST
+    @Path("/{companyId}/activate")
+    @Transactional
+    public CompanyRepresentation activate(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        CompanyModel company = companyManager.getCompanyForUpdate(companyId);
+        if (!company.isActive()) {
+            company.setActive(true);
+            try {
+                companyProvider.flush();
+            } catch (PersistenceException e) {
+                if (Constraints.violated(e).filter("company_ruc_env_verified"::equals).isPresent()) {
+                    throw ApiException.conflict("ruc_claimed",
+                            "Otra empresa ya verificó este RUC en la plataforma: no se puede reactivar.");
+                }
+                throw e;
+            }
+            auditor.record(scope, "company.activated", "company", companyId, Map.of());
+        }
+        return modelToRepresentation.toRepresentation(company);
     }
 
     @Operation(operationId = "listSeries")

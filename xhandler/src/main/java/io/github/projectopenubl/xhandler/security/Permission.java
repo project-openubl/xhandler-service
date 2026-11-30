@@ -56,7 +56,9 @@ public enum Permission {
     MANAGE_ROLES_DOMAIN(Scope.DOMAIN, Level.ADMIN, "manage_roles_domain", "Asignar y quitar roles en el dominio."),
     ADD_COMPANY(Scope.DOMAIN, Level.ADMIN, "add_company", "Registrar empresas."),
     CHANGE_COMPANY(Scope.DOMAIN, Level.ADMIN, "change_company",
-            "Cambiar ajustes, logo, ambiente, verificación y series de una empresa."),
+            "Cambiar ajustes, logo, ambiente, verificación y series de una empresa, y desactivarla o reactivarla."),
+    DELETE_COMPANY(Scope.DOMAIN, Level.ADMIN, "delete_company",
+            "Eliminar empresas sin comprobantes ni recepciones."),
     CHANGE_CERTIFICATE(Scope.DOMAIN, Level.ADMIN, "change_certificate", "Subir el certificado digital de una empresa."),
     CHANGE_CREDENTIAL(Scope.DOMAIN, Level.ADMIN, "change_credential", "Cambiar credenciales (SOL, GRE, SIRE, SMTP, consulta)."),
     MANAGE_PSE(Scope.DOMAIN, Level.ADMIN, "manage_pse", "Autorizar o revocar al PSE y cambiar el modo de emisión."),
@@ -69,7 +71,7 @@ public enum Permission {
     EXPORT_DOMAIN(Scope.DOMAIN, Level.ADMIN, "export_domain", "Exportar los datos del dominio y descargar las exportaciones."),
 
     // Domain, owner level
-    DELETE_DOMAIN(Scope.DOMAIN, Level.OWNER, "delete_domain", "Pedir la salida (baja) del dominio."),
+    DELETE_DOMAIN(Scope.DOMAIN, Level.OWNER, "delete_domain", "Eliminar el dominio sin empresas, o pedir su salida (baja)."),
 
     // Global: identity and access
     VIEW_USER(Scope.GLOBAL, Level.VIEWER, "view_user", "Ver usuarios."),
