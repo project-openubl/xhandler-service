@@ -12,6 +12,19 @@ sessions and an audit table, API or page are out of scope: don't add them back w
 change updates DESIGN.md or an ADR in the same commit. How to run the stack locally:
 [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Where guidance lives
+
+| Layer                                    | Answers                                       | Use it                                                                                    |
+| ---------------------------------------- | --------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| [docs/DESIGN.md](docs/DESIGN.md)         | **What** the services do and why              | Before changing backend behavior, read its section                                        |
+| [docs/adr/](docs/adr/)                   | **What** the UI does and why (code-free)      | Before changing a screen or flow, match ADRs by `description` and follow their `## Rules` |
+| [.rulesync/](.rulesync/)                 | **How** UI code is written: rules and skills  | Loaded automatically by your tool; check each matching rule's `## Checklist` (`/eval`)    |
+| [docs/ui/internals/](docs/ui/internals/) | How the UI code works (data flow, API quirks) | Orientation; it explains, it doesn't set rules                                            |
+
+A design change needs a new or superseding ADR (or a DESIGN.md update), and the rules that cover
+it updated in the same change. `/eval` (`.claude/commands/eval.md`) checks changed files against
+every rule whose `globs` match.
+
 ## Layout
 
 ```
@@ -33,6 +46,8 @@ hack/       dev and CI tooling only
   load/              k6 load tests
   minikube/          manifests of the CI minikube e2e
 .rulesync/  agent rules and skills (source); generates .claude/, .cursor/, .mcp.json
+.agents/    third-party and hand-written skills, linked from .claude/skills/ (skills-lock.json)
+.claude/    generated rules and skills, plus commands/eval.md and settings.json (tracked)
 ```
 
 ## Commands
@@ -94,9 +109,11 @@ Code in `xhandler/src` lives under `io.github.projectopenubl.xhandler`, layered 
   tenants; the app runs as `xhandler_app`, never as owner or superuser. Cross-tenant lookups
   are `SECURITY DEFINER` functions in migrations. Foreign and unknown tenants are both 404.
 - **Secrets**: private keys only through `KeyVault`, secrets only through
-  `CredentialManager`/`SecretBox`; never log or return them; reads are audited (`AuditManager`: log lines on `xhandler.audit`, no table).
-- **Engine**: stateless. Errors are `{ kind, message }` (`invalid_document | invalid_certificate
-  | wrong_password | invalid_request` → 422, `other` → 500). Send outcome `unknown` means SUNAT
+  `CredentialManager`/`SecretBox`; never log or return them; reads are audited (`AuditManager`:
+  log lines on `xhandler.audit`, no table).
+- **Engine**: stateless. Errors are `{ kind, message }`
+  (`invalid_document | invalid_certificate | wrong_password | invalid_request` → 422,
+  `other` → 500). Send outcome `unknown` means SUNAT
   may have the document (ask before resending); `not_delivered` means it never arrived. The
   app → engine timeout is longer than engine → SUNAT.
 - **Tests** use real Keycloak tokens (`Api.as("alice")`) and must pass against a database that

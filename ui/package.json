@@ -84,7 +84,7 @@
     "rimraf": "^6.0.1",
     "rollup": "^4.54.0",
     "rollup-plugin-copy": "^3.5.0",
-    "rulesync": "40.2.0",
+    "rulesync": "43.11.0",
     "typescript-eslint": "^8.65.0"
   },
   "lint-staged": {
