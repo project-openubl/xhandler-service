@@ -9,9 +9,6 @@ import {
 import {
   createExport,
   downloadExportPart,
-  exitDomain,
-  type ExitDomainResponses,
-  type ExitRequest,
   type ExportView,
   listExports,
 } from "@app/client/xhandler";
@@ -20,7 +17,6 @@ import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { downloadFile } from "../utils/fileDownload";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
-import { domainKeys } from "./domains";
 import { jobKeys } from "./jobs";
 
 export const ExportsQueryKey = "exports";
@@ -131,32 +127,6 @@ export const useExportPartDownloadMutation = (
         fallbackName: part.name,
       }),
     onSuccess: options?.onSuccess,
-    onError: options?.onError,
-  });
-};
-
-export type ExitDomainResult = ExitDomainResponses[200];
-
-/**
- * `POST /exit` (owner): the domain leaves the platform. The service refuses while
- * documents wait for SUNAT or without a recent export covering every document.
- */
-export const useDomainExitMutation = (
-  options?: IMutationCallbacks<
-    ExitDomainResult,
-    ExitRequest,
-    XhandlerAxiosError
-  >,
-) => {
-  const domain = useSelectedDomain();
-  const queryClient = useQueryClient();
-  return useMutation<ExitDomainResult, XhandlerAxiosError, ExitRequest>({
-    mutationFn: async (body) =>
-      (await exitDomain({ path: { domain }, body, throwOnError: true })).data,
-    onSuccess: async (data, body) => {
-      await queryClient.invalidateQueries({ queryKey: domainKeys.all() });
-      await options?.onSuccess?.(data, body);
-    },
     onError: options?.onError,
   });
 };

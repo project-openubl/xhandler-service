@@ -53,7 +53,7 @@ public class ModelToRepresentation {
     }
 
     public DomainRepresentation toRepresentation(DomainModel domain, java.util.Collection<String> permissions) {
-        return new DomainRepresentation(domain.getId(), domain.getName(), domain.getDescription(), domain.getStatus(), domain.getRetentionYears(),
+        return new DomainRepresentation(domain.getId(), domain.getName(), domain.getDescription(), domain.getStatus(),
                 permissions.stream().sorted().toList());
     }
 

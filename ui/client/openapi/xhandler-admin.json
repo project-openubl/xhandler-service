@@ -51,34 +51,9 @@
           "sending_paused" : {
             "type" : "boolean"
           },
-          "audit_hold" : {
-            "type" : "boolean"
-          },
-          "archive_plan" : {
-            "type" : "boolean"
-          },
-          "delete_after" : {
-            "$ref" : "#/components/schemas/Instant"
-          },
           "companies" : {
             "type" : "integer",
             "format" : "int64"
-          }
-        }
-      },
-      "ArchivePlanRequest" : {
-        "type" : "object",
-        "properties" : {
-          "archive_plan" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "AuditHoldRequest" : {
-        "type" : "object",
-        "properties" : {
-          "audit_hold" : {
-            "type" : "boolean"
           }
         }
       },
@@ -149,28 +124,6 @@
           }
         }
       },
-      "DomainArchivePlan" : {
-        "type" : "object",
-        "properties" : {
-          "domain_id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "archive_plan" : {
-            "type" : "boolean"
-          }
-        }
-      },
-      "DomainAuditHold" : {
-        "type" : "object",
-        "properties" : {
-          "domain_id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "audit_hold" : {
-            "type" : "boolean"
-          }
-        }
-      },
       "DomainSending" : {
         "type" : "object",
         "properties" : {
@@ -179,17 +132,6 @@
           },
           "sending_paused" : {
             "type" : "boolean"
-          }
-        }
-      },
-      "DomainStatus" : {
-        "type" : "object",
-        "properties" : {
-          "domain_id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "status" : {
-            "type" : "string"
           }
         }
       },
@@ -537,191 +479,6 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
-    "/api/admin/v1/data-protection/domains/{domain}/archive-plan" : {
-      "put" : {
-        "summary" : "Activa o quita el plan de archivo de un dominio",
-        "operationId" : "adminSetDomainArchivePlan",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ArchivePlanRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DomainArchivePlan"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Domain Lifecycle Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/data-protection/domains/{domain}/audit-hold" : {
-      "put" : {
-        "summary" : "Activa o quita la retención por fiscalización de un dominio",
-        "operationId" : "adminSetDomainAuditHold",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AuditHoldRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DomainAuditHold"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Domain Lifecycle Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/admin/v1/data-protection/domains/{domain}/exit/cancel" : {
-      "post" : {
-        "summary" : "Cancela la salida de un dominio antes de que se borren sus datos",
-        "operationId" : "adminCancelDomainExit",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DomainStatus"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Domain Lifecycle Admin Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
     "/api/admin/v1/documents/{id}/hold" : {
       "post" : {
         "summary" : "Retiene un documento de cualquier dominio",

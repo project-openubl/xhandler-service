@@ -8,10 +8,9 @@ import java.util.UUID;
 import org.jboss.logging.Logger;
 
 /**
- * Deletes a domain that is due for deletion (DESIGN.md §13): every file under its storage prefix
- * (referenced or not), then every row, keeping the domain row without personal data and the
- * evidence in {@code domain_deletion}. Runs outside any transaction: files first, so a crash
- * leaves the rows and a later run (the daily {@code domains.exit-deletion}) finishes the work.
+ * Deletes a domain for good, as pulpcore (DESIGN.md §13): every file under its storage prefix,
+ * then every row, the domain row included. Runs outside any transaction: files first, so a crash
+ * leaves the rows (the domain still {@code deleting}) and running the job again finishes it.
  */
 @ApplicationScoped
 public class DomainDeletionManager {
@@ -26,15 +25,14 @@ public class DomainDeletionManager {
         this.files = files;
     }
 
-    /** Deletes the domain's files and rows; {@code reason} goes to the platform audit log. */
-    public void purge(UUID domainId, String reason) {
+    /** Deletes the deleting domain's files and rows. */
+    public void purge(UUID domainId) {
         int filesDeleted = 0;
         for (String key : files.list(FileStore.keyOf(domainId, ""))) {
             files.delete(key);
             filesDeleted++;
         }
-        int count = filesDeleted;
-        String counts = QuarkusTransaction.requiringNew().call(() -> exits.purgeDomain(domainId, count));
-        AUDIT.infof("domain %s deleted %s: %s, %d files", domainId, reason, counts, count);
+        String counts = QuarkusTransaction.requiringNew().call(() -> exits.purgeDomain(domainId));
+        AUDIT.infof("domain %s deleted: %s, %d files", domainId, counts, filesDeleted);
     }
 }

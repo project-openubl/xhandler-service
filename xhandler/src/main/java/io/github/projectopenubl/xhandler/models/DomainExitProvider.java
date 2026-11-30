@@ -6,9 +6,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * A domain leaving (DESIGN.md §13): its exports, the exit itself and the deletion after the exit
- * period. Every method joins the caller's transaction, which entered the domain (except the
- * deletion ones, which go through SECURITY DEFINER functions).
+ * A domain's exports, and its deletion (DESIGN.md §13). Every method joins the caller's
+ * transaction, which entered the domain (except the deletion, a SECURITY DEFINER function).
  */
 public interface DomainExitProvider {
 
@@ -48,20 +47,14 @@ public interface DomainExitProvider {
 
     void markExportFailed(UUID id, String detail);
 
-    /** Documents waiting for SUNAT (pending_send, in_progress, unknown, voiding). */
-    long countOpenDocuments();
 
-    /** Whether the open domain holds any document or reception: tax records it must keep. */
+    /** Whether the open domain still holds any document or reception. */
     boolean hasTaxRecords();
 
-    /** The domain is to be deleted now (as an exit due at once): status deleting, {@code delete_after} now. */
+    /** The domain is to be deleted: status deleting (a job deletes it). */
     void markForDeletion(UUID domainId);
 
-    /** Whether a done export of the last 30 days is newer than every document. */
-    boolean hasExportCoveringAllDocuments();
 
-    /** The domain becomes exited, deleted after {@code deleteAfter} (null: never). */
-    void markExited(UUID domainId, Instant deleteAfter);
 
     /** A page of documents after ({@code afterCreated}, {@code afterId}), by creation. */
     List<ExportDocumentRow> getExportDocuments(Instant afterCreated, UUID afterId, int limit);
@@ -69,9 +62,7 @@ public interface DomainExitProvider {
     /** A page of receptions after {@code afterId}, by id. */
     List<ExportReceptionRow> getExportReceptions(UUID afterId, int limit);
 
-    /** Domains whose exit period is over. */
-    List<UUID> getDomainsToDelete();
 
-    /** Deletes every row of the domain; returns the counts as JSON text. */
-    String purgeDomain(UUID domainId, int filesDeleted);
+    /** Deletes every row of a deleting domain, the domain row included; returns the counts as JSON text. */
+    String purgeDomain(UUID domainId);
 }

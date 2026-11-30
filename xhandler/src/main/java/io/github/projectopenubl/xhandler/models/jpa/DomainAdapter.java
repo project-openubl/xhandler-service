@@ -64,26 +64,6 @@ public class DomainAdapter implements DomainModel, JpaModel<DomainEntity> {
     }
 
     @Override
-    public int getRetentionYears() {
-        return entity.getRetentionYears();
-    }
-
-    @Override
-    public void setRetentionYears(int retentionYears) {
-        entity.setRetentionYears(retentionYears);
-    }
-
-    @Override
-    public boolean isAuditHold() {
-        return entity.isAuditHold();
-    }
-
-    @Override
-    public void setAuditHold(boolean auditHold) {
-        entity.setAuditHold(auditHold);
-    }
-
-    @Override
     public String getCreatedBy() {
         return entity.getCreatedBy();
     }
@@ -111,36 +91,6 @@ public class DomainAdapter implements DomainModel, JpaModel<DomainEntity> {
     @Override
     public void setNotificationEmail(String notificationEmail) {
         entity.setNotificationEmail(notificationEmail);
-    }
-
-    @Override
-    public boolean isArchivePlan() {
-        return entity.isArchivePlan();
-    }
-
-    @Override
-    public void setArchivePlan(boolean archivePlan) {
-        entity.setArchivePlan(archivePlan);
-    }
-
-    @Override
-    public Instant getExitRequestedAt() {
-        return entity.getExitRequestedAt();
-    }
-
-    @Override
-    public void setExitRequestedAt(Instant exitRequestedAt) {
-        entity.setExitRequestedAt(exitRequestedAt);
-    }
-
-    @Override
-    public Instant getDeleteAfter() {
-        return entity.getDeleteAfter();
-    }
-
-    @Override
-    public void setDeleteAfter(Instant deleteAfter) {
-        entity.setDeleteAfter(deleteAfter);
     }
 
     @Override

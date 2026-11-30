@@ -105,16 +105,6 @@ export const DomainSettings: React.FC = () => {
           </DescriptionListDescription>
         </DescriptionListGroup>
         <DescriptionListGroup>
-          <DescriptionListTerm>
-            Conservación de comprobantes
-          </DescriptionListTerm>
-          <DescriptionListDescription>
-            {domain.retention_years !== undefined
-              ? `${domain.retention_years} años`
-              : "-"}
-          </DescriptionListDescription>
-        </DescriptionListGroup>
-        <DescriptionListGroup>
           <DescriptionListTerm>Mis permisos</DescriptionListTerm>
           <DescriptionListDescription>
             {permissionCount(domain.permissions?.length ?? 0)}
@@ -366,8 +356,8 @@ interface IDeleteDomainCardProps {
 }
 
 /**
- * Deletes the domain (owners), as in Pulp: only once it has no companies; one whose companies
- * hold documents leaves through the exit, on Exportaciones (DESIGN.md §6, §13).
+ * Deletes the domain for good (owners), as in Pulp: only once it has no companies (DESIGN.md
+ * §6, §13). Exporting first is the user's call: nothing is kept.
  */
 const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
   const navigate = useNavigate();
@@ -406,14 +396,15 @@ const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
         <Stack hasGutter>
           <StackItem>
             <Content component={ContentVariants.p}>
-              Elimina el dominio con sus datos, accesos y archivos. Solo se
-              puede eliminar un dominio sin empresas: elimínelas o, si tienen
-              comprobantes que deben conservarse, use la{" "}
+              Elimina el dominio para siempre, con sus datos, accesos y
+              archivos. Solo se puede eliminar un dominio sin empresas:
+              elimínelas primero. Si necesitas conservar sus comprobantes,
+              descarga antes una{" "}
               <Link
                 to="/dominios/$domain/exportaciones"
                 params={{ domain: name }}
               >
-                salida del dominio
+                exportación
               </Link>
               .
             </Content>

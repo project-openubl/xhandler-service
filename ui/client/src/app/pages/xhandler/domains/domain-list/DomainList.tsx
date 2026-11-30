@@ -242,7 +242,7 @@ const DomainTable: React.FC = () => {
         isOpen={deleteTarget !== null}
         title="¿Eliminar el dominio?"
         titleIconVariant="warning"
-        body="Solo se puede eliminar un dominio sin empresas; si sus empresas tienen comprobantes, use la salida del dominio en Exportaciones. Se borran sus datos, accesos y archivos, y su nombre queda libre. No se puede deshacer."
+        body="Solo se puede eliminar un dominio sin empresas. Se borran para siempre sus datos, accesos y archivos, y su nombre queda libre; si necesitas conservar sus comprobantes, descarga antes una exportación. No se puede deshacer."
         confirmText={deleteTarget?.name ?? ""}
         confirmLabel="Eliminar"
         confirmVariant="danger"

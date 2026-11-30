@@ -102,7 +102,7 @@ The service operates in two roles, and only these (ADR 0016):
 | Boletas | Sent individually up to D+5. A boleta still unsent after D+5 moves automatically into a resumen diario (RC, estado 1) before D+7. RC is also used for voiding. |
 | Billing and limits | Outside the service (§14): a billing platform and the API gateway. |
 | UI | xhandler-ui (separate container) built on the pulp-ui-2 blueprint |
-| Retention | 10 years by default (configurable). Full export when a domain leaves; deleted 2 years later unless the domain buys an archive plan. |
+| Retention | None yet (a later enhancement): a domain exports its data at will, and deleting it deletes everything, as pulpcore. |
 | Operating company | A Peruvian legal entity in the general regime (required for PSE registration). It invoices its own subscriptions through xhandler-service. |
 
 ---
@@ -146,7 +146,7 @@ Other rules:
 ### 3.3 Buyers, retention, records
 
 - **Buyer portal.** Issuers must give buyers authenticated web access to their documents for 1 year (RS 097-2012 art. 25; RS 117-2017 art. 29). The cited text explicitly covers boletas (and their notes) reported by resumen diario, and the CRE/CPE cases in art. 29.2 and 33.4. The service offers the portal for every document type anyway, since vendors do the same. It is served by xhandler-ui through capability links (§12).
-- **Retention.** Issuers keep documents at least 5 years, up to the prescription period of 4, 6 or 10 years (Código Tributario arts. 87.7, 87.8, 43).
+- **Retention.** Issuers keep documents at least 5 years, up to the prescription period of 4, 6 or 10 years (Código Tributario arts. 87.7, 87.8, 43). The service enforces no retention yet (§13): keeping the copies is the issuer's duty, helped by exports; retention policies are a later enhancement.
 - **SIRE** has replaced PLE for current periods (RS 112-2021, RS 040-2022, RS 000075-2026, RS 000125-2026).
   - SIRE's API needs the domain's client_id/secret plus a SOL user and password.
   - PLE remains only for adjusting old periods.
@@ -268,7 +268,7 @@ Adapter documents keep the client's own numbering: the series is created if need
   - Cross-domain work goes only through narrow `SECURITY DEFINER` functions (`search_path` pinned, EXECUTE revoked from PUBLIC): permission lookups (`domain_permissions`, `domains_of`), signup checks, the domain list for platform jobs; later the job unblocker, schedules and public capability-link lookups.
   - Hibernate's domain discriminator sits on top as a second layer.
   - Tests deliberately try to cross domains, including with the setting missing.
-- **Protected deletion.** A company that issued or received documents cannot be deleted (legal retention); it can only be deactivated. A domain is deleted only once it has no companies (as pulpcore refuses to delete a domain that still holds content); one whose companies hold documents leaves through the exit (§13).
+- **Protected deletion.** A company that issued or received documents cannot be deleted (legal retention); it can only be deactivated. A domain is deleted for good only once it has no companies (as pulpcore refuses to delete a domain that still holds content), §13.
   - `DELETE …/companies/{id}` (`delete_company`, admins): `409 company_has_documents` when the company has a document or a reception; otherwise the row is soft-deleted (`deleted_at`) and deactivated, which releases its RUC claim, and its drafts not yet issued are soft-deleted (purged 30 days later, §11.10). It takes the company row lock, so it waits for running emits and new ones then see it gone (404).
   - `POST …/companies/{id}/deactivate` and `…/activate` (`change_company`): a deactivated company (`active: false`) refuses every emit (`409 company_inactive`: API, drafts, UBL uploads, adapters) and releases its RUC claim; its documents stay readable and keep going to SUNAT. Reactivating is refused with `409 ruc_claimed` when another company verified the same RUC meanwhile.
 - **Identity.** Keycloak owns identities (people with 2FA, stronger authentication for platform operators; machine clients with OAuth2 client credentials). The API only accepts tokens whose audience includes `xhandler-service` (hack/keycloak/README.md).
@@ -315,7 +315,7 @@ Every table has:
 Editable configuration and catalog rows also have `deleted_at` (soft delete). Issued documents, their events, files and deliveries are never deleted: no `deleted_at`, and there are no partial unique indexes on deletion.
 
 ```
-domain            id, name, status, retention_years, audit_hold
+domain            id, name, description, status (active|suspended|deleting)
 company           id, domain_id, ruc, razon_social, nombre_comercial, direccion(...), email,
                   logo_ref, firmante_*, sunat_env (beta|production), emission_mode
                   (software|pse),
@@ -611,7 +611,7 @@ ORDER BY priority_class, unblocked_at FOR UPDATE SKIP LOCKED LIMIT 1;
 - SIRE calendar.
 - PSE rejected-rate report.
 - Circuit-breaker probes (driven by the reconciler, §24.2).
-- Job purge; retention and exit deletions.
+- Job purge.
 
 ### 10.7 Guards summary
 
@@ -858,24 +858,15 @@ xhandler-ui issues documents by hand (§18) through drafts: `POST …/companies/
 
 ---
 
-## 13. Storage and retention
+## 13. Storage and domain deletion
 
 - Files are stored under `domain/{domain_id}/{sha256}` in S3-compatible storage and never modified. Postgres keeps the metadata.
-- Retention is `domain.retention_years`, 10 by default, and files move to an archive tier with age.
-- Nothing is deleted while `domain.audit_hold` is set, which flags a tax audit.
-- When a domain leaves:
-  1. Full export: XML, CDR, PDF and metadata, as ZIP + JSON.
-  2. Deletion 2 years later, with evidence, unless the domain buys an archive plan.
+- No retention policy: the service keeps what its users keep and deletes what they delete. Retention rules (keeping documents for the legal period, tax-audit holds) are a later enhancement.
 
-This satisfies the processor's 2-year limit (DS 016-2024-JUS art. 31.2) while the domain keeps the copies it is legally required to hold.
-
-How it runs (P11):
+How it runs:
 
 - Export: `POST /api/v1/domains/{domain}/exports` (`export_domain`; one at a time, `409 export_in_progress` while one is being built) → a job writes parts of at most 300 documents (XML, CDR, PDF and a JSON each, named `env/RUC-TT-SERIE-NUMERO` like SUNAT, so two companies never collide), parts of receptions, and an index; memory stays bounded by one part. Parts are downloaded one by one (audited). An export whose job died shows as failed.
-- Exit: `POST /api/v1/domains/{domain}/exit` (`delete_domain`, owners only, the domain's name typed, no document waiting for SUNAT, and a finished export from the last 30 days newer than every document). The domain becomes `exited`: its users can still read it (exports) but can't emit or void, nothing of it is sent to SUNAT, and `delete_after` is 2 years ahead (none with the archive plan; dropping the plan afterwards sets it). Platform admins can cancel an exit before then, set the archive plan, and set `audit_hold` (`/api/admin/v1/data-protection/domains/{domain}/…`).
-- Deletion on request, as pulpcore: `DELETE /api/v1/domains/{domain}` (`delete_domain`, owners) deletes a domain that holds nothing to keep, asynchronously: `409 domain_has_companies` while it has a company (deleted companies don't count, §6), `409 domain_has_documents` if a document or reception remains, `409 domain_retained` under `audit_hold` or the archive plan, `409 export_in_progress` during an export, `409 not_active` unless active. It locks the domain row; creating a company share-locks it (and is refused once the domain exited or is deleting, `409 domain_exited`), so no company appears in between. The domain becomes `deleting` (due now) and the answer is `202` with it; a platform job (`domains.exit-deletion`, under the daily schedule's lock, since a job of the domain would be among the rows it deletes) runs the deletion below. A deleting domain grants no permission (its pages are 404s at once); `GET /domains` still lists it with `status: deleting` until it is gone.
-- Deletion: the daily `domains.exit-deletion` job deletes every file under the domain's storage prefix (referenced or not), then every row of every table with a `domain_id` (a SECURITY DEFINER function, in as many passes as foreign keys need), keeps the domain row without personal data (`name` replaced, notification address removed) and writes `domain_deletion` (counts per table and files deleted) as evidence, which the app role can't change. Keycloak users and the billing customer are closed by the platform's offboarding (outside the service).
-- Retention: the daily `retention.purge` job deletes documents whose issue year (in Lima) is more than `retention_years` behind (at least 5; a database constraint) with their events, files, links, deliveries, signature log entries and conformity rows, never documents still open and never under `audit_hold`; a file another record of the domain still uses (a reception, a report) is kept. Moving old files to an archive tier is an object-storage lifecycle rule.
+- Deletion, as pulpcore: `DELETE /api/v1/domains/{domain}` (`delete_domain`, owners) deletes a domain for good, asynchronously. It is refused while the domain has a company (`409 domain_has_companies`; deleted companies don't count, §6), as pulpcore refuses while repositories remain, or a document or reception (`409 domain_has_documents`), during an export (`409 export_in_progress`), unless the domain is active (`409 not_active`), and for the default domain (`409 default_domain`). It locks the domain row; creating a company share-locks it (and is refused once the domain is deleting, `409 domain_deleting`), so no company appears in between. The domain becomes `deleting` and the answer is `202` with it; a platform job (`domains.delete`, args `{domain_id}`, the domain as its exclusive resource; a job of the domain would be among the rows it deletes) deletes every file under the domain's storage prefix, then every row of every table with a `domain_id` and the domain row itself (the SECURITY DEFINER `purge_domain`, in as many passes as foreign keys need). Nothing of it is kept: its name is free again. A deleting domain grants no permission (its pages are 404s at once); `GET /domains` still lists it with `status: deleting` until it is gone. A failed deletion job leaves the domain `deleting` (its files may be gone already); the job can be run again. Keycloak users are closed by the platform's offboarding (outside the service).
 
 ---
 
@@ -1065,7 +1056,7 @@ Infrastructure I1 (dev/staging) ─── I2 (production HA: sync replication, m
 | **P9** Tax compliance | SIRE, negociable, reports | Done: SIRE automation (proposal, reconciliation, replacement with SHA-256, tickets, deadline calendar and alerts), conformity tracking (8-day window, polling, webhooks, reminders, guided credit note 13, factoring export), CSV/Excel/SIRE/legacy PLE reports from one row generator, amounts by tax stored per document and reception. Engine: SIRE and conformity clients (R2) and the fake's SIRE and conformity APIs. | SIRE round trip against the fake (SIRE has no beta; production round trip pending C-track credentials); conformity tracked end to end against the stub |
 | **P10** OSE | Become an operator | Built, then removed until the PSE system is complete (§1.4); kept in branch `archive/ose`. | — |
 | **M3** | ~~OSE ready~~ | Deferred with the OSE role (§1.4) | |
-| **P11** GA hardening | Enterprise operations (with the infrastructure track) | Done in this repository: api and worker deployments (zone spread that ignores a lost zone's nodes, PDBs, rolling with no unavailability), NetworkPolicies (private dependencies such as the HSM are explicit overlay patches, `deploy/examples/networkpolicy-private-deps.yaml`) and the egress proxy, the migration Job (Quarkus init-and-exit: Flyway as the owner, then exit), a CloudNativePG example (synchronous standby, PITR, weekly backups), SLO alerts and dashboard (`deploy/monitoring/`; the document and job gauges read a snapshot the `ops.snapshot` job computes every 30 seconds for the cluster), runbooks for every alert plus DR, breach and data protection (`docs/runbooks/`), k6 load tests including outage + drain (`hack/load/`), and the data protection workflows (export, exit and deletion with evidence, retention purge, audit hold, archive plan). With the infrastructure track: running the DR drills and restore tests, the OWASP pen test, the load tests at §25 figures and the soak. | Pending (infrastructure track): SLOs met over a soak period; pen-test findings closed; ISO 27001 evidence complete |
+| **P11** GA hardening | Enterprise operations (with the infrastructure track) | Done in this repository: api and worker deployments (zone spread that ignores a lost zone's nodes, PDBs, rolling with no unavailability), NetworkPolicies (private dependencies such as the HSM are explicit overlay patches, `deploy/examples/networkpolicy-private-deps.yaml`) and the egress proxy, the migration Job (Quarkus init-and-exit: Flyway as the owner, then exit), a CloudNativePG example (synchronous standby, PITR, weekly backups), SLO alerts and dashboard (`deploy/monitoring/`; the document and job gauges read a snapshot the `ops.snapshot` job computes every 30 seconds for the cluster), runbooks for every alert plus DR, breach and data protection (`docs/runbooks/`), k6 load tests including outage + drain (`hack/load/`), and the data protection workflows (export, exit and deletion with evidence, retention purge, audit hold, archive plan; later removed for permanent domain deletion as pulpcore, retention being a later enhancement, §13). With the infrastructure track: running the DR drills and restore tests, the OWASP pen test, the load tests at §25 figures and the soak. | Pending (infrastructure track): SLOs met over a soak period; pen-test findings closed; ISO 27001 evidence complete |
 
 ### 21.2 xhandler-rust
 
@@ -1358,7 +1349,7 @@ A daily job imports the SBS/SUNAT exchange rate (purchase and sale) from SUNAT's
 | Status endpoint (versions, workers, database, storage) | `/api/v1/status` |
 | CloudEvents for task status on Kafka | CloudEvents webhooks |
 | `EncryptedJSONField` + MultiFernet + `rotate-db-key` | Envelope encryption with several master keys + `rotate-keys` |
-| Content-addressed artifacts (sha256) | Content-addressed files; retention instead of orphan cleanup |
+| Content-addressed artifacts (sha256) | Content-addressed files; a deleted domain's files go with it |
 | 202 + task href, labels, PRN identifiers, generated bindings | §12 |
 | Management commands (data repair, reset admin password) | The admin API (§15); passwords in Keycloak |
 

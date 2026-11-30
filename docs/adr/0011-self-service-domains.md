@@ -33,8 +33,8 @@ a platform admin included, has no way into the domain console.
       already taken (`name_taken`) is shown on the name field.
 - [ ] Owners delete a domain, as in Pulp, from its row's **Eliminar** on **Dominios** (gated by
       the row's own permissions) or from **Configuración** (**Eliminar dominio**); both ask for the
-      name typed to confirm. The card says only a domain without companies can go and points to the
-      exit on **Exportaciones** for one whose companies hold documents; the API's refusal is
+      name typed to confirm. The card says only a domain without companies can go, that deleting
+      is for good, and points to **Exportaciones** to keep a copy first; the API's refusal is
       shown as returned. Deletion is asynchronous, as Pulp's: the toast says the domain is being
       deleted, the user lands on **Dominios**, where its row shows **Eliminando…** in an
       **Estado** column (shown only while a domain is being deleted), without a link or actions,

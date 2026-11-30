@@ -18,14 +18,6 @@ public interface DomainModel extends Model {
 
     void setStatus(String status);
 
-    int getRetentionYears();
-
-    void setRetentionYears(int retentionYears);
-
-    boolean isAuditHold();
-
-    void setAuditHold(boolean auditHold);
-
     String getCreatedBy();
 
     void setCreatedBy(String createdBy);
@@ -39,19 +31,6 @@ public interface DomainModel extends Model {
     String getNotificationEmail();
 
     void setNotificationEmail(String notificationEmail);
-
-    /** Exit (DESIGN.md §13): kept past the exit period instead of deleted */
-    boolean isArchivePlan();
-
-    void setArchivePlan(boolean archivePlan);
-
-    Instant getExitRequestedAt();
-
-    void setExitRequestedAt(Instant exitRequestedAt);
-
-    Instant getDeleteAfter();
-
-    void setDeleteAfter(Instant deleteAfter);
 
     Instant getCreatedAt();
 

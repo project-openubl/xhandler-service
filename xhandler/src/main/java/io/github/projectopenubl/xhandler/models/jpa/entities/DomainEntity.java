@@ -19,17 +19,12 @@ public class DomainEntity extends PanacheEntityBase {
     private String name;
     private String description;
     private String status = "active";
-    private int retentionYears = 10;
-    private boolean auditHold;
     private String createdBy;
     /** Holds SUNAT attempts for all its documents (DESIGN.md §24.1) */
     private boolean sendingPaused;
     /** Where domain notifications are emailed (DESIGN.md §26.6) */
     private String notificationEmail;
     /** Exit (DESIGN.md §13): kept past the exit period instead of deleted */
-    private boolean archivePlan;
-    private Instant exitRequestedAt;
-    private Instant deleteAfter;
 
     @CreationTimestamp
     private Instant createdAt;
@@ -71,22 +66,6 @@ public class DomainEntity extends PanacheEntityBase {
         this.status = status;
     }
 
-    public int getRetentionYears() {
-        return retentionYears;
-    }
-
-    public void setRetentionYears(int retentionYears) {
-        this.retentionYears = retentionYears;
-    }
-
-    public boolean isAuditHold() {
-        return auditHold;
-    }
-
-    public void setAuditHold(boolean auditHold) {
-        this.auditHold = auditHold;
-    }
-
     public String getCreatedBy() {
         return createdBy;
     }
@@ -109,30 +88,6 @@ public class DomainEntity extends PanacheEntityBase {
 
     public void setNotificationEmail(String notificationEmail) {
         this.notificationEmail = notificationEmail;
-    }
-
-    public boolean isArchivePlan() {
-        return archivePlan;
-    }
-
-    public void setArchivePlan(boolean archivePlan) {
-        this.archivePlan = archivePlan;
-    }
-
-    public Instant getExitRequestedAt() {
-        return exitRequestedAt;
-    }
-
-    public void setExitRequestedAt(Instant exitRequestedAt) {
-        this.exitRequestedAt = exitRequestedAt;
-    }
-
-    public Instant getDeleteAfter() {
-        return deleteAfter;
-    }
-
-    public void setDeleteAfter(Instant deleteAfter) {
-        this.deleteAfter = deleteAfter;
     }
 
     public Instant getCreatedAt() {

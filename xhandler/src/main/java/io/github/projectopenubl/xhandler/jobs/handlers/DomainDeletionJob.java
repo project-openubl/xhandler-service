@@ -3,38 +3,35 @@ package io.github.projectopenubl.xhandler.jobs.handlers;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.managers.DomainDeletionManager;
-import io.github.projectopenubl.xhandler.models.DomainExitProvider;
-import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Deletes the data of every domain due for deletion: those whose exit period is over (the daily
- * schedule) and those deleted through the API ({@code deleting}, enqueued by the request).
+ * Deletes one domain for good (pulpcore's domain delete task): enqueued by {@code DELETE
+ * /domains/{domain}} as a platform job, since a job of the domain would be among the rows it
+ * deletes, with the domain as its exclusive resource.
  */
 @ApplicationScoped
 public class DomainDeletionJob implements JobHandler {
-    private final DomainExitProvider exits;
+
+    public static final String NAME = "domains.delete";
+
     private final DomainDeletionManager deletion;
 
-    public DomainDeletionJob(DomainExitProvider exits, DomainDeletionManager deletion) {
-        this.exits = exits;
+    public DomainDeletionJob(DomainDeletionManager deletion) {
         this.deletion = deletion;
     }
 
     @Override
     public String name() {
-        return "domains.exit-deletion";
+        return NAME;
     }
 
     @Override
     public Map<String, Object> run(JobContext context) {
-        List<UUID> due = QuarkusTransaction.requiringNew().call(exits::getDomainsToDelete);
-        for (UUID domainId : due) {
-            deletion.purge(domainId, "when due");
-        }
-        return Map.of("deleted", due.size());
+        UUID domainId = context.uuidArg("domain_id");
+        deletion.purge(domainId);
+        return Map.of("domain_id", domainId.toString());
     }
 }

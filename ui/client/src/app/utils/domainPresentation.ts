@@ -1,8 +1,7 @@
-/** `domain.status` (the baseline migration) in Spanish, for the domain's and the platform's pages. */
+/** `domain.status` (active, suspended, deleting) in Spanish, for the domain's and the platform's pages. */
 export const DOMAIN_STATUS_LABELS: Record<string, string> = {
   active: "Activo",
   deleting: "Eliminándose",
-  exited: "Salida en curso",
   suspended: "Suspendido",
 };
 

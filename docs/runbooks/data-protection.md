@@ -9,20 +9,13 @@ identity document and what they ask. The domain answers with its own tools (docu
 exports). Electronic documents can't be erased while tax law requires keeping them; cancellation
 is answered on that basis by the domain.
 
-## Domain exit
+## Domain deletion
 
-1. The domain exports everything: `POST /api/v1/domains/{domain}/exports` → parts (one ZIP per issue
-   month with XML, CDR, PDF and JSON, plus an index).
-2. It leaves: `POST /api/v1/domains/{domain}/exit {confirm_name}` (OWNER; needs an export from the last
-   30 days). The domain is suspended; deletion is scheduled 2 years later.
-3. The daily `domains.exit-deletion` job deletes files and rows and records the evidence in
-   `domain_deletion` (counts per table, files deleted).
-4. Exceptions: `PUT /api/admin/v1/data-protection/domains/{domain}/archive-plan {"archive_plan": true}` keeps it;
-   `PUT …/audit-hold {"audit_hold": true}` blocks any deletion during a tax audit;
-   `POST …/exit/cancel` brings it back before the deletion.
-
-## Retention
-
-The daily `retention.purge` job deletes documents older than the domain's `retention_years`
-(full years after the issue year), never under an audit hold. Archive tiers for old files are an
-object-storage lifecycle rule (infrastructure).
+1. Before deleting, the domain exports what it must keep: `POST /api/v1/domains/{domain}/exports`
+   → parts (ZIPs with XML, CDR, PDF and JSON, plus an index). The service enforces no retention
+   (DESIGN.md §13): keeping the copies is the domain's duty.
+2. Its owners delete its companies, then the domain: `DELETE /api/v1/domains/{domain}` (OWNER)
+   answers `202`; the domain shows as deleting until the `domains.delete` job has deleted its
+   files and every row, the domain's own included. Nothing is kept.
+3. A failed `domains.delete` job leaves the domain `deleting`: read the job's error and enqueue
+   it again once the cause is fixed.

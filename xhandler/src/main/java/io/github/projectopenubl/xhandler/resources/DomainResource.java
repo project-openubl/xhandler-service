@@ -2,6 +2,7 @@ package io.github.projectopenubl.xhandler.resources;
 
 import io.github.projectopenubl.xhandler.security.DomainsConfig;
 import io.github.projectopenubl.xhandler.jobs.JobStore;
+import io.github.projectopenubl.xhandler.jobs.handlers.DomainDeletionJob;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.models.DomainExitProvider;
 import jakarta.ws.rs.DELETE;
@@ -68,9 +69,6 @@ public class DomainResource {
     private final JobStore jobStore;
     private final DomainsConfig domains;
 
-    /** The daily schedule's job and lock (V1 baseline): a run on request never overlaps it. */
-    static final String DELETION_JOB = "domains.exit-deletion";
-    static final String DELETION_LOCK = "schedule:domain-exit-deletion";
 
     public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, AuditManager auditor, DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
             CompanyProvider companyProvider, DomainExitProvider exits, JobStore jobStore,
@@ -205,17 +203,17 @@ public class DomainResource {
     }
 
     /**
-     * Deletes the domain, as pulpcore does: owners only, only once it holds nothing that must be
-     * kept, i.e. no company (delete or deactivate them first; a domain whose companies hold
-     * documents leaves through the exit, DESIGN.md §13), and asynchronously. The domain row is
-     * locked while checking, and creating a company share-locks it, so none appears in between.
-     * The domain becomes {@code deleting} and a platform job ({@code domains.exit-deletion}, which
-     * the daily schedule also runs) deletes its files and rows. A deleting domain grants no
-     * permission (its pages are 404s at once); only its members' list still shows it, marked.
+     * Deletes the domain, as pulpcore does: owners only, only once it has no company (delete them
+     * first, as pulpcore refuses while repositories remain), and asynchronously. The domain row
+     * is locked while checking, and creating a company share-locks it, so none appears in
+     * between. The domain becomes {@code deleting} and a platform job ({@code domains.delete})
+     * deletes its files and every row, the domain's own included: its name is free again. A
+     * deleting domain grants no permission (its pages are 404s at once); only its members' list
+     * still shows it, marked.
      */
     @APIResponse(responseCode = "202", description = "El dominio se está eliminando; lo borra un trabajo.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
-    @APIResponse(responseCode = "409", description = "El dominio aún tiene empresas o comprobantes, o lo retiene la plataforma.",
+    @APIResponse(responseCode = "409", description = "El dominio aún tiene empresas o comprobantes.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "deleteDomain")
     @DELETE
@@ -228,7 +226,7 @@ public class DomainResource {
         checkDeletable(domain);
         exits.markForDeletion(domainId);
         // A platform job: a job of the domain would be among the rows it deletes
-        jobStore.enqueuePlatform(DELETION_JOB, 2, Map.of("trigger", "request"), List.of(DELETION_LOCK));
+        jobStore.enqueuePlatform(DomainDeletionJob.NAME, 2, Map.of("domain_id", domainId.toString()), List.of("domain:" + domainId));
         jobStore.notifyWakeup();
         auditor.record(scope, "domain.deleted", "domain", domainId, Map.of("name", domain.getName()));
         domainProvider.refresh(domain);
@@ -242,18 +240,13 @@ public class DomainResource {
         if (!"active".equals(domain.getStatus())) {
             throw ApiException.conflict("not_active", "El dominio no está activo.");
         }
-        if (domain.isAuditHold() || domain.isArchivePlan()) {
-            throw ApiException.conflict("domain_retained",
-                    "La plataforma retiene este dominio (auditoría tributaria o plan de archivo): no se puede eliminar.");
-        }
         if (!companyProvider.getCompanies(0, 1).isEmpty()) {
             throw ApiException.conflict("domain_has_companies",
-                    "El dominio aún tiene empresas: elimínelas primero. Si alguna tiene comprobantes, el dominio sale de la plataforma"
-                            + " con la salida del dominio (en Exportaciones).");
+                    "El dominio aún tiene empresas: elimínelas primero.");
         }
         if (exits.hasTaxRecords()) {
             throw ApiException.conflict("domain_has_documents",
-                    "El dominio tiene comprobantes o recepciones que deben conservarse: use la salida del dominio (en Exportaciones).");
+                    "El dominio aún tiene comprobantes o recepciones de empresas eliminadas.");
         }
         if (exits.hasPendingExport()) {
             throw ApiException.conflict("export_in_progress", "Hay una exportación en curso. Espere a que termine.");

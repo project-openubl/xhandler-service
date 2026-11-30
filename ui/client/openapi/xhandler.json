@@ -480,10 +480,6 @@
           "status" : {
             "type" : "string"
           },
-          "retention_years" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
           "permissions" : {
             "type" : "array",
             "items" : {
@@ -762,27 +758,6 @@
             "type" : "string"
           },
           "correlation_id" : {
-            "type" : "string"
-          }
-        }
-      },
-      "ExitRequest" : {
-        "type" : "object",
-        "required" : [ "confirm_name" ],
-        "properties" : {
-          "confirm_name" : {
-            "type" : "string",
-            "pattern" : "\\S"
-          }
-        }
-      },
-      "ExitView" : {
-        "type" : "object",
-        "properties" : {
-          "status" : {
-            "type" : "string"
-          },
-          "delete_after" : {
             "type" : "string"
           }
         }
@@ -2800,7 +2775,7 @@
             }
           },
           "409" : {
-            "description" : "El dominio aún tiene empresas o comprobantes, o lo retiene la plataforma.",
+            "description" : "El dominio aún tiene empresas o comprobantes.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8295,72 +8270,6 @@
         },
         "summary" : "Remove",
         "tags" : [ "Email Suppressions" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/v1/domains/{domain}/exit" : {
-      "post" : {
-        "operationId" : "exitDomain",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ExitRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ExitView"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "Exit",
-        "tags" : [ "Domain Exit" ],
         "security" : [ {
           "bearer" : [ ]
         } ]

@@ -106,8 +106,8 @@ public class CompanyResource {
             DomainScope scope = access.enter(domainId, Permission.ADD_COMPANY);
             // Share-locks the domain: a domain deletion (FOR UPDATE) can't miss a new company
             DomainModel domain = domainProvider.getDomainForShare(domainId).orElseThrow(ApiException::notFound);
-            if ("exited".equals(domain.getStatus()) || "deleting".equals(domain.getStatus())) {
-                throw ApiException.conflict("domain_exited", "El dominio dejó la plataforma: no puede registrar empresas.");
+            if ("deleting".equals(domain.getStatus())) {
+                throw ApiException.conflict("domain_deleting", "El dominio se está eliminando: no puede registrar empresas.");
             }
             CompanyModel company = companyProvider.newCompany(Ids.newId());
             company.setDomainId(domainId);

@@ -10,5 +10,4 @@ public record DomainRepresentation(
         String name,
         String description,
         String status,
-        int retentionYears,
         @Schema(description = "Permisos del usuario en el dominio (códigos `xhandler.*`).") List<String> permissions) {}

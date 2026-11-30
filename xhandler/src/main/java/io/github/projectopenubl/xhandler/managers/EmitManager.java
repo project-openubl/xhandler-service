@@ -240,9 +240,9 @@ public class EmitManager {
     /** The company may emit this document type now: active, and authorized when it emits as PSE (§3.2). */
     public void checkCompany(CompanyModel company, String tipo) {
         DomainModel domain = domainProvider.getDomain(company.getDomainId()).orElse(null);
-        if (domain != null && ("exited".equals(domain.getStatus()) || "deleting".equals(domain.getStatus()))) {
-            // Readable until its data is deleted, but it left: no new documents (§13)
-            throw ApiException.conflict("domain_exited", "El dominio dejó la plataforma: no puede emitir comprobantes.");
+        if (domain != null && "deleting".equals(domain.getStatus())) {
+            // Being deleted (§13): no new documents
+            throw ApiException.conflict("domain_deleting", "El dominio se está eliminando: no puede emitir comprobantes.");
         }
         if (!company.isActive()) {
             throw ApiException.conflict("company_inactive", "La empresa está desactivada.");

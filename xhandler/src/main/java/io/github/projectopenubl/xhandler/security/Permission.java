@@ -71,7 +71,7 @@ public enum Permission {
     EXPORT_DOMAIN(Scope.DOMAIN, Level.ADMIN, "export_domain", "Exportar los datos del dominio y descargar las exportaciones."),
 
     // Domain, owner level
-    DELETE_DOMAIN(Scope.DOMAIN, Level.OWNER, "delete_domain", "Eliminar el dominio sin empresas, o pedir su salida (baja)."),
+    DELETE_DOMAIN(Scope.DOMAIN, Level.OWNER, "delete_domain", "Eliminar el dominio sin empresas, para siempre."),
 
     // Global: identity and access
     VIEW_USER(Scope.GLOBAL, Level.VIEWER, "view_user", "Ver usuarios."),

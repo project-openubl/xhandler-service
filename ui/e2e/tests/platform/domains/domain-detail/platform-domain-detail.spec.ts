@@ -41,11 +41,6 @@ test("shows a domain, lists its companies on demand and confirms wide actions", 
   await expect(
     page.getByText(/Se reintentar(á|án) \d+ comprobantes?/),
   ).toBeVisible();
-
-  // An active domain has no exit to cancel.
-  await expect(
-    page.getByRole("button", { name: "Cancelar salida" }),
-  ).toHaveAttribute("aria-disabled", "true");
 });
 
 test("an unknown domain is a 404 page", async ({ page }) => {

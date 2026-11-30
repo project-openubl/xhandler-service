@@ -1,14 +1,8 @@
 import type React from "react";
-import { useState } from "react";
 
-import { useNavigate } from "@tanstack/react-router";
 import dayjs from "dayjs";
 
 import {
-  Card,
-  CardBody,
-  CardFooter,
-  CardTitle,
   Content,
   ContentVariants,
   Label,
@@ -24,7 +18,6 @@ import {
 import { ActionsColumn, type IAction } from "@patternfly/react-table";
 
 import type { ExportView } from "@app/client/xhandler";
-import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { DomainContextSelector } from "@app/components/DomainContextSelector";
@@ -39,11 +32,9 @@ import {
 import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   exportParts,
   isExportStatus,
-  useDomainExitMutation,
   useExportCreateMutation,
   useExportPartDownloadMutation,
   useExportsListQuery,
@@ -69,15 +60,12 @@ const statusCell = (status: string | undefined): React.ReactNode => {
 };
 
 /**
- * The domain's data exports (every document's XML, CDR, PDF and JSON, plus receptions) and
- * leaving the platform, which needs a recent export (DESIGN.md §13).
+ * The domain's data exports (every document's XML, CDR, PDF and JSON, plus receptions),
+ * DESIGN.md §13.
  */
 export const ExportList: React.FC = () => {
-  const domain = useSelectedDomain();
-  const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainPermissions();
-  const [isExitOpen, setIsExitOpen] = useState(false);
+  const { can } = useDomainPermissions();
 
   const [pagination, setPagination] = usePersistentState({
     ...PAGINATION_LIST_STATE.pagination,
@@ -119,19 +107,6 @@ export const ExportList: React.FC = () => {
   const downloadPart = useExportPartDownloadMutation({
     onError: errorToast("No se pudo descargar la parte"),
   });
-  const exitDomain = useDomainExitMutation({
-    onSuccess: async (_data, { confirm_name }) => {
-      addNotification({
-        variant: "success",
-        title: `El dominio ${confirm_name} dejó la plataforma`,
-        description:
-          "Sus datos se conservan el plazo legal y luego se eliminan.",
-      });
-      await navigate({ to: "/dominios" });
-    },
-    onError: errorToast("No se pudo dejar la plataforma"),
-  });
-
   const actionsFor = (item: ExportView): IAction[] =>
     item.status === "done"
       ? exportParts(item).map((part) => ({
@@ -247,45 +222,6 @@ export const ExportList: React.FC = () => {
           <UnauthorizedState description="No tienes permiso para exportar los datos de este dominio." />
         )}
       </PageSection>
-      <PageSection>
-        <Card>
-          <CardTitle component="h2">Dejar la plataforma</CardTitle>
-          <CardBody>
-            El dominio deja de emitir y sus datos se eliminan al vencer el plazo
-            legal de conservación. Antes necesitas una exportación de los
-            últimos 30 días que incluya todos los comprobantes, y ninguno puede
-            estar esperando respuesta de SUNAT.
-          </CardBody>
-          <CardFooter>
-            <GatedButton
-              variant="secondary"
-              onClick={() => setIsExitOpen(true)}
-              {...disabledProps("xhandler.delete_domain")}
-            >
-              Dejar la plataforma
-            </GatedButton>
-          </CardFooter>
-        </Card>
-      </PageSection>
-
-      <ConfirmActionModal
-        isOpen={isExitOpen}
-        title="¿Dejar la plataforma?"
-        body="El dominio dejará de emitir comprobantes. No se puede deshacer."
-        confirmLabel="Dejar la plataforma"
-        cancelLabel="Volver"
-        titleIconVariant="warning"
-        // The exit asks for the domain's name, the one in the address
-        confirmText={domain}
-        isConfirming={exitDomain.isPending}
-        onConfirm={() =>
-          exitDomain.mutate(
-            { confirm_name: domain },
-            { onSuccess: () => setIsExitOpen(false) },
-          )
-        }
-        onCancel={() => setIsExitOpen(false)}
-      />
     </>
   );
 };

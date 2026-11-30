@@ -9,7 +9,6 @@ import {
 } from "@tanstack/react-query";
 
 import {
-  adminCancelDomainExit,
   type AdminCompany,
   type AdminDomain,
   adminGetDomain,
@@ -21,16 +20,11 @@ import {
   adminReleaseCompanySending,
   adminReleaseDomainSending,
   adminRetryDomainDocuments,
-  adminSetDomainArchivePlan,
-  adminSetDomainAuditHold,
   adminSuppressEmail,
   type BulkRetry,
   type CompanySending,
   type Count,
-  type DomainArchivePlan,
-  type DomainAuditHold,
   type DomainSending,
-  type DomainStatus,
   type EmailSuppression,
   type PageAdminDomain,
 } from "@app/client/xhandler-admin";
@@ -273,71 +267,3 @@ export const useAdminSuppressEmailMutation = (
     onSuccess: options?.onSuccess,
     onError: options?.onError,
   });
-
-/** `PUT /data-protection/domains/{id}/audit-hold`: keeps the domain's data past its deletion date. */
-export const useAdminSetAuditHoldMutation = (
-  domain: string,
-  options?: IMutationCallbacks<DomainAuditHold, boolean, XhandlerAxiosError>,
-) => {
-  const invalidate = useInvalidateAdminDomain();
-  return useMutation<DomainAuditHold, XhandlerAxiosError, boolean>({
-    mutationFn: async (auditHold) =>
-      (
-        await adminSetDomainAuditHold({
-          path: { domain },
-          body: { audit_hold: auditHold },
-          throwOnError: true,
-        })
-      ).data,
-    onSuccess: async (data, auditHold) => {
-      await invalidate(domain);
-      await options?.onSuccess?.(data, auditHold);
-    },
-    onError: options?.onError,
-  });
-};
-
-/** `PUT /data-protection/domains/{id}/archive-plan`: an exited domain kept with no deletion date. */
-export const useAdminSetArchivePlanMutation = (
-  domain: string,
-  options?: IMutationCallbacks<DomainArchivePlan, boolean, XhandlerAxiosError>,
-) => {
-  const invalidate = useInvalidateAdminDomain();
-  return useMutation<DomainArchivePlan, XhandlerAxiosError, boolean>({
-    mutationFn: async (archivePlan) =>
-      (
-        await adminSetDomainArchivePlan({
-          path: { domain },
-          body: { archive_plan: archivePlan },
-          throwOnError: true,
-        })
-      ).data,
-    onSuccess: async (data, archivePlan) => {
-      await invalidate(domain);
-      await options?.onSuccess?.(data, archivePlan);
-    },
-    onError: options?.onError,
-  });
-};
-
-/** `POST /data-protection/domains/{id}/exit/cancel`: an exited domain becomes active again. */
-export const useAdminCancelDomainExitMutation = (
-  domain: string,
-  options?: IMutationCallbacks<DomainStatus, void, XhandlerAxiosError>,
-) => {
-  const invalidate = useInvalidateAdminDomain();
-  return useMutation<DomainStatus, XhandlerAxiosError, void>({
-    mutationFn: async () =>
-      (
-        await adminCancelDomainExit({
-          path: { domain },
-          throwOnError: true,
-        })
-      ).data,
-    onSuccess: async (data) => {
-      await invalidate(domain);
-      await options?.onSuccess?.(data, undefined);
-    },
-    onError: options?.onError,
-  });
-};
