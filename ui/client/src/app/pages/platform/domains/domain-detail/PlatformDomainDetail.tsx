@@ -207,7 +207,7 @@ const PlatformDomainDetailContent: React.FC<IPlatformDomainDetailProps> = ({
               ) : null}
               {detail.audit_hold ? (
                 <Label isCompact color="purple">
-                  Retenida por auditoría
+                  Retenido por auditoría
                 </Label>
               ) : null}
             </LabelGroup>

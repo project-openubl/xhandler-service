@@ -11,7 +11,9 @@ test("shows a domain, lists its companies on demand and confirms wide actions", 
   await expect(
     page.getByRole("heading", { name: "Datos", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText(domain!, { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: domain!, exact: true }),
+  ).toBeVisible();
 
   // Listing companies is audited: only on demand.
   const companies = page.getByRole("grid", {
