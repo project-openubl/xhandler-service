@@ -237,8 +237,7 @@ public class SireResource {
             throw ApiException.notFound();
         }
         auditor.record(scope, "sire.file_read", "company", companyId, Map.of("book", book, "period", period, "kind", kind));
-        return Response.ok(files.get(ref.get())).type("application/zip")
-                .header("Content-Disposition", "attachment; filename=\"sire-" + book + "-" + period + "-" + kind + ".zip\"").build();
+        return Downloads.of(files, ref.get(), "application/zip", "sire-" + book + "-" + period + "-" + kind + ".zip");
     }
 
     private UUID find(UUID companyId, String sunatEnv, String book, String period) {

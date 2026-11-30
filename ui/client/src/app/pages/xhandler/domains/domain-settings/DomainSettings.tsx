@@ -105,6 +105,24 @@ export const DomainSettings: React.FC = () => {
           </DescriptionListDescription>
         </DescriptionListGroup>
         <DescriptionListGroup>
+          <DescriptionListTerm>Almacenamiento</DescriptionListTerm>
+          <DescriptionListDescription>
+            {domain.storage_class === "s3" && domain.storage_settings
+              ? `S3: ${domain.storage_settings.bucket ?? "-"} en ${domain.storage_settings.endpoint ?? "-"} (${domain.storage_settings.region ?? "-"})`
+              : "El de la instalación"}
+          </DescriptionListDescription>
+        </DescriptionListGroup>
+        {domain.storage_class === "s3" ? (
+          <DescriptionListGroup>
+            <DescriptionListTerm>Descargas</DescriptionListTerm>
+            <DescriptionListDescription>
+              {domain.redirect_to_object_storage
+                ? "Se descargan directamente del bucket, con un enlace temporal"
+                : "Se descargan a través de la plataforma"}
+            </DescriptionListDescription>
+          </DescriptionListGroup>
+        ) : null}
+        <DescriptionListGroup>
           <DescriptionListTerm>Mis permisos</DescriptionListTerm>
           <DescriptionListDescription>
             {permissionCount(domain.permissions?.length ?? 0)}

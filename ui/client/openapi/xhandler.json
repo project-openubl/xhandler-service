@@ -250,6 +250,19 @@
               "type" : "string"
             },
             "description" : "Etiquetas libres (clave → valor), como pulp_labels."
+          },
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore."
+          },
+          "storage_settings" : {
+            "description" : "El bucket propio con `s3`; sus claves no se devuelven.",
+            "type" : "object",
+            "$ref" : "#/components/schemas/StorageSettings"
+          },
+          "redirect_to_object_storage" : {
+            "type" : "boolean",
+            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión sí."
           }
         }
       },
@@ -501,7 +514,20 @@
           },
           "status" : {
             "type" : "string",
-            "description" : "active, o deleting mientras un trabajo borra sus datos (DELETE /domains/{domain})."
+            "description" : "active; migrating mientras un trabajo mueve sus archivos a otro almacenamiento (POST …/migrate); deleting mientras un trabajo borra sus datos (DELETE /domains/{domain})."
+          },
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore."
+          },
+          "storage_settings" : {
+            "description" : "El bucket propio, sin las claves; null con `default`.",
+            "type" : "object",
+            "$ref" : "#/components/schemas/StorageSettingsView"
+          },
+          "redirect_to_object_storage" : {
+            "type" : "boolean",
+            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal, como redirect_to_object_storage de pulpcore."
           },
           "created_at" : {
             "$ref" : "#/components/schemas/Instant"
@@ -1104,6 +1130,22 @@
           }
         }
       },
+      "MigrateDomainStorage" : {
+        "type" : "object",
+        "required" : [ "storage_class" ],
+        "properties" : {
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`s3` (un bucket propio) o `default` (el almacenamiento de la instalación).",
+            "pattern" : "\\S"
+          },
+          "storage_settings" : {
+            "description" : "Requerido con `s3`.",
+            "type" : "object",
+            "$ref" : "#/components/schemas/StorageSettings"
+          }
+        }
+      },
       "MyPermissions" : {
         "type" : "object",
         "required" : [ "permissions" ],
@@ -1188,6 +1230,19 @@
               "type" : "string"
             },
             "description" : "Reemplaza todas las etiquetas; omitidas, no cambian."
+          },
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore. Omitido, no cambia."
+          },
+          "storage_settings" : {
+            "description" : "El bucket propio con `s3`; sus claves no se devuelven.",
+            "type" : "object",
+            "$ref" : "#/components/schemas/StorageSettings"
+          },
+          "redirect_to_object_storage" : {
+            "type" : "boolean",
+            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión no cambia."
           }
         }
       },
@@ -1900,6 +1955,56 @@
           }
         }
       },
+      "StorageSettings" : {
+        "type" : "object",
+        "properties" : {
+          "endpoint" : {
+            "type" : "string",
+            "description" : "URL del servicio S3 (https, dirección pública), p. ej. `https://s3.us-east-1.amazonaws.com`.",
+            "maxLength" : 500
+          },
+          "bucket" : {
+            "type" : "string",
+            "description" : "Bucket donde se guardan los archivos del dominio.",
+            "maxLength" : 255
+          },
+          "region" : {
+            "type" : "string",
+            "description" : "Región; por omisión `us-east-1`.",
+            "maxLength" : 100
+          },
+          "access_key" : {
+            "type" : "string",
+            "description" : "Clave de acceso; solo escritura.",
+            "writeOnly" : true,
+            "maxLength" : 500
+          },
+          "secret_key" : {
+            "type" : "string",
+            "description" : "Clave secreta; solo escritura.",
+            "writeOnly" : true,
+            "maxLength" : 500
+          }
+        }
+      },
+      "StorageSettingsView" : {
+        "type" : "object",
+        "properties" : {
+          "endpoint" : {
+            "type" : "string"
+          },
+          "bucket" : {
+            "type" : "string"
+          },
+          "region" : {
+            "type" : "string"
+          },
+          "has_credentials" : {
+            "type" : "boolean",
+            "description" : "Si hay claves de acceso guardadas (nunca se devuelven)."
+          }
+        }
+      },
       "SunatEndpoint" : {
         "type" : "object",
         "properties" : {
@@ -2003,6 +2108,19 @@
               "type" : "string"
             },
             "description" : "Etiquetas libres (clave → valor); omitidas, quedan vacías."
+          },
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore. Omitido, no cambia."
+          },
+          "storage_settings" : {
+            "description" : "El bucket propio con `s3`; sus claves no se devuelven.",
+            "type" : "object",
+            "$ref" : "#/components/schemas/StorageSettings"
+          },
+          "redirect_to_object_storage" : {
+            "type" : "boolean",
+            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión no cambia."
           }
         }
       },
@@ -8876,6 +8994,92 @@
         },
         "summary" : "Cancel",
         "tags" : [ "Job Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/migrate" : {
+      "post" : {
+        "operationId" : "migrateDomainStorage",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MigrateDomainStorage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Migración encargada a un trabajo.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Es el dominio predeterminado, o ya se está migrando.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Almacenamiento inválido o inaccesible.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Migrate",
+        "tags" : [ "Domain Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]

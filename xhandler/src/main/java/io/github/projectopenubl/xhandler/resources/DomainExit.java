@@ -102,8 +102,7 @@ public class DomainExit {
         }
         Map<String, Object> part = parts.get(index);
         auditor.record(scope, "domain.export_downloaded", "domain", domainId, Map.of("part", String.valueOf(part.get("name"))));
-        return Response.ok(files.get((String) part.get("ref"))).type("application/zip")
-                .header("Content-Disposition", "attachment; filename=\"" + part.get("name") + "\"").build();
+        return Downloads.of(files, (String) part.get("ref"), "application/zip", String.valueOf(part.get("name")));
     }
 
     ExportRepresentation view(UUID id) {

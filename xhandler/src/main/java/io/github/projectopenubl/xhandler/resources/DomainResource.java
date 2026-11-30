@@ -1,5 +1,9 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.jobs.handlers.DomainMigrateJob;
+import io.github.projectopenubl.xhandler.managers.DomainStorageManager;
+import io.github.projectopenubl.xhandler.representations.idm.MigrateDomainStorageRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.StorageSettingsRepresentation;
 import io.github.projectopenubl.xhandler.jobs.JobStore;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.jobs.handlers.DomainDeletionJob;
@@ -90,11 +94,13 @@ public class DomainResource {
     private final Jobs jobs;
     private final DomainsConfig domains;
     private final StatusResource status;
+    private final DomainStorageManager storage;
 
     public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, IamAccess iam, AuditManager auditor,
             DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation,
             RepresentationToModel representationToModel, CompanyProvider companyProvider, DomainExitProvider exits, JobStore jobStore,
-            Jobs jobs, DomainsConfig domains, StatusResource status) {
+            Jobs jobs, DomainsConfig domains, StatusResource status, DomainStorageManager storage) {
+        this.storage = storage;
         this.membership = membership;
         this.currentActor = currentActor;
         this.access = access;
@@ -150,9 +156,13 @@ public class DomainResource {
                 .sorted(order)
                 .skip(from)
                 .limit(size)
-                .map(r -> new DomainRepresentation(r.id(), ModelToRepresentation.domainPrn(r.id()), ModelToRepresentation.domainHref(r.name()),
-                        r.name(), r.description(), r.labels(), r.status(), r.createdAt(), r.updatedAt(),
-                        List.copyOf(Permission.domainOnly(r.permissions()))))
+                .map(r -> {
+                    DomainStorageManager.View view = storage.view(r.id());
+                    return new DomainRepresentation(r.id(), ModelToRepresentation.domainPrn(r.id()), ModelToRepresentation.domainHref(r.name()),
+                            r.name(), r.description(), r.labels(), ModelToRepresentation.domainStatus(r.status(), view), view.storageClass(),
+                            view.settings(), view.redirectToObjectStorage(), r.createdAt(), r.updatedAt(),
+                            List.copyOf(Permission.domainOnly(r.permissions())));
+                })
                 .toList();
         return new PageRepresentation<>(items, size, from);
     }
@@ -211,20 +221,24 @@ public class DomainResource {
         }
 
         UUID domainId = Ids.newId();
+        // pulpcore's storage_class/storage_settings: validated (and the bucket tried) before anything is written
+        DomainStorageManager.Spec spec = storage.prepare(domainId, request.storageClass(), request.storageSettings());
         access.setDomain(domainId);
 
         DomainModel domain = domainProvider.newDomain(domainId);
         representationToModel.updateDomain(request, domain);
         domain.setLabels(labels);
+        domain.setRedirectToObjectStorage(request.redirectToObjectStorage() == null || request.redirectToObjectStorage());
         domain.setCreatedBy(actor.subject());
         domainProvider.persist(domain);
         flush();
+        storage.applyCurrent(domainId, spec);
 
         // The creator becomes the domain's owner (pulpcore's creation hook)
         DomainScope scope = new DomainScope(domainId, actor, LockedRole.DOMAIN_OWNER.codenames());
         auditor.record(scope, "domain.created", "domain", domainId, Map.of("name", name));
         roleAssignments.assignOwner(scope, currentActor.userId());
-        return Response.status(201).entity(modelToRepresentation.toRepresentation(domain, scope.permissions())).build();
+        return Response.status(201).entity(modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(domainId))).build();
     }
 
     @Operation(operationId = "getDomain")
@@ -234,7 +248,7 @@ public class DomainResource {
     public DomainRepresentation get(@PathParam("domain") String name) {
         DomainScope scope = access.enter(name, Permission.VIEW_DOMAIN);
         DomainModel domain = domainProvider.getDomain(scope.domainId()).orElseThrow(ApiException::notFound);
-        return modelToRepresentation.toRepresentation(domain, scope.permissions());
+        return modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(scope.domainId()));
     }
 
     /**
@@ -258,7 +272,9 @@ public class DomainResource {
         changes.put("name", request.name());
         changes.put("description", RepresentationToModel.description(request.description()));
         changes.put("labels", request.labels() == null ? Map.of() : request.labels());
-        return Response.accepted(requestUpdate(current, changes)).build();
+        // Storage absent stays as it is: a PUT without it must not drop a bucket that holds files
+        return Response.accepted(requestUpdate(current, changes, request.storageClass(), request.storageSettings(),
+                request.redirectToObjectStorage())).build();
     }
 
     /** Changes some of the domain's name, description and labels, asynchronously (see {@link #update}). */
@@ -283,15 +299,28 @@ public class DomainResource {
         if (request.labels() != null) {
             changes.put("labels", request.labels());
         }
-        return Response.accepted(requestUpdate(current, changes)).build();
+        return Response.accepted(requestUpdate(current, changes, request.storageClass(), request.storageSettings(),
+                request.redirectToObjectStorage())).build();
     }
 
-    private JobRepresentation requestUpdate(String current, Map<String, Object> changes) {
+    private JobRepresentation requestUpdate(String current, Map<String, Object> changes, String storageClass,
+            StorageSettingsRepresentation storageSettings, Boolean redirectToObjectStorage) {
         DomainScope scope = access.enter(current, Permission.CHANGE_DOMAIN);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
         if (DomainsConfig.DEFAULT.equals(domain.getName())) {
             throw defaultDomain();
+        }
+        if (storage.isMigrating()) {
+            throw migrating();
+        }
+        if (storageClass != null || storageSettings != null) {
+            // As pulp's update: only the settings change; moving the files is POST …/migrate.
+            // The keys travel sealed in the job's args (never returned by the jobs API).
+            changes.put("storage", storage.prepare(domainId, storageClass == null ? DomainStorageManager.S3 : storageClass, storageSettings).toArgs());
+        }
+        if (redirectToObjectStorage != null) {
+            changes.put("redirect_to_object_storage", redirectToObjectStorage);
         }
         if (changes.containsKey("name")) {
             String name = checkName((String) changes.get("name"));
@@ -387,13 +416,54 @@ public class DomainResource {
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
         checkDeletable(domain);
+        if (storage.isMigrating()) {
+            throw migrating();
+        }
         exits.markForDeletion(domainId);
         // A platform job: a job of the domain would be among the rows it deletes
         jobStore.enqueuePlatform(DomainDeletionJob.NAME, 2, Map.of("domain_id", domainId.toString()), List.of("domain:" + domainId));
         jobStore.notifyWakeup();
         auditor.record(scope, "domain.deleted", "domain", domainId, Map.of("name", domain.getName()));
         domainProvider.refresh(domain);
-        return Response.accepted(modelToRepresentation.toRepresentation(domain, scope.permissions())).build();
+        return Response.accepted(modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(domainId))).build();
+    }
+
+    /**
+     * Moves the domain's files to another storage, as pulpcore's {@code POST /domains/migrate/}
+     * (DomainBackendMigratorSerializer): the request validates the target (and tries the bucket)
+     * and records it; a job copies every file, then switches the domain to it. Meanwhile the
+     * domain shows {@code migrating}: new files go to the target and reads fall back to the
+     * current storage, so nothing is refused. The old files stay (as pulp's).
+     */
+    @APIResponse(responseCode = "202", description = "Migración encargada a un trabajo.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
+    @APIResponse(responseCode = "409", description = "Es el dominio predeterminado, o ya se está migrando.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @APIResponse(responseCode = "422", description = "Almacenamiento inválido o inaccesible.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "migrateDomainStorage")
+    @POST
+    @Path("/{domain}/migrate")
+    @Transactional
+    public Response migrate(@PathParam("domain") String name, @Valid MigrateDomainStorageRepresentation request) {
+        DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
+        UUID domainId = scope.domainId();
+        DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
+        if (DomainsConfig.DEFAULT.equals(domain.getName())) {
+            throw defaultDomain();
+        }
+        if (storage.isMigrating()) {
+            throw migrating();
+        }
+        DomainStorageManager.Spec spec = storage.prepare(domainId, request.storageClass(), request.storageSettings());
+        storage.setTarget(domainId, spec);
+        JobModel job = jobs.enqueue(scope, DomainMigrateJob.NAME, 3, Map.of(), List.of("domain:" + domainId), null);
+        auditor.record(scope, "domain.migrate_requested", "domain", domainId, Map.of("storage_class", spec.storageClass()));
+        return Response.accepted(modelToRepresentation.toRepresentation(job)).build();
+    }
+
+    private static ApiException migrating() {
+        return ApiException.conflict("domain_migrating", "El dominio está migrando sus archivos a otro almacenamiento. Espere a que termine.");
     }
 
     private void checkDeletable(DomainModel domain) {

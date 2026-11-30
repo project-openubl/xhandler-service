@@ -44,6 +44,11 @@ public interface DomainModel extends Model {
 
     void setDeletedAt(Instant deletedAt);
 
+    /** pulpcore's redirect_to_object_storage: downloads of a domain's own bucket go straight to it. */
+    boolean isRedirectToObjectStorage();
+
+    void setRedirectToObjectStorage(boolean redirectToObjectStorage);
+
     /** pulpcore's pulp_labels. */
     java.util.Map<String, String> getLabels();
 

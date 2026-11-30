@@ -53,10 +53,18 @@ public class ModelToRepresentation {
                 company.getRuc().equals(k.getRuc()));
     }
 
-    public DomainRepresentation toRepresentation(DomainModel domain, java.util.Collection<String> permissions) {
+    public DomainRepresentation toRepresentation(DomainModel domain, java.util.Collection<String> permissions,
+            io.github.projectopenubl.xhandler.managers.DomainStorageManager.View storage) {
         return new DomainRepresentation(domain.getId(), domainPrn(domain.getId()), domainHref(domain.getName()), domain.getName(),
-                domain.getDescription(), domain.getLabels(), domain.getStatus(), domain.getCreatedAt(), domain.getUpdatedAt(),
+                domain.getDescription(), domain.getLabels(), domainStatus(domain.getStatus(), storage), storage.storageClass(),
+                storage.settings(), storage.redirectToObjectStorage(), domain.getCreatedAt(), domain.getUpdatedAt(),
                 permissions.stream().sorted().toList());
+    }
+
+    /** {@code migrating} while a migrate job moves an active domain's files (a view, not a stored status). */
+    public static String domainStatus(String status,
+            io.github.projectopenubl.xhandler.managers.DomainStorageManager.View storage) {
+        return "active".equals(status) && storage.migrating() ? "migrating" : status;
     }
 
     /** The platform identifier of a domain, in the {@code xh:<type>:<uuid>} format (pulpcore's PRN). */

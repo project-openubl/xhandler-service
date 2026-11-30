@@ -2,6 +2,7 @@
 export const DOMAIN_STATUS_LABELS: Record<string, string> = {
   active: "Activo",
   deleting: "Eliminándose",
+  migrating: "Migrando sus archivos",
   suspended: "Suspendido",
 };
 

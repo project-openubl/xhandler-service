@@ -132,4 +132,14 @@ public class DomainAdapter implements DomainModel, JpaModel<DomainEntity> {
     public void setLabels(java.util.Map<String, String> labels) {
         entity.setLabels(new java.util.HashMap<>(labels));
     }
+
+    @Override
+    public boolean isRedirectToObjectStorage() {
+        return entity.isRedirectToObjectStorage();
+    }
+
+    @Override
+    public void setRedirectToObjectStorage(boolean redirectToObjectStorage) {
+        entity.setRedirectToObjectStorage(redirectToObjectStorage);
+    }
 }

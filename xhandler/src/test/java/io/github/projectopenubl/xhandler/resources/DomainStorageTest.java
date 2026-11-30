@@ -1,0 +1,158 @@
+package io.github.projectopenubl.xhandler.resources;
+
+import static io.github.projectopenubl.xhandler.Api.as;
+import static io.github.projectopenubl.xhandler.Api.randomDomainName;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.github.projectopenubl.xhandler.Api;
+import io.github.projectopenubl.xhandler.files.FakeS3;
+import io.github.projectopenubl.xhandler.files.FileStore;
+import io.github.projectopenubl.xhandler.xml.EngineStub;
+import io.quarkus.test.common.QuarkusTestResource;
+import io.quarkus.test.junit.QuarkusTest;
+import io.restassured.response.Response;
+import jakarta.inject.Inject;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+/** Per-domain storage, migrate and redirect to object storage, as pulpcore's (DESIGN.md §6). */
+@QuarkusTest
+@QuarkusTestResource(EngineStub.class)
+class DomainStorageTest {
+
+    @Inject
+    TestCompanies companies;
+
+    @Inject
+    TestDocuments docs;
+
+    @Inject
+    FileStore files;
+
+    FakeS3 s3;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        s3 = new FakeS3("tenant-a", "tenant-b");
+        Api.canCreateDomains("alice");
+    }
+
+    @AfterEach
+    void tearDown() {
+        s3.close();
+    }
+
+    Map<String, Object> s3Settings(String bucket) {
+        Map<String, Object> settings = new LinkedHashMap<>();
+        settings.put("endpoint", s3.endpoint());
+        settings.put("bucket", bucket);
+        settings.put("access_key", "AKIDTENANT");
+        settings.put("secret_key", "SECRET-NEVER-RETURNED");
+        return settings;
+    }
+
+    UUID createWithBucket(String name, String bucket) {
+        String body = as("alice").body(Map.of("name", name, "storage_class", "s3", "storage_settings", s3Settings(bucket)))
+                .post("/api/v1/domains").then().statusCode(201)
+                .body("storage_class", equalTo("s3"))
+                .body("storage_settings.bucket", equalTo(bucket))
+                .body("storage_settings.has_credentials", equalTo(true))
+                .body("redirect_to_object_storage", equalTo(true))
+                .extract().asString();
+        assertFalse(body.contains("SECRET-NEVER-RETURNED") || body.contains("AKIDTENANT"), body);
+        UUID id = UUID.fromString(io.restassured.path.json.JsonPath.from(body).getString("id"));
+        Api.named(id, name);
+        return id;
+    }
+
+    @Test
+    void a_domains_files_live_in_its_own_bucket_and_downloads_redirect_there() {
+        String name = randomDomainName();
+        UUID domain = createWithBucket(name, "tenant-a");
+        String base = "/api/v1/domains/" + name;
+        // Secrets never come back, in the detail or the list
+        String detail = as("alice").get(base).then().statusCode(200).body("storage_class", equalTo("s3")).extract().asString();
+        String list = as("alice").queryParam("name", name).get("/api/v1/domains").then().statusCode(200).extract().asString();
+        assertFalse(detail.contains("SECRET-NEVER-RETURNED") || list.contains("SECRET-NEVER-RETURNED"));
+
+        UUID company = companies.verified(domain, "fake");
+        UUID document = docs.pending(domain, company, "fake:bill", null).id();
+        assertFalse(s3.keys("tenant-a", FileStore.keyOf(domain, "")).isEmpty(), "the document's file is in the domain's bucket");
+
+        // redirect_to_object_storage (on by default): a short-lived link on the bucket
+        Response redirected = as("alice").redirects().follow(false).get(base + "/documents/" + document + "/files/xml");
+        assertEquals(302, redirected.statusCode());
+        String location = redirected.getHeader("Location");
+        assertTrue(location.startsWith(s3.endpoint() + "/tenant-a/domain/" + domain + "/") && location.contains("X-Amz-Signature="), location);
+
+        // Off: the API streams it from the bucket
+        String job = as("alice").body(Map.of("redirect_to_object_storage", false)).patch(base).then().statusCode(202).extract().path("id");
+        assertEquals("completed", Api.awaitDomainJob("alice", job, name));
+        as("alice").get(base).then().body("redirect_to_object_storage", equalTo(false));
+        String xml = as("alice").redirects().follow(false).get(base + "/documents/" + document + "/files/xml").then().statusCode(200)
+                .extract().asString();
+        assertTrue(xml.contains("<Invoice>"), xml);
+    }
+
+    @Test
+    void a_bucket_that_doesnt_answer_is_refused() {
+        as("alice").body(Map.of("name", randomDomainName(), "storage_class", "s3", "storage_settings", s3Settings("no-such-bucket")))
+                .post("/api/v1/domains").then().statusCode(422).body("kind", equalTo("invalid_storage"));
+        as("alice").body(Map.of("name", randomDomainName(), "storage_class", "filesystem"))
+                .post("/api/v1/domains").then().statusCode(422).body("kind", equalTo("invalid_storage"));
+    }
+
+    @Test
+    void migrate_moves_the_files_and_switches_the_domain() {
+        String name = randomDomainName();
+        UUID domain = createWithBucket(name, "tenant-a");
+        String base = "/api/v1/domains/" + name;
+        UUID company = companies.verified(domain, "fake");
+        UUID document = docs.pending(domain, company, "fake:bill", null).id();
+        String prefix = FileStore.keyOf(domain, "");
+        int before = s3.keys("tenant-a", prefix).size();
+
+        // To another bucket: every file is copied, then the domain uses it; the old files stay
+        String job = as("alice").body(Map.of("storage_class", "s3", "storage_settings", s3Settings("tenant-b")))
+                .post(base + "/migrate").then().statusCode(202).extract().path("id");
+        as("alice").get(base).then().body("status", equalTo("migrating"));
+        as("alice").body(Map.of("description", "x")).patch(base).then().statusCode(409).body("kind", equalTo("domain_migrating"));
+        as("alice").body(Map.of("storage_class", "default")).post(base + "/migrate").then().statusCode(409)
+                .body("kind", equalTo("domain_migrating"));
+        assertEquals("completed", Api.awaitDomainJob("alice", job, name));
+        as("alice").get(base).then().body("status", equalTo("active")).body("storage_settings.bucket", equalTo("tenant-b"));
+        // Every old file was copied; files created meanwhile (a CDR from the worker) went to the target
+        assertTrue(s3.keys("tenant-b", prefix).containsAll(s3.keys("tenant-a", prefix)), s3.keys("tenant-b", prefix).toString());
+        assertTrue(s3.keys("tenant-a", prefix).size() >= before, "the old files stay, as pulp's");
+
+        // Back to the installation's storage: the domain's bucket is no longer used
+        job = as("alice").body(Map.of("storage_class", "default")).post(base + "/migrate").then().statusCode(202).extract().path("id");
+        assertEquals("completed", Api.awaitDomainJob("alice", job, name));
+        as("alice").get(base).then().body("storage_class", equalTo("default")).body("storage_settings", nullValue());
+        String xml = as("alice").redirects().follow(false).get(base + "/documents/" + document + "/files/xml").then().statusCode(200)
+                .extract().asString();
+        assertTrue(xml.contains("<Invoice>"), "served from the installation's storage: " + xml);
+        String key = files.list(prefix).getFirst();
+        assertTrue(new String(files.get(key), StandardCharsets.UTF_8).length() > 0);
+    }
+
+    @Test
+    void the_default_domain_keeps_the_installations_storage() {
+        String dave = Api.userId("dave");
+        int status = as("olga").body(Map.of("role", "xhandler.domain_owner", "domain", "default"))
+                .post("/api/v1/users/" + dave + "/roles").then().extract().statusCode();
+        assertTrue(status == 201 || status == 409, "assigned: " + status);
+        as("dave").get("/api/v1/domains/default").then().statusCode(200).body("storage_class", equalTo("default"));
+        as("dave").body(Map.of("storage_class", "s3", "storage_settings", s3Settings("tenant-a"))).post("/api/v1/domains/default/migrate")
+                .then().statusCode(409).body("kind", equalTo("default_domain"));
+    }
+}

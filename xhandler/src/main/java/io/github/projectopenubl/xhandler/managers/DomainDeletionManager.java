@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.managers;
 
+import io.github.projectopenubl.xhandler.files.DomainStores;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.models.DomainExitProvider;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -19,10 +20,12 @@ public class DomainDeletionManager {
 
     private final DomainExitProvider exits;
     private final FileStore files;
+    private final DomainStores stores;
 
-    public DomainDeletionManager(DomainExitProvider exits, FileStore files) {
+    public DomainDeletionManager(DomainExitProvider exits, FileStore files, DomainStores stores) {
         this.exits = exits;
         this.files = files;
+        this.stores = stores;
     }
 
     /** Deletes the deleting domain's files and rows. */
@@ -32,7 +35,9 @@ public class DomainDeletionManager {
             files.delete(key);
             filesDeleted++;
         }
+        // Files first, from the domain's own bucket if it has one (its settings go with the rows)
         String counts = QuarkusTransaction.requiringNew().call(() -> exits.purgeDomain(domainId));
+        stores.invalidate(domainId);
         AUDIT.infof("domain %s deleted: %s, %d files", domainId, counts, filesDeleted);
     }
 }

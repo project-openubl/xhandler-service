@@ -1,5 +1,7 @@
 package io.github.projectopenubl.xhandler.jobs.handlers;
 
+import io.github.projectopenubl.xhandler.files.DomainStores;
+import io.github.projectopenubl.xhandler.managers.DomainStorageManager;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
@@ -18,7 +20,8 @@ import tools.jackson.databind.JsonNode;
 /**
  * Applies a domain update (PUT/PATCH /domains/{domain}), asynchronously as pulpcore's
  * AsyncUpdateMixin: the request validated it and reserved {@code domain:<id>}; the job sets what
- * the request carried ({@code name}, {@code description}, {@code labels}). A name taken in between
+ * the request carried ({@code name}, {@code description}, {@code labels}, {@code storage} (sealed),
+ * {@code redirect_to_object_storage}). A name taken in between
  * fails the job on the unique constraint.
  */
 @ApplicationScoped
@@ -28,11 +31,16 @@ public class DomainUpdateJob implements JobHandler {
     private final DomainAccess access;
     private final DomainProvider domainProvider;
     private final AuditManager auditor;
+    private final DomainStorageManager storage;
+    private final DomainStores stores;
 
-    public DomainUpdateJob(DomainAccess access, DomainProvider domainProvider, AuditManager auditor) {
+    public DomainUpdateJob(DomainAccess access, DomainProvider domainProvider, AuditManager auditor, DomainStorageManager storage,
+            DomainStores stores) {
         this.access = access;
         this.domainProvider = domainProvider;
         this.auditor = auditor;
+        this.storage = storage;
+        this.stores = stores;
     }
 
     @Override
@@ -44,7 +52,7 @@ public class DomainUpdateJob implements JobHandler {
     public Map<String, Object> run(JobContext context) {
         UUID domainId = context.domainId();
         JsonNode args = context.args();
-        return QuarkusTransaction.requiringNew().call(() -> {
+        Map<String, Object> result = QuarkusTransaction.requiringNew().call(() -> {
             DomainScope scope = access.enterAsPlatform(domainId);
             DomainModel domain = domainProvider.getDomainForUpdate(domainId)
                     .orElseThrow(() -> new IllegalStateException("domain " + domainId + " is gone"));
@@ -69,11 +77,26 @@ public class DomainUpdateJob implements JobHandler {
                     changes.put("labels", true);
                 }
             }
+            if (args.has("redirect_to_object_storage")) {
+                boolean redirect = args.get("redirect_to_object_storage").asBoolean();
+                if (redirect != domain.isRedirectToObjectStorage()) {
+                    domain.setRedirectToObjectStorage(redirect);
+                    changes.put("redirect_to_object_storage", redirect);
+                }
+            }
+            if (args.has("storage")) {
+                // pulp's update: the settings change; files already stored stay where they are
+                DomainStorageManager.Spec spec = DomainStorageManager.Spec.fromArgs(args.get("storage"));
+                storage.applyCurrent(domainId, spec);
+                changes.put("storage_class", spec.storageClass());
+            }
             domainProvider.flush();
             if (!changes.isEmpty()) {
                 auditor.record(scope, changes.containsKey("to") ? "domain.renamed" : "domain.updated", "domain", domainId, changes);
             }
             return Map.<String, Object>of("name", domain.getName());
         });
+        stores.invalidate(domainId);
+        return result;
     }
 }

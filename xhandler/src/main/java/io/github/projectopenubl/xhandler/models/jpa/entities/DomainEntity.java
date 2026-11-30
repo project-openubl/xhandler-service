@@ -29,6 +29,8 @@ public class DomainEntity extends PanacheEntityBase {
     private boolean sendingPaused;
     /** Where domain notifications are emailed (DESIGN.md §26.6) */
     private String notificationEmail;
+
+    private boolean redirectToObjectStorage = true;
     /** pulpcore's pulp_labels: free key/value labels (DESIGN.md §6) */
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
@@ -128,5 +130,13 @@ public class DomainEntity extends PanacheEntityBase {
 
     public void setLabels(Map<String, String> labels) {
         this.labels = labels;
+    }
+
+    public boolean isRedirectToObjectStorage() {
+        return redirectToObjectStorage;
+    }
+
+    public void setRedirectToObjectStorage(boolean redirectToObjectStorage) {
+        this.redirectToObjectStorage = redirectToObjectStorage;
     }
 }

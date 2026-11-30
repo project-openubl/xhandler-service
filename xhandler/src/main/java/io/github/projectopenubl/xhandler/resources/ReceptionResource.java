@@ -189,9 +189,8 @@ public class ReceptionResource {
         String ref = receptionProvider.getFileRef(receptionId, companyId, kind).orElseThrow(ApiException::notFound);
         auditor.record(scope, "reception.file_read", "reception", receptionId, Map.of("kind", kind));
         // Supplier files are untrusted: downloaded, never rendered from the API origin
-        return Response.ok(files.get(ref)).type("xml".equals(kind) ? "application/xml" : "pdf".equals(kind) ? "application/pdf"
-                : "application/zip").header("Content-Disposition", "attachment; filename=\"" + receptionId + "." + ("cdr".equals(kind) ? "zip" : kind) + "\"")
-                .header("X-Content-Type-Options", "nosniff").build();
+        return Downloads.of(files, ref, "xml".equals(kind) ? "application/xml" : "pdf".equals(kind) ? "application/pdf" : "application/zip",
+                receptionId + "." + ("cdr".equals(kind) ? "zip" : kind));
     }
 
     private String amountsJson(EngineModels.InspectResponse identity) {
