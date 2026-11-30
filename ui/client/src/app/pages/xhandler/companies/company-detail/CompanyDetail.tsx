@@ -29,7 +29,7 @@ import { GatedButton } from "@app/components/GatedButton";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { usePersistentState } from "@app/hooks/usePersistentState";
+import { usePersistentTab } from "@app/hooks/usePersistentTab";
 import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
 import { useTenantRole } from "@app/hooks/useTenantRole";
 import {
@@ -39,9 +39,8 @@ import {
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
 import {
-  COMPANY_DETAIL_STATE,
+  COMPANY_DETAIL_TABS,
   type CompanyDetailTab,
-  isCompanyDetailTab,
 } from "./companyDetailState";
 import { CertificatePanel } from "./components/CertificatePanel";
 import { CompanySettingsForm } from "./components/CompanySettingsForm";
@@ -74,8 +73,8 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
   const { disabledProps } = useTenantRole();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const title = company.razon_social || company.ruc || companyId;
-  const [tab, setTab] = usePersistentState({
-    ...COMPANY_DETAIL_STATE.tab,
+  const { tab, selectTab } = usePersistentTab({
+    ...COMPANY_DETAIL_TABS,
     storage: "url",
   });
   const [isEnvironmentOpen, setIsEnvironmentOpen] = useState(false);
@@ -192,11 +191,8 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
       </PageSection>
       <PageSection>
         <Tabs
-          activeKey={tab.pestana}
-          onSelect={(_event, key) => {
-            const next = String(key);
-            if (isCompanyDetailTab(next)) setTab({ pestana: next });
-          }}
+          activeKey={tab}
+          onSelect={(_event, key) => selectTab(key)}
           aria-label="Secciones de la empresa"
           mountOnEnter
           unmountOnExit

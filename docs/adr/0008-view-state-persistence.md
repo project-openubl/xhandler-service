@@ -32,6 +32,9 @@ from pulp-ui-2's ADR 0013.)
 - [ ] State kept in the browser tab or the browser is kept per tenant.
 - [ ] Changing a filter, the sort or the page size goes back to the first page; restored filters
       show in the toolbar and clear like any other.
+- [ ] A tab group's open tab follows the same rules: a page's tabs are kept in the address
+      (`?pestana=series`), a dialog's only on the screen; switching tabs adds no Back step and a
+      tab that doesn't exist any more opens the first one.
 
 ## Consequences
 
