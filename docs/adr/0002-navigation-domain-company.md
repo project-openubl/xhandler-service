@@ -22,6 +22,10 @@ a different role in each. Like Pulp's domains, a domain has a unique **name** (l
       the same domain and company while the domain keeps its name.
 - [ ] **Dominios** lists the user's domains (name, description, how many permissions they hold
       there); picking one opens its companies, the domain's landing page.
+- [ ] Domains can be disabled, as Pulp's (`/status` `domain_enabled: false`): then every domain
+      page is the default domain's (`/dominios/default/…`), there is no selector and no
+      **Dominios** item in the sidebar, and **Dominios** itself says domains are disabled and links
+      to the default domain's companies. The rules below are for domains enabled.
 - [ ] Every domain page shows a typeahead selector of the user's domains, even when there is
       only one (it names the domain the page is in); it filters the user's own domains in the browser (`GET /domains` is one unpaged row per
       domain where the user holds a role, without search), and switching keeps the page and re-scopes it.

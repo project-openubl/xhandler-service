@@ -4,6 +4,7 @@ import type { Link } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
   useDomainDeleteMutation,
@@ -21,6 +22,9 @@ vi.mock(import("@tanstack/react-router"), () => ({
 vi.mock(import("@app/hooks/useDomainPermissions"), () => ({
   domainDeniedProps: () => ({ isAriaDisabled: true }),
 }));
+vi.mock(import("@app/hooks/useDomainsEnabled"), () => ({
+  useDomainsEnabled: vi.fn(),
+}));
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(),
 }));
@@ -34,7 +38,12 @@ vi.mock(import("./components/CreateDomainModal"), () => ({
   CreateDomainModal: () => null,
 }));
 
-const setUp = (domains: { name: string; status: string }[]) => {
+const setUp = (
+  domains: { name: string; status: string }[],
+  { enabled = true }: { enabled?: boolean } = {},
+) => {
+  vi.mocked(useDomainsEnabled).mockReturnValue(enabled);
+  vi.mocked(useMyDomainsQuery).mockClear();
   vi.mocked(useNotifications).mockReturnValue({
     addNotification: vi.fn(),
   } as unknown as ReturnType<typeof useNotifications>);
@@ -83,5 +92,29 @@ describe("DomainList", () => {
     expect(
       screen.getByRole("columnheader", { name: "Estado" }).elements(),
     ).toHaveLength(0);
+  });
+
+  it("says domains are disabled instead of listing them", async () => {
+    setUp([{ name: "bodega", status: "active" }], { enabled: false });
+    const screen = await render(<DomainList />);
+
+    await expect
+      .element(
+        screen.getByRole("heading", {
+          name: "Los dominios están desactivados",
+        }),
+      )
+      .toBeVisible();
+    expect(useMyDomainsQuery).not.toHaveBeenCalled();
+  });
+
+  it("doesn't let the default domain be deleted", async () => {
+    setUp([{ name: "default", status: "active" }]);
+    const screen = await render(<DomainList />);
+
+    await screen.getByRole("button", { name: /acciones|kebab/i }).click();
+    await expect
+      .element(screen.getByRole("menuitem", { name: "Eliminar" }))
+      .toHaveAttribute("aria-disabled", "true");
   });
 });

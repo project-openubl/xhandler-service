@@ -24,19 +24,22 @@ public class DomainAccess {
 
     private final MembershipProvider membership;
     private final CurrentActor currentActor;
+    private final DomainsConfig domains;
 
-    public DomainAccess(MembershipProvider membership, CurrentActor currentActor) {
+    public DomainAccess(MembershipProvider membership, CurrentActor currentActor, DomainsConfig domains) {
         this.membership = membership;
         this.currentActor = currentActor;
+        this.domains = domains;
     }
 
     /**
      * The id of the live domain named {@code name}, through the SECURITY DEFINER {@code
      * xhandler.domain_id_by_name}: 404 if there is none. Permissions are checked by {@link #enter}.
+     * While domains are disabled only the default domain resolves, as pulpcore's.
      */
     @Transactional
     public UUID idOf(String name) {
-        if (name == null || name.isEmpty()) {
+        if (name == null || name.isEmpty() || !domains.resolves(name)) {
             throw ApiException.notFound();
         }
         return membership.getDomainIdByName(name).orElseThrow(ApiException::notFound);

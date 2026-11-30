@@ -4,6 +4,7 @@ import static io.github.projectopenubl.xhandler.Api.nameOf;
 import static io.github.projectopenubl.xhandler.Api.randomDomainName;
 
 import jakarta.inject.Inject;
+import io.github.projectopenubl.xhandler.Api;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.security.LockedRole;
 import io.github.projectopenubl.xhandler.security.Permission;
@@ -239,5 +240,24 @@ class DomainTest {
         for (Permission p : Permission.values()) {
             assertTrue(p.codename().matches("xhandler\\.[a-z_]+"), p.codename());
         }
+    }
+
+    @Test
+    void the_default_domain_exists_and_cant_be_renamed_or_deleted() {
+        // As pulpcore's: every installation has it. dave owns it here (the role is on it only)
+        String dave = Api.userId("dave");
+        int status = as("olga").body(Map.of("role", "xhandler.domain_owner", "domain", "default"))
+                .post("/api/v1/users/" + dave + "/roles").then().extract().statusCode();
+        assertTrue(status == 201 || status == 409, "assigned now or by an earlier run: " + status);
+
+        as("dave").get("/api/v1/domains").then().statusCode(200).body("name", hasItem("default"));
+        as("dave").get("/api/v1/domains/default").then().statusCode(200).body("name", equalTo("default"));
+        as("dave").body(Map.of("name", randomDomainName())).put("/api/v1/domains/default").then().statusCode(409)
+                .body("kind", equalTo("default_domain"));
+        as("dave").delete("/api/v1/domains/default").then().statusCode(409).body("kind", equalTo("default_domain"));
+        // Its description can still change
+        as("dave").body(Map.of("name", "default", "description", "Dominio predeterminado")).put("/api/v1/domains/default")
+                .then().statusCode(200);
+        given().get("/api/v1/status").then().statusCode(200).body("domain_enabled", equalTo(true));
     }
 }

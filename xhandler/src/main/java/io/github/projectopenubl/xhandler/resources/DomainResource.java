@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.security.DomainsConfig;
 import io.github.projectopenubl.xhandler.jobs.JobStore;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.models.DomainExitProvider;
@@ -65,13 +66,16 @@ public class DomainResource {
     private final CompanyProvider companyProvider;
     private final DomainExitProvider exits;
     private final JobStore jobStore;
+    private final DomainsConfig domains;
 
     /** The daily schedule's job and lock (V1 baseline): a run on request never overlaps it. */
     static final String DELETION_JOB = "domains.exit-deletion";
     static final String DELETION_LOCK = "schedule:domain-exit-deletion";
 
     public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, AuditManager auditor, DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
-            CompanyProvider companyProvider, DomainExitProvider exits, JobStore jobStore) {
+            CompanyProvider companyProvider, DomainExitProvider exits, JobStore jobStore,
+            DomainsConfig domains) {
+        this.domains = domains;
         this.companyProvider = companyProvider;
         this.exits = exits;
         this.jobStore = jobStore;
@@ -93,8 +97,10 @@ public class DomainResource {
         if (actor.userId() == null) {
             return List.of();
         }
-        // A user holding only global identity permissions has no domain to show
+        // A user holding only global identity permissions has no domain to show; while domains
+        // are disabled only the default one exists for them
         return membership.getDomainsOf(actor.userId()).stream()
+                .filter(r -> domains.resolves(r.name()))
                 .map(r -> new DomainSummaryRepresentation(r.id(), r.name(), r.description(), r.status(), List.copyOf(Permission.domainOnly(r.permissions()))))
                 .filter(r -> !r.permissions().isEmpty())
                 .toList();
@@ -114,6 +120,10 @@ public class DomainResource {
         Actor actor = currentActor.get();
         if (!actor.isUser()) {
             throw ApiException.forbidden();
+        }
+        if (!domains.enabled()) {
+            throw ApiException.conflict("domains_disabled",
+                    "Los dominios están desactivados en esta instalación: todo vive en el dominio predeterminado.");
         }
         if (!actor.emailVerified()) {
             throw new ApiException(403, "email_not_verified", "Debe verificar su correo electrónico antes de crear un dominio.");
@@ -175,6 +185,9 @@ public class DomainResource {
         }
         String name = checkName(request.name());
         if (!name.equals(domain.getName())) {
+            if (DomainsConfig.DEFAULT.equals(domain.getName())) {
+                throw defaultDomain();
+            }
             if (membership.getDomainIdByName(name).filter(id -> !id.equals(domainId)).isPresent()) {
                 throw nameTaken();
             }
@@ -223,6 +236,9 @@ public class DomainResource {
     }
 
     private void checkDeletable(DomainModel domain) {
+        if (DomainsConfig.DEFAULT.equals(domain.getName())) {
+            throw defaultDomain();
+        }
         if (!"active".equals(domain.getStatus())) {
             throw ApiException.conflict("not_active", "El dominio no está activo.");
         }
@@ -262,6 +278,11 @@ public class DomainResource {
             }
             throw e;
         }
+    }
+
+    /** pulpcore's "Default domain can not be updated/deleted." */
+    private static ApiException defaultDomain() {
+        return ApiException.conflict("default_domain", "El dominio predeterminado no se puede renombrar ni eliminar.");
     }
 
     private static ApiException nameTaken() {

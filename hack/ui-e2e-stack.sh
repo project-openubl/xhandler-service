@@ -69,6 +69,7 @@ up() {
     XHANDLER_STORAGE_DIR="$STACK_DIR/files" \
     XHANDLER_STORAGE_S3_ALLOW_FILESYSTEM_IN_PRODUCTION=true \
     XHANDLER_EGRESS_REQUIRE_PROXY=false \
+    XHANDLER_DOMAINS_ENABLED=true \
     java -jar "$ROOT/xhandler/target/quarkus-app/quarkus-run.jar"
 
   # searchpe with OIDC and authorization on (its defaults turn both off) and the advanced search.

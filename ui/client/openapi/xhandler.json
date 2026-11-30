@@ -1880,6 +1880,10 @@
             "items" : {
               "$ref" : "#/components/schemas/SunatEnvironment"
             }
+          },
+          "domain_enabled" : {
+            "type" : "boolean",
+            "description" : "Si los dominios están activados (como DOMAIN_ENABLED de pulpcore); si no, todo vive en el dominio `default`."
           }
         }
       },

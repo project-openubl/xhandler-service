@@ -4,6 +4,7 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { Divider, PageSection } from "@patternfly/react-core";
 
+import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   isDomainDeleting,
@@ -15,12 +16,19 @@ import { TypeaheadSelect } from "./TypeaheadSelect";
 /**
  * Page-level selector of the domain in the URL (`$domain`, ADR 0002): switching keeps the page
  * and re-scopes every query. `GET /domains` has no search, so it filters the user's domains
- * client-side. Always shown, even with a single domain, so the page says which domain it is.
+ * client-side. Shown even with a single domain, so the page says which domain it is; hidden
+ * when domains are disabled.
  */
 export const DomainContextSelector: React.FC = () => {
+  const domainsEnabled = useDomainsEnabled();
   const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { data: domains = [] } = useMyDomainsQuery();
+
+  // Hidden with domains disabled, as pulp-ui-2's: everything is the default domain
+  if (!domainsEnabled) {
+    return null;
+  }
 
   const options = domains
     // A deleting domain's pages are gone

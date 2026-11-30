@@ -5,8 +5,10 @@ import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
 
 import { Nav, NavExpandable, NavItem, NavList } from "@patternfly/react-core";
 
+import { DEFAULT_DOMAIN } from "@app/constants";
 import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
+import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 import { useGlobalPermissions } from "@app/hooks/useGlobalPermissions";
 import { usePlatformRoles } from "@app/hooks/usePlatformRoles";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -116,6 +118,8 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
 
   // Domain pages carry the domain in the URL; elsewhere the last one opened (if still listed)
   // or the first one by name, so the domain links are always there (ADR 0002).
+  // With domains disabled every domain page is the default domain's (pulpcore's)
+  const domainsEnabled = useDomainsEnabled();
   const selectedDomain = useSelectedDomain();
   const lastDomain = useLastDomainStore((state) => state.lastDomain);
   // Only with a session: a 404 page outside the private routes renders this shell without one.
@@ -124,14 +128,15 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   });
   // A deleting domain's pages are gone: never a fallback
   const listed = domains?.filter((item) => !isDomainDeleting(item));
-  const domain =
-    selectedDomain ||
-    listed?.find((item) => item.name === lastDomain)?.name ||
-    listed
-      ?.map((item) => item.name ?? "")
-      .filter((name) => !!name)
-      .sort((a, b) => a.localeCompare(b))[0] ||
-    "";
+  const domain = !domainsEnabled
+    ? DEFAULT_DOMAIN
+    : selectedDomain ||
+      listed?.find((item) => item.name === lastDomain)?.name ||
+      listed
+        ?.map((item) => item.name ?? "")
+        .filter((name) => !!name)
+        .sort((a, b) => a.localeCompare(b))[0] ||
+      "";
 
   const companyMatch = matchRoute({
     to: "/dominios/$domain/empresas/$companyId",
@@ -194,11 +199,13 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
               title="Gestión del sistema"
               {...groupProps("sistema")}
             >
-              <NavItem
-                isActive={!!matchRoute({ to: "/dominios", fuzzy: false })}
-              >
-                <Link to="/dominios">Dominios</Link>
-              </NavItem>
+              {domainsEnabled ? (
+                <NavItem
+                  isActive={!!matchRoute({ to: "/dominios", fuzzy: false })}
+                >
+                  <Link to="/dominios">Dominios</Link>
+                </NavItem>
+              ) : null}
               {systemLinks.map(domainItem)}
             </NavExpandable>
 

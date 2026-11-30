@@ -31,6 +31,7 @@ import { DocumentTitle } from "@app/components/DocumentTitle";
 import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
+import { DEFAULT_DOMAIN } from "@app/constants";
 import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -242,7 +243,13 @@ const DomainNameCard: React.FC<IDomainNameCardProps> = ({
             label="Nombre"
             isRequired
             autoComplete="off"
-            helperText={`${DOMAIN_NAME_HELPER} Si lo cambias, cambian las direcciones del dominio: los enlaces y marcadores con el nombre anterior dejan de funcionar.`}
+            // pulpcore's default domain keeps its name
+            isDisabled={name === DEFAULT_DOMAIN}
+            helperText={
+              name === DEFAULT_DOMAIN
+                ? "El dominio predeterminado no se puede renombrar."
+                : `${DOMAIN_NAME_HELPER} Si lo cambias, cambian las direcciones del dominio: los enlaces y marcadores con el nombre anterior dejan de funcionar.`
+            }
           />
           <ControlledTextField
             control={control}
@@ -415,7 +422,15 @@ const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
             <GatedButton
               variant="secondary"
               onClick={() => setIsOpen(true)}
-              {...disabledProps("xhandler.delete_domain")}
+              {...(name === DEFAULT_DOMAIN
+                ? {
+                    isAriaDisabled: true,
+                    tooltipProps: {
+                      content:
+                        "El dominio predeterminado no se puede eliminar.",
+                    },
+                  }
+                : disabledProps("xhandler.delete_domain"))}
             >
               Eliminar dominio
             </GatedButton>

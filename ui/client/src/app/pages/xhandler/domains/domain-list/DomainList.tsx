@@ -7,6 +7,8 @@ import {
   Button,
   Content,
   ContentVariants,
+  EmptyState,
+  EmptyStateBody,
   Flex,
   FlexItem,
   Label,
@@ -14,6 +16,7 @@ import {
   Spinner,
 } from "@patternfly/react-core";
 import { DataView, DataViewTable } from "@patternfly/react-data-view";
+import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
 import { ActionsColumn } from "@patternfly/react-table";
 
 import type { DomainSummary } from "@app/client/xhandler";
@@ -21,7 +24,9 @@ import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { TableEmptyState } from "@app/components/TableEmptyState";
+import { DEFAULT_DOMAIN } from "@app/constants";
 import { domainDeniedProps } from "@app/hooks/useDomainPermissions";
+import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
   isDomainDeleting,
@@ -35,11 +40,46 @@ import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { CreateDomainModal } from "./components/CreateDomainModal";
 
 /**
+ * Dominios, mounted only with domains enabled (as pulp-ui-2's DomainsGuard), so its queries don't
+ * run otherwise: with domains disabled everything is the default domain's.
+ */
+export const DomainList: React.FC = () => {
+  const domainsEnabled = useDomainsEnabled();
+  if (!domainsEnabled) {
+    return (
+      <>
+        <DocumentTitle title="Dominios" />
+        <PageSection>
+          <EmptyState
+            titleText="Los dominios están desactivados"
+            headingLevel="h1"
+            icon={CubesIcon}
+          >
+            <EmptyStateBody>
+              Esta instalación trabaja con un solo dominio, el predeterminado (
+              {DEFAULT_DOMAIN}): sus empresas y comprobantes están en{" "}
+              <Link
+                to="/dominios/$domain/empresas"
+                params={{ domain: DEFAULT_DOMAIN }}
+              >
+                Empresas
+              </Link>
+              .
+            </EmptyStateBody>
+          </EmptyState>
+        </PageSection>
+      </>
+    );
+  }
+  return <DomainTable />;
+};
+
+/**
  * The domains the user belongs to, the top of domain → company (ADR 0002). The API answers
  * every domain at once (unpaged), so the table doesn't page. Anyone can create their own
  * domain from here (ADR 0011).
  */
-export const DomainList: React.FC = () => {
+const DomainTable: React.FC = () => {
   const { data, isLoading, error } = useMyDomainsQuery();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DomainSummary | null>(null);
@@ -132,9 +172,17 @@ export const DomainList: React.FC = () => {
                 // The row's own permissions: the list spans domains
                 ...(isDomainDeleting(domain)
                   ? { isDisabled: true }
-                  : domain.permissions?.includes("xhandler.delete_domain")
-                    ? {}
-                    : domainDeniedProps("xhandler.delete_domain")),
+                  : domain.name === DEFAULT_DOMAIN
+                    ? {
+                        isAriaDisabled: true,
+                        tooltipProps: {
+                          content:
+                            "El dominio predeterminado no se puede eliminar.",
+                        },
+                      }
+                    : domain.permissions?.includes("xhandler.delete_domain")
+                      ? {}
+                      : domainDeniedProps("xhandler.delete_domain")),
               },
             ]}
             popperProps={{ position: "right" }}

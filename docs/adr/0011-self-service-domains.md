@@ -17,6 +17,9 @@ a platform admin included, has no way into the domain console.
 
 ## Rules
 
+- [ ] These rules hold with domains enabled (ADR 0002); with domains disabled there is only the
+      default domain and nothing to create. The default domain (`default`) can't be renamed or
+      deleted: its name field and its **Eliminar** actions are disabled with that reason.
 - [ ] **Dominios** always offers **Nuevo dominio**, in its header, whether or not the user
       already belongs to domains; its empty state says the user can create one or be given a role in one.
 - [ ] Creating asks for the domain's **name** (checked in the browser with the API's rule:

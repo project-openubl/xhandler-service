@@ -16,8 +16,10 @@ import {
 } from "@patternfly/react-core";
 
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DEFAULT_DOMAIN } from "@app/constants";
 import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
+import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 
 interface IServiceLabelProps {
   isLoading: boolean;
@@ -44,6 +46,7 @@ const ServiceLabel: React.FC<IServiceLabelProps> = ({
 export const Home: React.FC = () => {
   const auth = useAuth();
   const { xhandler, searchpe } = useApiStatus();
+  const domainsEnabled = useDomainsEnabled();
 
   return (
     <>
@@ -80,7 +83,16 @@ export const Home: React.FC = () => {
             </CardBody>
             {xhandler.isAvailable ? (
               <CardFooter>
-                <Link to="/dominios">Ir a mis dominios</Link>
+                {domainsEnabled ? (
+                  <Link to="/dominios">Ir a mis dominios</Link>
+                ) : (
+                  <Link
+                    to="/dominios/$domain/empresas"
+                    params={{ domain: DEFAULT_DOMAIN }}
+                  >
+                    Ir a mis empresas
+                  </Link>
+                )}
               </CardFooter>
             ) : null}
           </Card>
