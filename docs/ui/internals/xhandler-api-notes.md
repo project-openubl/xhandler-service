@@ -10,11 +10,14 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
   ([ADR 0006](../../adr/0006-api-error-display.md)).
 - **Domains.** Every domain route is `/domains/{domain}/…`, where `{domain}` is the domain's
   unique, case-sensitive name (`^[-a-zA-Z0-9_]+$`, up to 50 characters); a foreign and an
-  unknown domain are both `404`. `GET /domains` lists the domains where the user holds a role (name,
-  description, `permissions`: the `xhandler.*` codenames they hold there), which the UI uses to
-  gate actions (`useDomainPermissions`). `POST /domains` answers `409 name_taken`
-  for a used name and `422 invalid_request` for an invalid one; `PUT /domains/{domain}` renames
-  the domain (same errors), and the old name stops resolving at once.
+  unknown domain are both `404`. `GET /domains` pages the domains where the user holds a role, as
+  pulpcore's (filters `name`, `name__icontains`, `pulp_label_select`, …; `ordering`); each domain,
+  there and in `GET /domains/{domain}`, carries `permissions` (the `xhandler.*` codenames the user
+  holds there), which the UI uses to gate actions (`useDomainPermissions`, from the detail).
+  `POST /domains` needs `xhandler.add_domain` and answers `409 name_taken` for a used name and
+  `422 invalid_request` for an invalid or reserved one (`api`, `content`); `PUT`/`PATCH
+  /domains/{domain}` answer `202` with a job (same errors, synchronously), and once it runs the
+  old name stops resolving.
 - **Pages** answer `{ items, limit, offset }` with no total; `limit`/`offset` are query params.
 - **Jobs** (`/domains/{d}/jobs`) are Pulp-like: `state` in `waiting | running | completed |
 failed | canceling | canceled`, filter by `state` and `name`; cancel is

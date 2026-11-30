@@ -43,4 +43,9 @@ public interface DomainModel extends Model {
     Instant getDeletedAt();
 
     void setDeletedAt(Instant deletedAt);
+
+    /** pulpcore's pulp_labels. */
+    java.util.Map<String, String> getLabels();
+
+    void setLabels(java.util.Map<String, String> labels);
 }

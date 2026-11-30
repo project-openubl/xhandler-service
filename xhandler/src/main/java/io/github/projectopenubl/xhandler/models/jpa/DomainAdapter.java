@@ -122,4 +122,14 @@ public class DomainAdapter implements DomainModel, JpaModel<DomainEntity> {
     public void setDeletedAt(Instant deletedAt) {
         entity.setDeletedAt(deletedAt);
     }
+
+    @Override
+    public java.util.Map<String, String> getLabels() {
+        return entity.getLabels() == null ? java.util.Map.of() : entity.getLabels();
+    }
+
+    @Override
+    public void setLabels(java.util.Map<String, String> labels) {
+        entity.setLabels(new java.util.HashMap<>(labels));
+    }
 }

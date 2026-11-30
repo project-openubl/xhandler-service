@@ -4,7 +4,6 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 
 import {
-  Button,
   Content,
   ContentVariants,
   EmptyState,
@@ -13,31 +12,46 @@ import {
   FlexItem,
   Label,
   PageSection,
+  PaginationVariant,
   Spinner,
 } from "@patternfly/react-core";
-import { DataView, DataViewTable } from "@patternfly/react-data-view";
+import {
+  DataView,
+  DataViewFilters,
+  DataViewTable,
+  DataViewTextFilter,
+  DataViewToolbar,
+} from "@patternfly/react-data-view";
 import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
 import { ActionsColumn } from "@patternfly/react-table";
 
-import type { DomainSummary } from "@app/client/xhandler";
+import type { Domain } from "@app/client/xhandler";
+import { ClearFiltersButton } from "@app/components/ClearFiltersButton";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { GatedButton } from "@app/components/GatedButton";
+import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { DEFAULT_DOMAIN } from "@app/constants";
+import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
 import { domainDeniedProps } from "@app/hooks/useDomainPermissions";
 import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
+import { useGlobalPermissions } from "@app/hooks/useGlobalPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
+import { usePersistentState } from "@app/hooks/usePersistentState";
 import {
   isDomainDeleting,
   useDomainDeleteMutation,
-  useMyDomainsQuery,
+  useDomainsListQuery,
 } from "@app/queries/xhandler/domains";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
+import { estimateItemCount, toPageParams } from "@app/utils/listState";
 
 import { CreateDomainModal } from "./components/CreateDomainModal";
+import { DOMAIN_LIST_STATE } from "./domainListState";
 
 /**
  * Dominios, mounted only with domains enabled (as pulp-ui-2's DomainsGuard), so its queries don't
@@ -75,15 +89,41 @@ export const DomainList: React.FC = () => {
 };
 
 /**
- * The domains the user belongs to, the top of domain → company (ADR 0002). The API answers
- * every domain at once (unpaged), so the table doesn't page. Anyone can create their own
- * domain from here (ADR 0011).
+ * The domains the user belongs to, the top of domain → company (ADR 0002), paged and filtered by
+ * name as pulpcore's list. Whoever holds `xhandler.add_domain` creates them here (ADR 0011).
  */
 const DomainTable: React.FC = () => {
-  const { data, isLoading, error } = useMyDomainsQuery();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<DomainSummary | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Domain | null>(null);
   const { addNotification } = useNotifications();
+  const { disabledProps } = useGlobalPermissions();
+
+  const [pagination, setPagination] = usePersistentState({
+    ...DOMAIN_LIST_STATE.pagination,
+    storage: "url",
+  });
+  const [filters, setFilters] = usePersistentState({
+    ...DOMAIN_LIST_STATE.filters,
+    storage: "url",
+  });
+  const toFirstPage = () => setPagination((prev) => ({ ...prev, page: 1 }));
+  const clearAllFilters = () => {
+    setFilters(DOMAIN_LIST_STATE.filters.defaultValue);
+    toFirstPage();
+  };
+  const debouncedNombre = useDebouncedValue({ value: filters.nombre.trim() });
+  const {
+    data: page,
+    isLoading,
+    error,
+  } = useDomainsListQuery({
+    params: {
+      ...toPageParams(pagination),
+      ordering: "name",
+      name__icontains: debouncedNombre || undefined,
+    },
+  });
+  const data = page?.items ?? [];
 
   const deleteDomain = useDomainDeleteMutation({
     onSuccess: (_data, deleted) => {
@@ -108,7 +148,7 @@ const DomainTable: React.FC = () => {
   });
 
   // A Status column only while a domain is being deleted, as pulp-ui-2's task status
-  const hasDeleting = (data ?? []).some(isDomainDeleting);
+  const hasDeleting = data.some(isDomainDeleting);
   const columns: DataViewTh[] = [
     { cell: "Dominio", props: { width: 30 } },
     {
@@ -120,7 +160,7 @@ const DomainTable: React.FC = () => {
     { cell: "" },
   ];
 
-  const rows = (data ?? []).map((domain) => ({
+  const rows = data.map((domain) => ({
     id: domain.id ?? domain.name ?? "",
     row: [
       {
@@ -200,11 +240,28 @@ const DomainTable: React.FC = () => {
     isEmpty: rows.length === 0,
     emptyState: (
       <TableEmptyState
-        title="Aún no perteneces a ningún dominio"
-        body="Crea un dominio o pide a un administrador de un dominio que te asigne un rol en él."
+        title={
+          pagination.page > 1
+            ? "No hay más dominios"
+            : "Aún no perteneces a ningún dominio"
+        }
+        body="Crea un dominio, si puedes, o pide a un administrador de un dominio que te asigne un rol en él."
+        filteredTitle="Ningún dominio coincide con el filtro"
+        isFiltered={!!filters.nombre.trim()}
+        onClearFilters={clearAllFilters}
       />
     ),
   });
+
+  const pager = (variant: PaginationVariant) => (
+    <ListPagination
+      variant={variant}
+      itemCount={estimateItemCount({ pagination, pageSize: data.length })}
+      isCountEstimated
+      pagination={pagination}
+      onPaginationChange={setPagination}
+    />
+  );
 
   return (
     <>
@@ -222,20 +279,47 @@ const DomainTable: React.FC = () => {
             </Content>
           </FlexItem>
           <FlexItem>
-            <Button variant="primary" onClick={() => setIsCreateOpen(true)}>
+            <GatedButton
+              variant="primary"
+              onClick={() => setIsCreateOpen(true)}
+              {...disabledProps("xhandler.add_domain")}
+            >
               Nuevo dominio
-            </Button>
+            </GatedButton>
           </FlexItem>
         </Flex>
       </PageSection>
       <PageSection>
         <DataView activeState={activeState}>
+          <DataViewToolbar
+            clearAllFilters={clearAllFilters}
+            customLabelGroupContent={
+              <ClearFiltersButton onClick={clearAllFilters} />
+            }
+            filters={
+              <DataViewFilters
+                values={filters}
+                onChange={(_key, next) => {
+                  setFilters((prev) => ({ ...prev, ...next }));
+                  toFirstPage();
+                }}
+              >
+                <DataViewTextFilter
+                  filterId="nombre"
+                  title="Nombre"
+                  placeholder="Filtrar por nombre"
+                />
+              </DataViewFilters>
+            }
+            pagination={pager(PaginationVariant.top)}
+          />
           <DataViewTable
             aria-label="Tabla de dominios"
             columns={columns}
             rows={rows}
             bodyStates={bodyStates}
           />
+          <DataViewToolbar pagination={pager(PaginationVariant.bottom)} />
         </DataView>
       </PageSection>
       <ConfirmActionModal

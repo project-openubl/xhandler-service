@@ -1,36 +1,43 @@
 ---
 name: self-service-domains
-description: Any signed-in person can create domains from Dominios (self-service signup), choosing the domain's unique name, and becomes their owner (the locked role xhandler.domain_owner on it); the API's refusals (email not verified, name taken) are shown in the form. Owners delete empty domains from Configuración; companies are deactivated or deleted from their page.
+description: As in Pulp, whoever holds xhandler.add_domain (the locked role xhandler.domain_creator, or a platform admin) creates domains from Dominios, choosing the domain's unique name and labels, and becomes their owner (xhandler.domain_owner on it); the API's refusals are shown in the form. Dominios pages and filters by name; updates and deletes are asynchronous; owners delete empty domains; companies are deactivated or deleted from their page.
 status: Accepted
 ---
 
-# 0011. People create their own domains
+# 0011. Creating and managing domains
+
+The file keeps its name from when any person could sign up and create domains (self-service
+signup); creating now needs a permission, as in Pulp.
 
 ## Context
 
-xhandler-service lets a person sign up on their own (DESIGN.md §6): `POST /domains` creates a
-domain and assigns its creator the locked role `xhandler.domain_owner` on it (pulpcore's creation
-hook), only with a verified email. The domain's name is unique and appears in
-every address (ADR 0002). Plans and how many domains a person may have are decided outside the
-service (DESIGN.md §14), so the UI shows no plan. Without it, a person who belongs to no domain,
-a platform admin included, has no way into the domain console.
+As pulpcore (DESIGN.md §6), `POST /domains` needs the global permission `xhandler.add_domain`
+(pulpcore's `core.add_domain`), held through the locked role `xhandler.domain_creator`, which a
+platform administrator assigns from **Administración** (platform administrators hold it
+themselves); it assigns the creator `xhandler.domain_owner` on the new domain (pulpcore's
+creation hook). The domain's name is unique and appears in every address (ADR 0002). Domain
+updates (`PUT`/`PATCH`) and deletes are asynchronous jobs, as pulpcore's tasks.
 
 ## Rules
 
 - [ ] These rules hold with domains enabled (ADR 0002); with domains disabled there is only the
-      default domain and nothing to create. The default domain (`default`) can't be renamed or
-      deleted: its name field and its **Eliminar** actions are disabled with that reason.
-- [ ] **Dominios** always offers **Nuevo dominio**, in its header, whether or not the user
-      already belongs to domains; its empty state says the user can create one or be given a role in one.
+      default domain and nothing to create. The default domain (`default`) can't be changed or
+      deleted at all: its fields, its save and its **Eliminar** actions are disabled with that
+      reason.
+- [ ] **Dominios** pages the user's domains (sorted by name) and filters them by name, kept in
+      the address (ADR 0008); it always shows **Nuevo dominio** in its header, disabled with the
+      reason for users without `xhandler.add_domain`; its empty state says the user can create one,
+      if allowed, or be given a role in one.
 - [ ] Creating asks for the domain's **name** (checked in the browser with the API's rule:
-      letters, digits, `-` and `_`, up to 50 characters; the helper says it appears in the
-      address) and an optional **description**, and says it makes the user its owner (`xhandler.domain_owner`) and that
-      its companies start on the test environment.
+      letters, digits, `-` and `_`, up to 50 characters, not `api` nor `content`; the helper says
+      it appears in the address) and an optional **description**, and says it makes the user its
+      owner (`xhandler.domain_owner`) and that its companies start on the test environment.
 - [ ] Creating keeps the user on **Dominios**, as Pulp does: the dialog closes, a toast names the
       domain and its row shows in the list.
-- [ ] The UI doesn't guess whether the user may create one: the API's refusal (email not
-      verified, or a limit set outside the service) is shown in the form (ADR 0006); a name
-      already taken (`name_taken`) is shown on the name field.
+- [ ] The API's refusals are shown in the form (ADR 0006); a name already taken (`name_taken`) is
+      shown on the name field.
+- [ ] Saving a domain's name or description on **Configuración** waits for its update job; a
+      rename then follows the domain to its new address.
 - [ ] Owners delete a domain, as in Pulp, from its row's **Eliminar** on **Dominios** (gated by
       the row's own permissions) or from **Configuración** (**Eliminar dominio**); both ask for the
       name typed to confirm. The card says only a domain without companies can go, that deleting
@@ -50,6 +57,5 @@ a platform admin included, has no way into the domain console.
 
 ## Consequences
 
-- Platform admins and new users reach the domain console without an invitation.
-- The UI doesn't know how many domains a user may create: a limit enforced outside the service
-  reaches the user as that refusal.
+- Platform admins create domains; anyone else needs the domain creator role or a role on an
+  existing domain to reach the domain console.

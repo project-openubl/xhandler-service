@@ -32,6 +32,7 @@ test("renames a domain and follows it to its new address", async ({
     .getByRole("textbox", { name: "Nombre", exact: true })
     .fill(original);
   await dialog.getByRole("button", { name: "Crear" }).click();
+  await page.getByPlaceholder("Filtrar por nombre").fill(original);
   await expect(
     page.getByRole("link", { name: original, exact: true }),
   ).toBeVisible();
@@ -46,8 +47,10 @@ test("renames a domain and follows it to its new address", async ({
     .fill("Renombrado por E2E");
   await page.getByRole("button", { name: "Guardar dominio" }).click();
 
+  // Saving waits for the update job (asynchronous, as pulpcore's)
   await expect(page).toHaveURL(
     new RegExp(`/dominios/${renamed}/configuracion`),
+    { timeout: 30_000 },
   );
   await expect(page.getByLabel("Datos del dominio")).toContainText(
     "Renombrado por E2E",
@@ -81,6 +84,7 @@ test("deletes an empty domain in the background, as Pulp", async ({
   const dialog = page.getByRole("dialog", { name: "Nuevo dominio" });
   await dialog.getByRole("textbox", { name: "Nombre", exact: true }).fill(name);
   await dialog.getByRole("button", { name: "Crear" }).click();
+  await page.getByPlaceholder("Filtrar por nombre").fill(name);
   await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
 
   await page.goto(`/dominios/${name}/configuracion`);

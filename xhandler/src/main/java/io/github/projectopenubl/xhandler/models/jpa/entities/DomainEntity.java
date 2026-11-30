@@ -4,10 +4,15 @@ import io.quarkus.hibernate.orm.panache.PanacheEntityBase;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Column;
 import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "domain")
@@ -24,7 +29,10 @@ public class DomainEntity extends PanacheEntityBase {
     private boolean sendingPaused;
     /** Where domain notifications are emailed (DESIGN.md §26.6) */
     private String notificationEmail;
-    /** Exit (DESIGN.md §13): kept past the exit period instead of deleted */
+    /** pulpcore's pulp_labels: free key/value labels (DESIGN.md §6) */
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    private Map<String, String> labels = new HashMap<>();
 
     @CreationTimestamp
     private Instant createdAt;
@@ -112,5 +120,13 @@ public class DomainEntity extends PanacheEntityBase {
 
     public void setDeletedAt(Instant deletedAt) {
         this.deletedAt = deletedAt;
+    }
+
+    public Map<String, String> getLabels() {
+        return labels;
+    }
+
+    public void setLabels(Map<String, String> labels) {
+        this.labels = labels;
     }
 }

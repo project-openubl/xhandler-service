@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 
+import { readFixtures } from "../helpers/domains";
 import { DataViewList } from "./DataViewList";
 
 export class ContribuyentesPage extends DataViewList {
@@ -39,6 +40,9 @@ export class DomainsPage extends DataViewList {
     await expect(
       this.firstRowOrEmpty("Aún no perteneces a ningún dominio"),
     ).toBeVisible();
+    // The domain the setup prepared (the list sorts by name, so its first row may be another)
+    const prepared = readFixtures()?.domain;
+    if (prepared) return prepared;
     const link = this.table.getByRole("link").first();
     if ((await link.count()) === 0) return undefined;
     const href = await link.getAttribute("href");

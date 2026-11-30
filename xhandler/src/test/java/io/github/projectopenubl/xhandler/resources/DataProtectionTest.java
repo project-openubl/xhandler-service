@@ -62,6 +62,7 @@ class DataProtectionTest {
 
     /** A fresh domain with alice as owner. */
     UUID newDomain(String name) {
+        Api.canCreateDomains("alice");
         UUID domain = UUID.fromString(as("alice").body(Map.of("name", name)).post("/api/v1/domains").then().statusCode(201)
                 .extract().path("id"));
         Api.named(domain, name);
@@ -125,7 +126,7 @@ class DataProtectionTest {
         as("alice").delete(base).then().statusCode(202).body("status", equalTo("deleting"));
         as("alice").delete(base).then().statusCode(404);
         await().atMost(Duration.ofSeconds(30)).until(() -> as("alice").get(base).then().extract().statusCode() == 404);
-        as("alice").get("/api/v1/domains").then().statusCode(200).body("name", not(hasItem(name)));
+        as("alice").queryParam("name", name).get("/api/v1/domains").then().statusCode(200).body("items.name", not(hasItem(name)));
         // For good, as pulpcore: no row of it is left, the domain's own included
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain));
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.company WHERE domain_id = :p", domain));
@@ -141,8 +142,8 @@ class DataProtectionTest {
         // Marked deleting without a job, so nothing removes it under the test
         sql("UPDATE xhandler.domain SET status = 'deleting' WHERE id = :t", Map.of("t", domain));
 
-        as("alice").get("/api/v1/domains").then().statusCode(200)
-                .body("find { it.name == '" + name + "' }.status", equalTo("deleting"));
+        as("alice").queryParam("name", name).get("/api/v1/domains").then().statusCode(200)
+                .body("items[0].status", equalTo("deleting"));
         as("alice").get("/api/v1/domains/" + name).then().statusCode(404);
         as("alice").body(Map.of("ruc", Api.randomRuc(), "razon_social", "X")).post("/api/v1/domains/" + name + "/companies")
                 .then().statusCode(404);

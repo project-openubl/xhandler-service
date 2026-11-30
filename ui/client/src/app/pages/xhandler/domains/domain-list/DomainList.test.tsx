@@ -8,7 +8,7 @@ import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
   useDomainDeleteMutation,
-  useMyDomainsQuery,
+  useDomainsListQuery,
 } from "@app/queries/xhandler/domains";
 
 import { DomainList } from "./DomainList";
@@ -18,12 +18,25 @@ vi.mock(import("@tanstack/react-router"), () => ({
   Link: (({ children }: { children: ReactNode }) => (
     <a href="#dominio">{children}</a>
   )) as unknown as typeof Link,
+  // listState's route helpers, unused here
+  stripSearchParams: (() => undefined) as never,
 }));
 vi.mock(import("@app/hooks/useDomainPermissions"), () => ({
   domainDeniedProps: () => ({ isAriaDisabled: true }),
 }));
 vi.mock(import("@app/hooks/useDomainsEnabled"), () => ({
   useDomainsEnabled: vi.fn(),
+}));
+vi.mock(import("@app/hooks/usePersistentState"), async () => {
+  const { useState } = await import("react");
+  return {
+    definePersistentState: ((definition: unknown) => definition) as never,
+    usePersistentState: (({ defaultValue }: { defaultValue: unknown }) =>
+      useState(defaultValue)) as never,
+  };
+});
+vi.mock(import("@app/hooks/useGlobalPermissions"), () => ({
+  useGlobalPermissions: (() => ({ disabledProps: () => ({}) })) as never,
 }));
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(),
@@ -32,7 +45,7 @@ vi.mock(import("@app/queries/xhandler/domains"), () => ({
   isDomainDeleting: (domain: { status?: string }) =>
     domain.status === "deleting",
   useDomainDeleteMutation: vi.fn(),
-  useMyDomainsQuery: vi.fn(),
+  useDomainsListQuery: vi.fn(),
 }));
 vi.mock(import("./components/CreateDomainModal"), () => ({
   CreateDomainModal: () => null,
@@ -43,7 +56,7 @@ const setUp = (
   { enabled = true }: { enabled?: boolean } = {},
 ) => {
   vi.mocked(useDomainsEnabled).mockReturnValue(enabled);
-  vi.mocked(useMyDomainsQuery).mockClear();
+  vi.mocked(useDomainsListQuery).mockClear();
   vi.mocked(useNotifications).mockReturnValue({
     addNotification: vi.fn(),
   } as unknown as ReturnType<typeof useNotifications>);
@@ -51,15 +64,19 @@ const setUp = (
     mutate: vi.fn(),
     isPending: false,
   } as unknown as ReturnType<typeof useDomainDeleteMutation>);
-  vi.mocked(useMyDomainsQuery).mockReturnValue({
-    data: domains.map((domain) => ({
-      ...domain,
-      id: domain.name,
-      permissions: ["xhandler.delete_domain"],
-    })),
+  vi.mocked(useDomainsListQuery).mockReturnValue({
+    data: {
+      items: domains.map((domain) => ({
+        ...domain,
+        id: domain.name,
+        permissions: ["xhandler.delete_domain"],
+      })),
+      limit: 10,
+      offset: 0,
+    },
     isLoading: false,
     error: null,
-  } as unknown as ReturnType<typeof useMyDomainsQuery>);
+  } as unknown as ReturnType<typeof useDomainsListQuery>);
 };
 
 describe("DomainList", () => {
@@ -105,7 +122,7 @@ describe("DomainList", () => {
         }),
       )
       .toBeVisible();
-    expect(useMyDomainsQuery).not.toHaveBeenCalled();
+    expect(useDomainsListQuery).not.toHaveBeenCalled();
   });
 
   it("doesn't let the default domain be deleted", async () => {

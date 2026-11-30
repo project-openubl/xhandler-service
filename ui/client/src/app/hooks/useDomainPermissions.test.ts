@@ -1,27 +1,33 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
 
-import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
+import { useDomainDetailQuery } from "@app/queries/xhandler/domains";
 
 import { useDomainPermissions } from "./useDomainPermissions";
 
 vi.mock(import("@app/queries/xhandler/domains"), () => ({
-  useMyDomainsQuery: vi.fn(),
+  useDomainDetailQuery: vi.fn(),
 }));
 vi.mock(import("./useSelectedDomain"), () => ({
   useSelectedDomain: () => "bodega",
 }));
 
 const mockDomains = (state: { isSuccess: boolean; permissions?: string[] }) =>
-  vi.mocked(useMyDomainsQuery).mockReturnValue({
-    isSuccess: state.isSuccess,
-    data: state.isSuccess
-      ? [
-          { name: "otro", permissions: ["xhandler.emit_document"] },
-          { name: "bodega", permissions: state.permissions ?? [] },
-        ]
-      : undefined,
-  } as unknown as ReturnType<typeof useMyDomainsQuery>);
+  vi.mocked(useDomainDetailQuery).mockImplementation(
+    ({ domain }) =>
+      ({
+        isSuccess: state.isSuccess,
+        data: state.isSuccess
+          ? {
+              name: domain,
+              permissions:
+                domain === "bodega"
+                  ? (state.permissions ?? [])
+                  : ["xhandler.emit_document"],
+            }
+          : undefined,
+      }) as unknown as ReturnType<typeof useDomainDetailQuery>,
+  );
 
 describe("useDomainPermissions", () => {
   it("allows what the URL's domain grants, not another domain", async () => {
@@ -48,7 +54,7 @@ describe("useDomainPermissions", () => {
     });
   });
 
-  it("disables nothing until the domains load", async () => {
+  it("disables nothing until the domain loads", async () => {
     mockDomains({ isSuccess: false });
     const { result } = await renderHook(() => useDomainPermissions());
     expect(result.current.can("xhandler.delete_domain")).toBe(true);

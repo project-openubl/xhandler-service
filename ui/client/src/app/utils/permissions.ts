@@ -50,6 +50,7 @@ export type DomainPermission = keyof typeof DOMAIN_PERMISSION_ACTIONS;
 
 /** Platform-wide identity and access permissions (scope `global`). */
 export const GLOBAL_PERMISSION_ACTIONS = {
+  "xhandler.add_domain": "crear dominios",
   "xhandler.view_user": "ver usuarios",
   "xhandler.change_user": "activar o desactivar usuarios",
   "xhandler.view_group": "ver grupos",

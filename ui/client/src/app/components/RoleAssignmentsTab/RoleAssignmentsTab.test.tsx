@@ -37,7 +37,9 @@ vi.mock(import("@app/queries/xhandler/roles"), () => ({
   useRolesListQuery: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/domains"), () => ({
-  useMyDomainsQuery: vi.fn(),
+  useDomainsListQuery: vi.fn(() => ({
+    data: { items: [], limit: 10, offset: 0 },
+  })) as never,
 }));
 vi.mock(import("@app/queries/xhandler/roleAssignments"), () => ({
   useRoleAssignmentsAddMutation: vi.fn(),

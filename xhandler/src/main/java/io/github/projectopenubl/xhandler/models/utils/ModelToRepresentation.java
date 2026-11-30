@@ -23,6 +23,7 @@ import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentatio
 import io.github.projectopenubl.xhandler.representations.idm.WebhookRepresentation;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
+import java.util.UUID;
 
 /** Models as the API returns them. */
 @ApplicationScoped
@@ -53,8 +54,19 @@ public class ModelToRepresentation {
     }
 
     public DomainRepresentation toRepresentation(DomainModel domain, java.util.Collection<String> permissions) {
-        return new DomainRepresentation(domain.getId(), domain.getName(), domain.getDescription(), domain.getStatus(),
+        return new DomainRepresentation(domain.getId(), domainPrn(domain.getId()), domainHref(domain.getName()), domain.getName(),
+                domain.getDescription(), domain.getLabels(), domain.getStatus(), domain.getCreatedAt(), domain.getUpdatedAt(),
                 permissions.stream().sorted().toList());
+    }
+
+    /** The platform identifier of a domain, in the {@code xh:<type>:<uuid>} format (pulpcore's PRN). */
+    public static String domainPrn(UUID id) {
+        return "xh:domain:" + id;
+    }
+
+    /** The domain's path in the API (pulpcore's pulp_href). */
+    public static String domainHref(String name) {
+        return "/api/v1/domains/" + name + "/";
     }
 
     public JobRepresentation toRepresentation(JobModel j) {

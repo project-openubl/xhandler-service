@@ -1,132 +1,211 @@
 package io.github.projectopenubl.xhandler.resources;
 
-import io.github.projectopenubl.xhandler.security.DomainsConfig;
 import io.github.projectopenubl.xhandler.jobs.JobStore;
+import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.jobs.handlers.DomainDeletionJob;
+import io.github.projectopenubl.xhandler.jobs.handlers.DomainUpdateJob;
+import io.github.projectopenubl.xhandler.managers.AuditManager;
+import io.github.projectopenubl.xhandler.managers.RoleAssignmentManager;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.models.DomainExitProvider;
-import jakarta.ws.rs.DELETE;
-import io.github.projectopenubl.xhandler.models.utils.RepresentationToModel;
-import io.github.projectopenubl.xhandler.models.utils.ModelToRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.UpdateDomainRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.DomainSummaryRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.CreateDomainRepresentation;
-import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.DomainModel;
+import io.github.projectopenubl.xhandler.models.DomainProvider;
+import io.github.projectopenubl.xhandler.models.JobModel;
+import io.github.projectopenubl.xhandler.models.MembershipProvider;
+import io.github.projectopenubl.xhandler.models.utils.ModelToRepresentation;
+import io.github.projectopenubl.xhandler.models.utils.RepresentationToModel;
+import io.github.projectopenubl.xhandler.representations.idm.CreateDomainRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.JobRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.PatchDomainRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.SetLabelRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.StatusRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.UnsetLabelRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.UpdateDomainRepresentation;
+import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.security.Actor;
 import io.github.projectopenubl.xhandler.security.CurrentActor;
-import io.github.projectopenubl.xhandler.security.LockedRole;
-import io.github.projectopenubl.xhandler.security.Permission;
-import io.github.projectopenubl.xhandler.managers.RoleAssignmentManager;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
-
-import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
-import io.github.projectopenubl.xhandler.utils.Ids;
-import io.github.projectopenubl.xhandler.managers.AuditManager;
-import io.github.projectopenubl.xhandler.models.MembershipProvider;
+import io.github.projectopenubl.xhandler.security.DomainsConfig;
+import io.github.projectopenubl.xhandler.security.IamAccess;
+import io.github.projectopenubl.xhandler.security.LockedRole;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.utils.Constraints;
+import io.github.projectopenubl.xhandler.utils.Ids;
+import io.github.projectopenubl.xhandler.utils.Labels;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
+import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
-import java.util.regex.Pattern;
+import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
-/** Domains of the caller, and self-service signup (DESIGN.md §6). */
+/**
+ * Domains, as pulpcore's DomainViewSet (DESIGN.md §6): the caller's domains, paged and filtered;
+ * creating one needs {@code xhandler.add_domain}; updates and deletes are asynchronous; labels are
+ * set one by one too; and every domain has its own status.
+ */
 @Path("/api/v1/domains")
 public class DomainResource {
 
     private static final Pattern NAME = Pattern.compile("[-a-zA-Z0-9_]{1,50}");
+    /** pulpcore's DomainSerializer.validate_name: these would clash with its paths. */
+    private static final Set<String> RESERVED = Set.of("api", "content");
+    private static final Set<String> ORDERINGS = Set.of("name", "created_at", "updated_at");
 
     private final RepresentationToModel representationToModel;
-
     private final ModelToRepresentation modelToRepresentation;
-
     private final RoleAssignmentManager roleAssignments;
-
     private final DomainProvider domainProvider;
-
     private final MembershipProvider membership;
     private final CurrentActor currentActor;
     private final DomainAccess access;
+    private final IamAccess iam;
     private final AuditManager auditor;
     private final CompanyProvider companyProvider;
     private final DomainExitProvider exits;
     private final JobStore jobStore;
+    private final Jobs jobs;
     private final DomainsConfig domains;
+    private final StatusResource status;
 
-
-    public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, AuditManager auditor, DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
-            CompanyProvider companyProvider, DomainExitProvider exits, JobStore jobStore,
-            DomainsConfig domains) {
-        this.domains = domains;
-        this.companyProvider = companyProvider;
-        this.exits = exits;
-        this.jobStore = jobStore;
-        this.representationToModel = representationToModel;
-        this.modelToRepresentation = modelToRepresentation;
-        this.roleAssignments = roleAssignments;
-        this.domainProvider = domainProvider;
+    public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, IamAccess iam, AuditManager auditor,
+            DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation,
+            RepresentationToModel representationToModel, CompanyProvider companyProvider, DomainExitProvider exits, JobStore jobStore,
+            Jobs jobs, DomainsConfig domains, StatusResource status) {
         this.membership = membership;
         this.currentActor = currentActor;
         this.access = access;
+        this.iam = iam;
         this.auditor = auditor;
+        this.domainProvider = domainProvider;
+        this.roleAssignments = roleAssignments;
+        this.modelToRepresentation = modelToRepresentation;
+        this.representationToModel = representationToModel;
+        this.companyProvider = companyProvider;
+        this.exits = exits;
+        this.jobStore = jobStore;
+        this.jobs = jobs;
+        this.domains = domains;
+        this.status = status;
     }
 
+    /**
+     * The caller's domains (one row per domain where they hold a role, with their permissions
+     * there), paged and filtered as pulpcore's DomainFilter: by name, labels and ordering.
+     */
     @Operation(operationId = "listDomains")
     @GET
     @Transactional
-    public List<DomainSummaryRepresentation> list() {
+    public PageRepresentation<DomainRepresentation> list(
+            @QueryParam("name") String name,
+            @QueryParam("name__contains") String nameContains,
+            @QueryParam("name__icontains") String nameIcontains,
+            @Parameter(description = "Nombres separados por comas.") @QueryParam("name__in") String nameIn,
+            @Parameter(description = "Filtro de etiquetas de pulpcore: `clave`, `!clave`, `clave=valor`, `clave!=valor`, `clave~texto`,"
+                    + " separados por comas.") @QueryParam("pulp_label_select") String labelSelect,
+            @Parameter(description = "`name`, `created_at` o `updated_at`; con `-` delante, descendente.") @QueryParam("ordering") String ordering,
+            @QueryParam("limit") Integer limit,
+            @QueryParam("offset") Integer offset) {
+        int size = PageRepresentation.limit(limit);
+        int from = PageRepresentation.offset(offset);
+        Comparator<MembershipProvider.MemberDomain> order = ordering(ordering);
         Actor actor = currentActor.get();
         if (actor.userId() == null) {
-            return List.of();
+            return new PageRepresentation<>(List.of(), size, from);
         }
-        // A user holding only global identity permissions has no domain to show; while domains
-        // are disabled only the default one exists for them
-        return membership.getDomainsOf(actor.userId()).stream()
+        Set<String> names = nameIn == null || nameIn.isBlank() ? null : Set.copyOf(Arrays.stream(nameIn.split(",")).map(String::strip).toList());
+        List<DomainRepresentation> items = membership.getDomainsOf(actor.userId()).stream()
+                // While domains are disabled only the default one exists for them
                 .filter(r -> domains.resolves(r.name()))
-                .map(r -> new DomainSummaryRepresentation(r.id(), r.name(), r.description(), r.status(), List.copyOf(Permission.domainOnly(r.permissions()))))
-                .filter(r -> !r.permissions().isEmpty())
+                // A user holding only global identity permissions has no domain to show
+                .filter(r -> !Permission.domainOnly(r.permissions()).isEmpty())
+                .filter(r -> name == null || r.name().equals(name))
+                .filter(r -> nameContains == null || r.name().contains(nameContains))
+                .filter(r -> nameIcontains == null || r.name().toLowerCase(Locale.ROOT).contains(nameIcontains.toLowerCase(Locale.ROOT)))
+                .filter(r -> names == null || names.contains(r.name()))
+                .filter(r -> Labels.matches(r.labels(), labelSelect))
+                .sorted(order)
+                .skip(from)
+                .limit(size)
+                .map(r -> new DomainRepresentation(r.id(), ModelToRepresentation.domainPrn(r.id()), ModelToRepresentation.domainHref(r.name()),
+                        r.name(), r.description(), r.labels(), r.status(), r.createdAt(), r.updatedAt(),
+                        List.copyOf(Permission.domainOnly(r.permissions()))))
                 .toList();
+        return new PageRepresentation<>(items, size, from);
     }
 
-    /** Self-service signup: a person creates a domain and is assigned {@code xhandler.domain_owner} on it. */
+    /** A comparator for pulpcore's {@code ordering} (comma-separated fields, {@code -} for descending); name breaks ties. */
+    private static Comparator<MembershipProvider.MemberDomain> ordering(String ordering) {
+        List<String> fields = ordering == null || ordering.isBlank() ? List.of("name") : Arrays.stream(ordering.split(",")).map(String::strip).toList();
+        Comparator<MembershipProvider.MemberDomain> result = null;
+        for (String field : fields) {
+            boolean descending = field.startsWith("-");
+            String key = descending ? field.substring(1) : field;
+            if (!ORDERINGS.contains(key)) {
+                throw ApiException.invalid("invalid_request", "Orden no válido: '" + field + "'. Use name, created_at o updated_at.", null);
+            }
+            Comparator<MembershipProvider.MemberDomain> one = switch (key) {
+                case "created_at" -> Comparator.comparing(MembershipProvider.MemberDomain::createdAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updated_at" -> Comparator.comparing(MembershipProvider.MemberDomain::updatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                default -> Comparator.comparing(MembershipProvider.MemberDomain::name);
+            };
+            one = descending ? one.reversed() : one;
+            result = result == null ? one : result.thenComparing(one);
+        }
+        return result.thenComparing(MembershipProvider.MemberDomain::name);
+    }
+
+    /**
+     * Creates a domain, as pulpcore: the caller needs {@code xhandler.add_domain} (the locked role
+     * {@code xhandler.domain_creator}, assigned globally; platform administrators hold it) and is
+     * assigned {@code xhandler.domain_owner} on it.
+     */
     @APIResponse(responseCode = "201", description = "Dominio creado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
-    @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre.",
+    @APIResponse(responseCode = "403", description = "Sin permiso para crear dominios.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Nombre de dominio inválido.",
+    @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o los dominios están desactivados.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createDomain")
     @POST
     @Transactional
     public Response create(@Valid CreateDomainRepresentation request) {
         Actor actor = currentActor.get();
-        if (!actor.isUser()) {
+        if (actor.userId() == null) {
             throw ApiException.forbidden();
         }
+        iam.require(Permission.ADD_DOMAIN);
         if (!domains.enabled()) {
             throw ApiException.conflict("domains_disabled",
                     "Los dominios están desactivados en esta instalación: todo vive en el dominio predeterminado.");
         }
-        if (!actor.emailVerified()) {
-            throw new ApiException(403, "email_not_verified", "Debe verificar su correo electrónico antes de crear un dominio.");
-        }
         String name = checkName(request.name());
+        Map<String, String> labels = Labels.validate(request.labels());
         if (membership.getDomainIdByName(name).isPresent()) {
             throw nameTaken();
         }
@@ -136,6 +215,7 @@ public class DomainResource {
 
         DomainModel domain = domainProvider.newDomain(domainId);
         representationToModel.updateDomain(request, domain);
+        domain.setLabels(labels);
         domain.setCreatedBy(actor.subject());
         domainProvider.persist(domain);
         flush();
@@ -153,53 +233,136 @@ public class DomainResource {
     @Transactional
     public DomainRepresentation get(@PathParam("domain") String name) {
         DomainScope scope = access.enter(name, Permission.VIEW_DOMAIN);
-        DomainModel domain = domainProvider.getDomain(scope.domainId()).orElse(null);
-        if (domain == null) {
-            throw ApiException.notFound();
-        }
+        DomainModel domain = domainProvider.getDomain(scope.domainId()).orElseThrow(ApiException::notFound);
         return modelToRepresentation.toRepresentation(domain, scope.permissions());
     }
 
     /**
-     * Renames the domain or changes its description. As in pulpcore, the name can change: the old
-     * name stops resolving at once, so clients must use the new path.
+     * Replaces the domain's name, description and labels, asynchronously as pulpcore's
+     * AsyncUpdateMixin: the request validates (format, reserved and taken names, labels, the
+     * default domain) and answers the job that applies it. As in pulpcore the name can change:
+     * once the job runs the old name stops resolving, so clients follow the new path.
      */
-    @APIResponse(responseCode = "200", description = "Dominio actualizado.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
-    @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre.",
+    @APIResponse(responseCode = "202", description = "Actualización encargada a un trabajo.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
+    @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Nombre de dominio inválido.",
+    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "updateDomain")
     @PUT
     @Path("/{domain}")
     @Transactional
-    public DomainRepresentation update(@PathParam("domain") String current, @Valid UpdateDomainRepresentation request) {
+    public Response update(@PathParam("domain") String current, @Valid UpdateDomainRepresentation request) {
+        Map<String, Object> changes = new LinkedHashMap<>();
+        changes.put("name", request.name());
+        changes.put("description", RepresentationToModel.description(request.description()));
+        changes.put("labels", request.labels() == null ? Map.of() : request.labels());
+        return Response.accepted(requestUpdate(current, changes)).build();
+    }
+
+    /** Changes some of the domain's name, description and labels, asynchronously (see {@link #update}). */
+    @APIResponse(responseCode = "202", description = "Actualización encargada a un trabajo.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
+    @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "partialUpdateDomain")
+    @PATCH
+    @Path("/{domain}")
+    @Transactional
+    public Response partialUpdate(@PathParam("domain") String current, @Valid PatchDomainRepresentation request) {
+        Map<String, Object> changes = new LinkedHashMap<>();
+        if (request.name() != null) {
+            changes.put("name", request.name());
+        }
+        if (request.description() != null) {
+            changes.put("description", RepresentationToModel.description(request.description()));
+        }
+        if (request.labels() != null) {
+            changes.put("labels", request.labels());
+        }
+        return Response.accepted(requestUpdate(current, changes)).build();
+    }
+
+    private JobRepresentation requestUpdate(String current, Map<String, Object> changes) {
         DomainScope scope = access.enter(current, Permission.CHANGE_DOMAIN);
         UUID domainId = scope.domainId();
-        DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElse(null);
-        if (domain == null) {
-            throw ApiException.notFound();
+        DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
+        if (DomainsConfig.DEFAULT.equals(domain.getName())) {
+            throw defaultDomain();
         }
-        String name = checkName(request.name());
-        if (!name.equals(domain.getName())) {
-            if (DomainsConfig.DEFAULT.equals(domain.getName())) {
-                throw defaultDomain();
-            }
+        if (changes.containsKey("name")) {
+            String name = checkName((String) changes.get("name"));
             if (membership.getDomainIdByName(name).filter(id -> !id.equals(domainId)).isPresent()) {
                 throw nameTaken();
             }
-            String previous = domain.getName();
-            domain.setName(name);
-            flush();
-            auditor.record(scope, "domain.renamed", "domain", domainId, Map.of("from", previous, "to", name));
         }
-        String description = RepresentationToModel.description(request.description());
-        if (!Objects.equals(description, domain.getDescription())) {
-            domain.setDescription(description);
-            auditor.record(scope, "domain.updated", "domain", domainId, Map.of("field", "description"));
+        if (changes.containsKey("labels")) {
+            @SuppressWarnings("unchecked")
+            Map<String, String> labels = (Map<String, String>) changes.get("labels");
+            Labels.validate(labels);
         }
-        return modelToRepresentation.toRepresentation(domain, scope.permissions());
+        JobModel job = jobs.enqueue(scope, DomainUpdateJob.NAME, 2, changes, List.of("domain:" + domainId), null);
+        auditor.record(scope, "domain.update_requested", "domain", domainId, Map.of("fields", List.copyOf(changes.keySet())));
+        return modelToRepresentation.toRepresentation(job);
+    }
+
+    /** pulpcore's LabelsMixin.set_label: one label set to a value, at once; answers the label. */
+    @APIResponse(responseCode = "201", description = "Etiqueta establecida.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SetLabelRepresentation.class)))
+    @Operation(operationId = "setDomainLabel")
+    @POST
+    @Path("/{domain}/set_label")
+    @Transactional
+    public Response setLabel(@PathParam("domain") String name, @Valid SetLabelRepresentation request) {
+        DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
+        DomainModel domain = domainProvider.getDomainForUpdate(scope.domainId()).orElseThrow(ApiException::notFound);
+        if (DomainsConfig.DEFAULT.equals(domain.getName())) {
+            throw defaultDomain();
+        }
+        Labels.validate(request.key(), request.value());
+        Map<String, String> labels = new LinkedHashMap<>(domain.getLabels());
+        labels.put(request.key(), request.value());
+        domain.setLabels(labels);
+        auditor.record(scope, "domain.updated", "domain", scope.domainId(), Map.of("label", request.key()));
+        return Response.status(201).entity(request).build();
+    }
+
+    /** pulpcore's LabelsMixin.unset_label: removes a label that is set; answers it with the value it had. */
+    @APIResponse(responseCode = "201", description = "Etiqueta quitada.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = UnsetLabelRepresentation.class)))
+    @APIResponse(responseCode = "422", description = "La etiqueta no está puesta.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "unsetDomainLabel")
+    @POST
+    @Path("/{domain}/unset_label")
+    @Transactional
+    public Response unsetLabel(@PathParam("domain") String name, @Valid UnsetLabelRepresentation request) {
+        DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
+        DomainModel domain = domainProvider.getDomainForUpdate(scope.domainId()).orElseThrow(ApiException::notFound);
+        if (DomainsConfig.DEFAULT.equals(domain.getName())) {
+            throw defaultDomain();
+        }
+        if (!domain.getLabels().containsKey(request.key())) {
+            throw ApiException.invalid("invalid_request", "La etiqueta '" + request.key() + "' no está puesta en el dominio.", null);
+        }
+        Map<String, String> labels = new LinkedHashMap<>(domain.getLabels());
+        String value = labels.remove(request.key());
+        domain.setLabels(labels);
+        auditor.record(scope, "domain.updated", "domain", scope.domainId(), Map.of("label", request.key()));
+        return Response.status(201).entity(new UnsetLabelRepresentation(request.key(), value)).build();
+    }
+
+    /** pulpcore's status inside each domain ({@code /pulp/{domain}/api/v3/status/}); here unknown and foreign domains are 404. */
+    @Operation(operationId = "getDomainStatus")
+    @GET
+    @Path("/{domain}/status")
+    @Transactional
+    public StatusRepresentation status(@PathParam("domain") String name) {
+        access.enter(name, Permission.VIEW_DOMAIN);
+        return status.status();
     }
 
     /**
@@ -213,7 +376,7 @@ public class DomainResource {
      */
     @APIResponse(responseCode = "202", description = "El dominio se está eliminando; lo borra un trabajo.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
-    @APIResponse(responseCode = "409", description = "El dominio aún tiene empresas o comprobantes.",
+    @APIResponse(responseCode = "409", description = "El dominio aún tiene empresas, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "deleteDomain")
     @DELETE
@@ -249,11 +412,14 @@ public class DomainResource {
         }
     }
 
-    /** The name, or 422 if it isn't a slug of at most 50 characters (pulpcore's rule). */
+    /** The name, or 422 if it isn't a slug of at most 50 characters or is reserved (pulpcore's rules). */
     static String checkName(String name) {
         if (name == null || !NAME.matcher(name).matches()) {
             throw ApiException.invalid("invalid_request",
                     "El nombre del dominio solo puede tener letras, números, guiones y guiones bajos, hasta 50 caracteres.", null);
+        }
+        if (RESERVED.contains(name.toLowerCase(Locale.ROOT))) {
+            throw ApiException.invalid("invalid_request", "El nombre del dominio no puede ser 'api' ni 'content'.", null);
         }
         return name;
     }
@@ -271,7 +437,7 @@ public class DomainResource {
 
     /** pulpcore's "Default domain can not be updated/deleted." */
     private static ApiException defaultDomain() {
-        return ApiException.conflict("default_domain", "El dominio predeterminado no se puede renombrar ni eliminar.");
+        return ApiException.conflict("default_domain", "El dominio predeterminado no se puede modificar ni eliminar.");
     }
 
     private static ApiException nameTaken() {

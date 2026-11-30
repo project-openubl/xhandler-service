@@ -46,6 +46,8 @@ test("creates a domain and opens it by its name", async ({
   // Stays on the list, as Pulp's, with the new row in it
   await expect(page.getByText(`Se creó el dominio ${domain}`)).toBeVisible();
   await expect(page).toHaveURL(/\/dominios$/);
+  // The list pages by name: filter to find the new row
+  await page.getByPlaceholder("Filtrar por nombre").fill(domain);
   await expect(
     page.getByRole("link", { name: domain, exact: true }),
   ).toBeVisible();

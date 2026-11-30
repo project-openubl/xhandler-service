@@ -44,11 +44,36 @@ public class JpaMembershipProvider implements MembershipProvider {
     public List<MemberDomain> getDomainsOf(UUID userId) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
-                        "SELECT id, name, description, status, array_to_string(permissions, ',') FROM xhandler.domains_of(:user)")
+                        "SELECT id, name, description, status, cast(labels AS text), created_at, updated_at,"
+                                + " array_to_string(permissions, ',') FROM xhandler.domains_of(:user)")
                 .setParameter("user", userId)
                 .getResultList();
-        return rows.stream().map(r -> new MemberDomain((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], split((String) r[4]))).toList();
+        return rows.stream().map(r -> new MemberDomain((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], labels((String) r[4]),
+                instant(r[5]), instant(r[6]), split((String) r[7]))).toList();
     }
+
+    private static java.util.Map<String, String> labels(String json) {
+        if (json == null || json.isEmpty()) {
+            return java.util.Map.of();
+        }
+        try {
+            return LABELS_JSON.readValue(json, new tools.jackson.core.type.TypeReference<java.util.Map<String, String>>() {});
+        } catch (tools.jackson.core.JacksonException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static java.time.Instant instant(Object value) {
+        return switch (value) {
+            case null -> null;
+            case java.time.Instant i -> i;
+            case java.time.OffsetDateTime o -> o.toInstant();
+            case java.sql.Timestamp t -> t.toInstant();
+            default -> throw new IllegalStateException("not a timestamp: " + value.getClass());
+        };
+    }
+
+    private static final tools.jackson.databind.ObjectMapper LABELS_JSON = tools.jackson.databind.json.JsonMapper.builder().build();
 
     static List<String> split(String codenames) {
         if (codenames == null || codenames.isEmpty()) {

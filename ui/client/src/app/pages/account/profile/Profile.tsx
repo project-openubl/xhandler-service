@@ -20,11 +20,12 @@ import {
 import ExternalLinkAltIcon from "@patternfly/react-icons/dist/esm/icons/external-link-alt-icon";
 
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DROPDOWN_PAGE_SIZE } from "@app/constants";
 import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
 import { OIDC_ACCOUNT_URL } from "@app/oidc";
 import { useWhoamiQuery } from "@app/queries/searchpe/whoami";
-import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
+import { useDomainsListQuery } from "@app/queries/xhandler/domains";
 
 /**
  * Who the user is to each backend. Users live in Keycloak, so name, password and 2FA change in
@@ -34,7 +35,9 @@ export const Profile: React.FC = () => {
   const auth = useAuth();
   const { xhandler, searchpe } = useApiStatus();
   const whoami = useWhoamiQuery();
-  const domains = useMyDomainsQuery({
+  // A preview of the user's first domains by name; Dominios lists them all
+  const domains = useDomainsListQuery({
+    params: { limit: DROPDOWN_PAGE_SIZE, offset: 0, ordering: "name" },
     options: { enabled: xhandler.isAvailable },
   });
 
@@ -125,9 +128,9 @@ export const Profile: React.FC = () => {
                       <Skeleton screenreaderText="Cargando dominios" />
                     ) : domains.error || !xhandler.isAvailable ? (
                       "No se pudieron cargar tus dominios."
-                    ) : (domains.data ?? []).length > 0 ? (
+                    ) : (domains.data?.items ?? []).length > 0 ? (
                       <LabelGroup aria-label="Dominios" numLabels={5}>
-                        {(domains.data ?? []).map((domain) => (
+                        {(domains.data?.items ?? []).map((domain) => (
                           <Label key={domain.id} isCompact>
                             {domain.name}
                           </Label>

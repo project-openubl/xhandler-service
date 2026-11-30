@@ -92,12 +92,14 @@ class ConsoleApiTest {
     void admins_rename_the_domain_and_read_its_notification_email() {
         UUID domain = newDomain();
         String renamed = Api.randomDomainName();
-        as("alice").body(Map.of("name", renamed, "description", "  Nombre nuevo  ")).put("/api/v1/domains/" + nameOf(domain)).then()
-                .statusCode(200).body("name", equalTo(renamed)).body("description", equalTo("Nombre nuevo"));
+        String before = nameOf(domain);
+        String job = as("alice").body(Map.of("name", renamed, "description", "  Nombre nuevo  ")).put("/api/v1/domains/" + before).then()
+                .statusCode(202).extract().path("id");
+        org.junit.jupiter.api.Assertions.assertEquals("completed", Api.awaitDomainJob("alice", job, renamed, before));
         Api.named(domain, renamed);
         String base = "/api/v1/domains/" + renamed;
         as("alice").get(base).then().body("description", equalTo("Nombre nuevo"));
-        as("alice").get("/api/v1/domains").then().body("find { it.id == '" + domain + "' }.description", equalTo("Nombre nuevo"));
+        as("alice").queryParam("name", renamed).get("/api/v1/domains").then().body("items[0].description", equalTo("Nombre nuevo"));
         as("alice").body(Map.of("name", " ")).put(base).then().statusCode(422);
 
         as("alice").get(base + "/notification-settings").then().statusCode(200).body("notification_email", nullValue());

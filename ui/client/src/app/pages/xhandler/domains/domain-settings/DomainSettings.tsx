@@ -163,14 +163,16 @@ interface IDomainNameCardProps {
 }
 
 /**
- * Renames the domain or changes its description (admin). A rename moves every page to the new
- * name, so it follows it (replacing the address) and old links stop working, as in Pulp.
+ * Renames the domain or changes its description (admin), asynchronously as Pulp: saving waits
+ * for the update job. A rename moves every page to the new name, so it follows it (replacing the
+ * address) and old links stop working.
  */
 const DomainNameCard: React.FC<IDomainNameCardProps> = ({
   name,
   description,
 }) => {
   const formId = useId();
+  const isDefault = name === DEFAULT_DOMAIN;
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
   const { disabledProps } = useDomainPermissions();
@@ -233,11 +235,11 @@ const DomainNameCard: React.FC<IDomainNameCardProps> = ({
             label="Nombre"
             isRequired
             autoComplete="off"
-            // pulpcore's default domain keeps its name
-            isDisabled={name === DEFAULT_DOMAIN}
+            // pulpcore's default domain can't be changed at all
+            isDisabled={isDefault}
             helperText={
-              name === DEFAULT_DOMAIN
-                ? "El dominio predeterminado no se puede renombrar."
+              isDefault
+                ? "El dominio predeterminado no se puede modificar."
                 : `${DOMAIN_NAME_HELPER} Si lo cambias, cambian las direcciones del dominio: los enlaces y marcadores con el nombre anterior dejan de funcionar.`
             }
           />
@@ -245,6 +247,7 @@ const DomainNameCard: React.FC<IDomainNameCardProps> = ({
             control={control}
             name="description"
             label="Descripción"
+            isDisabled={isDefault}
             helperText="Opcional."
           />
           <ActionGroup>
@@ -253,7 +256,15 @@ const DomainNameCard: React.FC<IDomainNameCardProps> = ({
               form={formId}
               isLoading={update.isPending}
               isDisabled={update.isPending}
-              {...disabledProps("xhandler.change_domain")}
+              {...(isDefault
+                ? {
+                    isAriaDisabled: true,
+                    tooltipProps: {
+                      content:
+                        "El dominio predeterminado no se puede modificar.",
+                    },
+                  }
+                : disabledProps("xhandler.change_domain"))}
             >
               Guardar dominio
             </GatedButton>

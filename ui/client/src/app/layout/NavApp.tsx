@@ -5,7 +5,7 @@ import { Link, useLocation, useMatchRoute } from "@tanstack/react-router";
 
 import { Nav, NavExpandable, NavItem, NavList } from "@patternfly/react-core";
 
-import { DEFAULT_DOMAIN } from "@app/constants";
+import { DEFAULT_DOMAIN, DROPDOWN_PAGE_SIZE } from "@app/constants";
 import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
 import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
@@ -14,7 +14,7 @@ import { usePlatformRoles } from "@app/hooks/usePlatformRoles";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   isDomainDeleting,
-  useMyDomainsQuery,
+  useDomainsListQuery,
 } from "@app/queries/xhandler/domains";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 
@@ -122,20 +122,28 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   const domainsEnabled = useDomainsEnabled();
   const selectedDomain = useSelectedDomain();
   const lastDomain = useLastDomainStore((state) => state.lastDomain);
-  // Only with a session: a 404 page outside the private routes renders this shell without one.
-  const { data: domains } = useMyDomainsQuery({
-    options: { enabled: xhandler.isAvailable && auth.isAuthenticated() },
+  // Only with a session (a 404 page outside the private routes renders this shell without one)
+  // and only when the URL names no domain.
+  const needsFallback =
+    domainsEnabled &&
+    !selectedDomain &&
+    xhandler.isAvailable &&
+    auth.isAuthenticated();
+  // Whether the last domain opened is still listed: one row or none
+  const { data: last } = useDomainsListQuery({
+    params: { limit: 1, offset: 0, name: lastDomain ?? "" },
+    options: { enabled: needsFallback && !!lastDomain },
+  });
+  const { data: firstByName } = useDomainsListQuery({
+    params: { limit: DROPDOWN_PAGE_SIZE, offset: 0, ordering: "name" },
+    options: { enabled: needsFallback },
   });
   // A deleting domain's pages are gone: never a fallback
-  const listed = domains?.filter((item) => !isDomainDeleting(item));
   const domain = !domainsEnabled
     ? DEFAULT_DOMAIN
     : selectedDomain ||
-      listed?.find((item) => item.name === lastDomain)?.name ||
-      listed
-        ?.map((item) => item.name ?? "")
-        .filter((name) => !!name)
-        .sort((a, b) => a.localeCompare(b))[0] ||
+      last?.items?.find((item) => !isDomainDeleting(item))?.name ||
+      firstByName?.items?.find((item) => !isDomainDeleting(item))?.name ||
       "";
 
   const companyMatch = matchRoute({

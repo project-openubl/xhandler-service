@@ -73,6 +73,9 @@ public enum Permission {
     // Domain, owner level
     DELETE_DOMAIN(Scope.DOMAIN, Level.OWNER, "delete_domain", "Eliminar el dominio sin empresas, para siempre."),
 
+    // Global: domains (pulpcore's core.add_domain, held through the locked role domain_creator)
+    ADD_DOMAIN(Scope.GLOBAL, Level.ADMIN, "add_domain", "Crear dominios (y ser su propietario)."),
+
     // Global: identity and access
     VIEW_USER(Scope.GLOBAL, Level.VIEWER, "view_user", "Ver usuarios."),
     CHANGE_USER(Scope.GLOBAL, Level.ADMIN, "change_user", "Activar y desactivar usuarios."),

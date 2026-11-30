@@ -27,8 +27,9 @@ a different role in each. Like Pulp's domains, a domain has a unique **name** (l
       **Dominios** item in the sidebar, and **Dominios** itself says domains are disabled and links
       to the default domain's companies. The rules below are for domains enabled.
 - [ ] Every domain page shows a typeahead selector of the user's domains, even when there is
-      only one (it names the domain the page is in); it filters the user's own domains in the browser (`GET /domains` is one unpaged row per
-      domain where the user holds a role, without search), and switching keeps the page and re-scopes it.
+      only one (it names the domain the page is in); as pulp-ui-2's, it searches the user's own
+      domains on the server (`GET /domains?name__icontains=…`, one page, only while open), and
+      switching keeps the page and re-scopes it.
 - [ ] The sidebar always shows the domain links, as Pulp's does. They point at the domain in the
       address, else the last domain the user opened (if they still hold a role there), else their
       first domain by name; a user without domains sees them disabled. The domain selector, not

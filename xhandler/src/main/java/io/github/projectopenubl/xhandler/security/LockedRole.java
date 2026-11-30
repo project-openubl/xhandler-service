@@ -18,18 +18,33 @@ public enum LockedRole {
             Scope.DOMAIN, Level.OPERATOR),
     DOMAIN_VIEWER("xhandler.domain_viewer", "Lector del dominio: solo lectura.", Scope.DOMAIN, Level.VIEWER),
     IAM_ADMIN("xhandler.iam_admin", "Administrador de identidades: usuarios, grupos, roles y asignaciones.", Scope.GLOBAL, Level.OWNER),
-    IAM_VIEWER("xhandler.iam_viewer", "Lector de identidades: ve usuarios, grupos y roles.", Scope.GLOBAL, Level.VIEWER);
+    IAM_VIEWER("xhandler.iam_viewer", "Lector de identidades: ve usuarios, grupos y roles.", Scope.GLOBAL, Level.VIEWER),
+    /** pulpcore's core.domain_creator: only the permission to create domains, assigned globally. */
+    DOMAIN_CREATOR("xhandler.domain_creator", "Creador de dominios: crea dominios y es su propietario.", Set.of(Permission.ADD_DOMAIN));
+
+    /** Permissions held only through their own role, never through the level-derived ones (as in pulpcore). */
+    private static final Set<Permission> OWN_ROLE = Set.of(Permission.ADD_DOMAIN);
 
     private final String roleName;
     private final String description;
     private final Scope scope;
     private final Level level;
+    private final Set<Permission> explicit;
 
     LockedRole(String roleName, String description, Scope scope, Level level) {
         this.roleName = roleName;
         this.description = description;
         this.scope = scope;
         this.level = level;
+        this.explicit = null;
+    }
+
+    LockedRole(String roleName, String description, Set<Permission> permissions) {
+        this.roleName = roleName;
+        this.description = description;
+        this.scope = Scope.GLOBAL;
+        this.level = null;
+        this.explicit = permissions;
     }
 
     public String roleName() {
@@ -41,7 +56,12 @@ public enum LockedRole {
     }
 
     public Set<Permission> permissions() {
-        return Permission.of(scope, level);
+        if (explicit != null) {
+            return explicit;
+        }
+        Set<Permission> derived = new java.util.HashSet<>(Permission.of(scope, level));
+        derived.removeAll(OWN_ROLE);
+        return derived;
     }
 
     public Set<String> codenames() {
