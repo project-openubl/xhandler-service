@@ -27,8 +27,9 @@ a platform admin included, has no way into the domain console.
 - [ ] The UI doesn't guess whether the user may create one: the API's refusal (email not
       verified, or a limit set outside the service) is shown in the form (ADR 0006); a name
       already taken (`name_taken`) is shown on the name field.
-- [ ] Owners delete a domain, as in Pulp, from **Configuración** (**Eliminar dominio**, the name
-      typed to confirm). The card says only a domain without companies can go and points to the
+- [ ] Owners delete a domain, as in Pulp, from its row's **Eliminar** on **Dominios** (gated by
+      the row's own permissions) or from **Configuración** (**Eliminar dominio**); both ask for the
+      name typed to confirm. The card says only a domain without companies can go and points to the
       exit on **Exportaciones** for one whose companies hold documents; the API's refusal is
       shown as returned. A deleted domain leaves the user on **Dominios**, and is forgotten as the
       sidebar's last domain.

@@ -12,11 +12,21 @@ import {
   PageSection,
 } from "@patternfly/react-core";
 import { DataView, DataViewTable } from "@patternfly/react-data-view";
+import { ActionsColumn } from "@patternfly/react-table";
 
+import type { DomainSummary } from "@app/client/xhandler";
+import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
+import { domainDeniedProps } from "@app/hooks/useDomainPermissions";
+import { useNotifications } from "@app/hooks/useNotifications";
+import {
+  useDomainDeleteMutation,
+  useMyDomainsQuery,
+} from "@app/queries/xhandler/domains";
+import { useLastDomainStore } from "@app/stores/useLastDomainStore";
+import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 
 import { CreateDomainModal } from "./components/CreateDomainModal";
@@ -29,11 +39,36 @@ import { CreateDomainModal } from "./components/CreateDomainModal";
 export const DomainList: React.FC = () => {
   const { data, isLoading, error } = useMyDomainsQuery();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DomainSummary | null>(null);
+  const { addNotification } = useNotifications();
+
+  const deleteDomain = useDomainDeleteMutation({
+    onSuccess: (_data, deleted) => {
+      addNotification({
+        variant: "success",
+        title: `Se eliminó el dominio ${deleted.name ?? ""}`.trim(),
+      });
+      const lastDomain = useLastDomainStore.getState();
+      if (lastDomain.lastDomain === deleted.name) {
+        lastDomain.reset();
+      }
+    },
+    onError: (error, deleted) =>
+      addNotification({
+        variant: "danger",
+        ...getMutationErrorMessage({
+          error,
+          fallback:
+            `No se pudo eliminar el dominio ${deleted.name ?? ""}`.trim(),
+        }),
+      }),
+  });
 
   const columns: DataViewTh[] = [
     { cell: "Dominio", props: { width: 30 } },
     { cell: "Descripción", props: { width: 50 } },
     { cell: "Mis permisos", props: { width: 20 } },
+    { cell: "" },
   ];
 
   const rows = (data ?? []).map((domain) => ({
@@ -58,6 +93,24 @@ export const DomainList: React.FC = () => {
       },
       {
         cell: String(domain.permissions?.length ?? 0),
+      },
+      {
+        cell: (
+          <ActionsColumn
+            items={[
+              {
+                title: "Eliminar",
+                onClick: () => setDeleteTarget(domain),
+                // The row's own permissions: the list spans domains
+                ...(domain.permissions?.includes("xhandler.delete_domain")
+                  ? {}
+                  : domainDeniedProps("xhandler.delete_domain")),
+              },
+            ]}
+            popperProps={{ position: "right" }}
+          />
+        ),
+        props: { isActionCell: true },
       },
     ],
   }));
@@ -107,6 +160,23 @@ export const DomainList: React.FC = () => {
           />
         </DataView>
       </PageSection>
+      <ConfirmActionModal
+        isOpen={deleteTarget !== null}
+        title="¿Eliminar el dominio?"
+        titleIconVariant="warning"
+        body="Solo se puede eliminar un dominio sin empresas; si sus empresas tienen comprobantes, use la salida del dominio en Exportaciones. Se borran sus datos, accesos y archivos, y su nombre queda libre. No se puede deshacer."
+        confirmText={deleteTarget?.name ?? ""}
+        confirmLabel="Eliminar"
+        confirmVariant="danger"
+        isConfirming={deleteDomain.isPending}
+        onConfirm={() =>
+          deleteTarget &&
+          deleteDomain.mutate(deleteTarget, {
+            onSuccess: () => setDeleteTarget(null),
+          })
+        }
+        onCancel={() => setDeleteTarget(null)}
+      />
       <CreateDomainModal
         isOpen={isCreateOpen}
         onClose={() => setIsCreateOpen(false)}

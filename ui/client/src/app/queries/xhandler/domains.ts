@@ -137,10 +137,14 @@ export const useCreateDomainMutation = (
  * it still has companies or documents, or the platform retains it (pulpcore's protected delete).
  */
 export const useDomainDeleteMutation = (
-  options?: IMutationCallbacks<void, Domain, XhandlerAxiosError>,
+  options?: IMutationCallbacks<
+    void,
+    Domain | DomainSummary,
+    XhandlerAxiosError
+  >,
 ) => {
   const queryClient = useQueryClient();
-  return useMutation<void, XhandlerAxiosError, Domain>({
+  return useMutation<void, XhandlerAxiosError, Domain | DomainSummary>({
     mutationFn: async (deleted) => {
       await deleteDomain({
         path: { domain: deleted.name ?? "" },
