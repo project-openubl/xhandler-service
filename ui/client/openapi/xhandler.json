@@ -3039,11 +3039,18 @@
           }
         } ],
         "responses" : {
-          "204" : {
-            "description" : "Empresa eliminada."
+          "202" : {
+            "description" : "La empresa se está eliminando; la borra un trabajo.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
           },
           "409" : {
-            "description" : "La empresa tiene comprobantes o recepciones.",
+            "description" : "La empresa tiene comprobantes esperando a SUNAT o trabajos en curso.",
             "content" : {
               "application/json" : {
                 "schema" : {

@@ -84,13 +84,39 @@ public class JpaCompanyProvider implements CompanyProvider {
     }
 
     @Override
-    public boolean hasTaxRecords(UUID companyId) {
-        Object exists = repository.getEntityManager()
-                .createNativeQuery("SELECT EXISTS (SELECT 1 FROM xhandler.document WHERE company_id = :c)"
-                        + " OR EXISTS (SELECT 1 FROM xhandler.reception WHERE company_id = :c)")
+    public boolean isBusy(UUID companyId) {
+        Object busy = repository.getEntityManager()
+                .createNativeQuery("""
+                        SELECT EXISTS (SELECT 1 FROM xhandler.document WHERE company_id = :c
+                                         AND status IN ('pending_send', 'in_progress', 'unknown', 'voiding'))
+                            OR EXISTS (SELECT 1 FROM xhandler.job j WHERE j.state IN ('waiting', 'running', 'canceling') AND (
+                                   j.args ->> 'document_id' IN (SELECT CAST(id AS text) FROM xhandler.document WHERE company_id = :c)
+                                OR j.args ->> 'report_id' IN (SELECT CAST(id AS text) FROM xhandler.report WHERE company_id = :c)
+                                OR j.args ->> 'sire_period_id' IN (SELECT CAST(id AS text) FROM xhandler.sire_period WHERE company_id = :c)))""")
                 .setParameter("c", companyId)
                 .getSingleResult();
-        return (Boolean) exists;
+        return (Boolean) busy;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<String> getFileRefs(UUID domainId, UUID companyId) {
+        return repository.getEntityManager().createNativeQuery("SELECT * FROM xhandler.company_file_refs(:t, :c)")
+                .setParameter("t", domainId).setParameter("c", companyId).getResultList();
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<String> getKeyRefs(UUID domainId, UUID companyId) {
+        return repository.getEntityManager().createNativeQuery("SELECT * FROM xhandler.company_key_refs(:t, :c)")
+                .setParameter("t", domainId).setParameter("c", companyId).getResultList();
+    }
+
+    @Override
+    public String purgeCompany(UUID domainId, UUID companyId) {
+        return String.valueOf(repository.getEntityManager()
+                .createNativeQuery("SELECT cast(xhandler.purge_company(:t, :c) AS text)")
+                .setParameter("t", domainId).setParameter("c", companyId).getSingleResult());
     }
 
     @Override

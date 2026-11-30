@@ -49,6 +49,9 @@ class DataProtectionTest {
     EntityManager em;
 
     @Inject
+    io.github.projectopenubl.xhandler.jobs.handlers.DeletionRecoveryJob recovery;
+
+    @Inject
     io.github.projectopenubl.xhandler.files.FileStore files;
 
     @AfterEach
@@ -112,11 +115,11 @@ class DataProtectionTest {
         Api.grant("alice", domain, "xhandler.domain_admin", "dave");
         as("dave").delete(base).then().statusCode(403);
 
-        // Refused while it has companies; one without documents is deleted first
+        // Refused while it has companies (pulpcore's protected repositories); deleting them first lets it go
         String ruc = Api.randomRuc();
         UUID company = Api.createCompany("alice", domain, ruc);
         as("alice").delete(base).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
-        as("alice").delete(base + "/companies/" + company).then().statusCode(204);
+        as("alice").delete(base + "/companies/" + company).then().statusCode(202);
 
         // Asynchronous, as pulpcore: 202 while a job deletes it, and its pages are gone at once
         as("alice").delete(base).then().statusCode(202).body("status", equalTo("deleting"));
@@ -151,11 +154,31 @@ class DataProtectionTest {
         String base = "/api/v1/domains/" + nameOf(domain);
         UUID company = companies.verified(domain, "fake");
         docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
-        // Its company must keep its documents: deactivated, it still holds the domain
-        as("alice").delete(base + "/companies/" + company).then().statusCode(409).body("kind", equalTo("company_has_documents"));
+        // A deactivated company still holds the domain
         as("alice").post(base + "/companies/" + company + "/deactivate").then().statusCode(200);
         as("alice").delete(base).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
+        // Once its company (with its documents) is deleted, the domain can go too
+        as("alice").delete(base + "/companies/" + company).then().statusCode(202);
+        as("alice").delete(base).then().statusCode(202).body("status", equalTo("deleting"));
+        await().atMost(Duration.ofSeconds(30)).until(() -> count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain) == 0);
 
+    }
+
+    @Test
+    void deletions_whose_job_is_gone_are_enqueued_again() {
+        // A deleting domain and a deleted company with no job (it failed, or the pod died)
+        UUID domain = newDomain(randomDomainName());
+        sql("UPDATE xhandler.domain SET status = 'deleting' WHERE id = :t", Map.of("t", domain));
+        UUID kept = newDomain(randomDomainName());
+        UUID company = companies.verified(kept, "fake");
+        sql("UPDATE xhandler.company SET deleted_at = now(), active = false WHERE id = :c AND domain_id = :t", Map.of("t", kept, "c", company));
+
+        recovery.run(new io.github.projectopenubl.xhandler.jobs.JobContext(UUID.randomUUID(), null, "deletions.recover", 1,
+                new tools.jackson.databind.json.JsonMapper().createObjectNode(), null, () -> false));
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain) == 0
+                && count(kept, "SELECT count(*) FROM xhandler.company WHERE id = :p", company) == 0);
+        assertEquals(1, count(kept, "SELECT count(*) FROM xhandler.domain WHERE id = :p", kept));
     }
 
     @Test

@@ -29,9 +29,6 @@ public interface DocumentDraftProvider {
     /** Re-reads the documentDraft from the database (after native updates that bypass the session). */
     void refresh(DocumentDraftModel documentDraft);
 
-    /** Soft-deletes the company's drafts not yet issued (purged 30 days later, §11.10); returns how many. */
-    int deleteOpenDrafts(UUID companyId);
-
     /** Writes pending changes now, so constraint violations surface here. */
     void flush();
 

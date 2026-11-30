@@ -10,7 +10,10 @@ import io.github.projectopenubl.xhandler.representations.idm.CompanyRepresentati
 import io.github.projectopenubl.xhandler.managers.CompanyManager;
 import io.github.projectopenubl.xhandler.models.SeriesProvider;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
-import io.github.projectopenubl.xhandler.models.DocumentDraftProvider;
+import io.github.projectopenubl.xhandler.jobs.Jobs;
+import io.github.projectopenubl.xhandler.jobs.handlers.CompanyDeletionJob;
+import io.github.projectopenubl.xhandler.models.JobModel;
+import io.github.projectopenubl.xhandler.representations.idm.JobRepresentation;
 import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.DefaultSeries;
@@ -61,7 +64,7 @@ public class CompanyResource {
 
     private final CompanyProvider companyProvider;
 
-    private final DocumentDraftProvider draftProvider;
+    private final Jobs jobs;
 
     private final DomainProvider domainProvider;
 
@@ -80,8 +83,8 @@ public class CompanyResource {
             AuditManager auditor,
             IdempotencyManager idempotency,
             CompanyProvider companyProvider, SeriesProvider seriesProvider, CompanyManager companyManager, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
-            DocumentDraftProvider draftProvider, DomainProvider domainProvider) {
-        this.draftProvider = draftProvider;
+            Jobs jobs, DomainProvider domainProvider) {
+        this.jobs = jobs;
         this.domainProvider = domainProvider;
         this.representationToModel = representationToModel;
         this.modelToRepresentation = modelToRepresentation;
@@ -153,13 +156,15 @@ public class CompanyResource {
     }
 
     /**
-     * Deletes a company that never issued nor received a document (DESIGN.md §6, as pulpcore
-     * protects a domain's content): the row is soft-deleted, its RUC claim released and its open
-     * drafts discarded. One with tax records must keep them: it can only be deactivated. The row
-     * lock waits for running emits (they share-lock the company) and stops new ones.
+     * Deletes the company for good with its data, as pulpcore deletes a repository (DESIGN.md §6):
+     * its documents, receptions, reports, drafts, series, credentials, keys and files go in a job.
+     * Refused while it is busy (a document waiting for SUNAT or a job about it). The row lock waits
+     * for running emits (they share-lock the company); once this commits the company is gone for
+     * every endpoint ({@code deleted_at}) and its RUC claim is released ({@code active} false).
      */
-    @APIResponse(responseCode = "204", description = "Empresa eliminada.")
-    @APIResponse(responseCode = "409", description = "La empresa tiene comprobantes o recepciones.",
+    @APIResponse(responseCode = "202", description = "La empresa se está eliminando; la borra un trabajo.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
+    @APIResponse(responseCode = "409", description = "La empresa tiene comprobantes esperando a SUNAT o trabajos en curso.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "deleteCompany")
     @DELETE
@@ -169,15 +174,16 @@ public class CompanyResource {
         UUID domainId = access.idOf(domainName);
         DomainScope scope = access.enter(domainId, Permission.DELETE_COMPANY);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
-        if (companyProvider.hasTaxRecords(companyId)) {
-            throw ApiException.conflict("company_has_documents",
-                    "La empresa tiene comprobantes o recepciones que deben conservarse: no se puede eliminar. Puede desactivarla.");
+        if (companyProvider.isBusy(companyId)) {
+            throw ApiException.conflict("company_busy",
+                    "La empresa tiene comprobantes esperando la respuesta de SUNAT o trabajos en curso. Elimínela cuando terminen.");
         }
         company.setActive(false);
         company.setDeletedAt(Instant.now());
-        int drafts = draftProvider.deleteOpenDrafts(companyId);
-        auditor.record(scope, "company.deleted", "company", companyId, Map.of("ruc", company.getRuc(), "drafts", drafts));
-        return Response.noContent().build();
+        JobModel job = jobs.enqueue(scope, CompanyDeletionJob.NAME, 3, Map.of("company_id", companyId.toString()),
+                List.of("company:" + companyId), null);
+        auditor.record(scope, "company.deleted", "company", companyId, Map.of("ruc", company.getRuc()));
+        return Response.accepted(modelToRepresentation.toRepresentation(job)).build();
     }
 
     /** Stops the company from issuing documents (its documents stay readable and keep going to SUNAT). */

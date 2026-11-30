@@ -58,7 +58,7 @@ public enum Permission {
     CHANGE_COMPANY(Scope.DOMAIN, Level.ADMIN, "change_company",
             "Cambiar ajustes, logo, ambiente, verificación y series de una empresa, y desactivarla o reactivarla."),
     DELETE_COMPANY(Scope.DOMAIN, Level.ADMIN, "delete_company",
-            "Eliminar empresas sin comprobantes ni recepciones."),
+            "Eliminar empresas con todos sus datos."),
     CHANGE_CERTIFICATE(Scope.DOMAIN, Level.ADMIN, "change_certificate", "Subir el certificado digital de una empresa."),
     CHANGE_CREDENTIAL(Scope.DOMAIN, Level.ADMIN, "change_credential", "Cambiar credenciales (SOL, GRE, SIRE, SMTP, consulta)."),
     MANAGE_PSE(Scope.DOMAIN, Level.ADMIN, "manage_pse", "Autorizar o revocar al PSE y cambiar el modo de emisión."),

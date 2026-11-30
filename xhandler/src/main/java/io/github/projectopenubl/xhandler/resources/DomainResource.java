@@ -244,10 +244,6 @@ public class DomainResource {
             throw ApiException.conflict("domain_has_companies",
                     "El dominio aún tiene empresas: elimínelas primero.");
         }
-        if (exits.hasTaxRecords()) {
-            throw ApiException.conflict("domain_has_documents",
-                    "El dominio aún tiene comprobantes o recepciones de empresas eliminadas.");
-        }
         if (exits.hasPendingExport()) {
             throw ApiException.conflict("export_in_progress", "Hay una exportación en curso. Espere a que termine.");
         }

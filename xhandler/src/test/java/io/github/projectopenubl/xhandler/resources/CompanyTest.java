@@ -6,6 +6,17 @@ import jakarta.inject.Inject;
 import io.github.projectopenubl.xhandler.Api;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
+import io.github.projectopenubl.xhandler.files.FileStore;
+import io.github.projectopenubl.xhandler.models.DocumentFileProvider;
+import io.github.projectopenubl.xhandler.models.DocumentProvider;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.persistence.EntityManager;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import static org.awaitility.Awaitility.await;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import static io.github.projectopenubl.xhandler.Api.as;
 import static io.github.projectopenubl.xhandler.Api.createCompany;
@@ -38,6 +49,18 @@ class CompanyTest {
 
     @jakarta.inject.Inject
     io.github.projectopenubl.xhandler.security.DomainAccess access;
+
+    @Inject
+    EntityManager em;
+
+    @Inject
+    FileStore files;
+
+    @Inject
+    DocumentFileProvider documentFileProvider;
+
+    @Inject
+    DocumentProvider documentProvider;
 
     @Test
     void new_company_starts_in_the_sandbox_with_default_series() {
@@ -113,34 +136,75 @@ class CompanyTest {
     }
 
     @Test
-    void a_company_without_documents_is_deleted_with_its_open_drafts() {
+    void only_admins_delete_a_company_and_its_ruc_is_free_at_once() {
         UUID domain = domainOf("alice");
         String base = "/api/v1/domains/" + nameOf(domain);
-        UUID company = companies.verified(domain, "fake");
-        String draft = as("alice").body(DraftTest.draft("Invoice", Map.of())).post(base + "/companies/" + company + "/drafts")
-                .then().statusCode(201).extract().path("id");
+        String ruc = randomRuc();
+        UUID company = companies.verified(domain, "fake", ruc);
 
         // Viewers and operators can't delete it
         Api.grant("alice", domain, "xhandler.domain_operator", "dave");
         as("dave").delete(base + "/companies/" + company).then().statusCode(403);
 
-        as("alice").delete(base + "/companies/" + company).then().statusCode(204);
+        // Asynchronous, as pulpcore's repository delete: 202 with the job, gone for every endpoint at once
+        as("alice").delete(base + "/companies/" + company).then().statusCode(202).body("name", equalTo("companies.delete"));
         as("alice").get(base + "/companies/" + company).then().statusCode(404);
-        as("alice").get(base + "/drafts/" + draft).then().statusCode(404);
         as("alice").delete(base + "/companies/" + company).then().statusCode(404);
         // Its RUC claim is released: another company can verify the same RUC
-        String ruc = companyRuc(domain, company);
         companies.verified(domainOf("bob"), "fake", ruc);
     }
 
     @Test
-    void a_company_with_documents_is_kept_and_can_be_deactivated_and_reactivated() {
+    void a_company_is_deleted_for_good_with_its_data_and_the_files_only_it_used() {
+        UUID domain = domainOf("alice");
+        String base = "/api/v1/domains/" + nameOf(domain);
+        UUID company = companies.verified(domain, "fake");
+        UUID other = companies.verified(domain, "fake");
+        UUID doc = docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted")).id();
+        UUID otherDoc = docs.pending(domain, other, "fake:bill", d -> d.setStatus("accepted")).id();
+        String xml = scalar(domain, "SELECT storage_key FROM xhandler.document_file WHERE document_id = :p", doc);
+        // Files are content-addressed per domain: one both companies' documents use
+        FileStore.Stored shared = files.put(domain, ("compartido-" + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8));
+        attach(domain, doc, shared);
+        attach(domain, otherDoc, shared);
+        String receptionXml = files.put(domain, ("recepcion-" + UUID.randomUUID()).getBytes(StandardCharsets.UTF_8)).key();
+        sql(domain, "INSERT INTO xhandler.reception (id, domain_id, company_id, supplier_ruc, tipo_comprobante, serie, numero, xml_ref)"
+                + " VALUES (gen_random_uuid(), :t, :c, '20111111111', '01', 'F001', 1, :k)", Map.of("c", company, "k", receptionXml));
+        as("alice").body(DraftTest.draft("Invoice", Map.of())).post(base + "/companies/" + company + "/drafts").then().statusCode(201);
+
+        as("alice").delete(base + "/companies/" + company).then().statusCode(202);
+        await().atMost(Duration.ofSeconds(30)).until(() -> count(domain, "SELECT count(*) FROM xhandler.company WHERE id = :p", company) == 0);
+
+        assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.document WHERE company_id = :p", company));
+        assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.document_file WHERE document_id = :p", doc));
+        assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.reception WHERE company_id = :p", company));
+        assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.document_draft WHERE company_id = :p", company));
+        assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.series WHERE company_id = :p", company));
+        assertThrows(RuntimeException.class, () -> files.get(xml), "its document's file is gone");
+        assertThrows(RuntimeException.class, () -> files.get(receptionXml), "its reception's file is gone");
+        // The other company keeps its document and the file it shared
+        assertEquals(1, count(domain, "SELECT count(*) FROM xhandler.document WHERE id = :p", otherDoc));
+        assertTrue(files.get(shared.key()).length > 0, "the shared file stays");
+    }
+
+    @Test
+    void a_busy_company_is_not_deleted() {
+        UUID domain = domainOf("alice");
+        UUID company = companies.verified(domain, "fake");
+        String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        // A document still waiting for SUNAT
+        docs.pending(domain, company, "fake:bill", d -> d.setHoldReason("operator"));
+
+        as("alice").delete(base).then().statusCode(409).body("kind", equalTo("company_busy"));
+        as("alice").get(base).then().statusCode(200);
+    }
+
+    @Test
+    void a_company_can_be_deactivated_and_reactivated() {
         UUID domain = domainOf("alice");
         UUID company = companies.verified(domain, "fake");
         String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
         docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
-
-        as("alice").delete(base).then().statusCode(409).body("kind", equalTo("company_has_documents"));
 
         as("alice").post(base + "/deactivate").then().statusCode(200).body("active", equalTo(false));
         as("alice").get(base).then().statusCode(200).body("active", equalTo(false));
@@ -166,10 +230,34 @@ class CompanyTest {
         as("alice").get(base).then().statusCode(200).body("active", equalTo(false));
     }
 
-    private String companyRuc(UUID domain, UUID company) {
-        return io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().call(() -> {
+    private void attach(UUID domain, UUID documentId, FileStore.Stored stored) {
+        QuarkusTransaction.requiringNew().run(() -> {
             access.enterAsPlatform(domain);
-            return companyProvider.getCompany(company).orElseThrow().getRuc();
+            documentFileProvider.addDocumentFile(documentProvider.getDocument(documentId).orElseThrow(), "pdf", stored);
+        });
+    }
+
+    /** Runs a statement with the domain opened (row-level security); {@code :t} is the domain. */
+    private void sql(UUID domain, String statement, Map<String, Object> params) {
+        QuarkusTransaction.requiringNew().run(() -> {
+            access.enterAsPlatform(domain);
+            var query = em.createNativeStatement(statement).setParameter("t", domain);
+            params.forEach(query::setParameter);
+            query.execute();
+        });
+    }
+
+    private long count(UUID domain, String sql, UUID param) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            access.enterAsPlatform(domain);
+            return ((Number) em.createNativeQuery(sql).setParameter("p", param).getSingleResult()).longValue();
+        });
+    }
+
+    private String scalar(UUID domain, String sql, UUID param) {
+        return QuarkusTransaction.requiringNew().call(() -> {
+            access.enterAsPlatform(domain);
+            return (String) em.createNativeQuery(sql).setParameter("p", param).getSingleResult();
         });
     }
 }

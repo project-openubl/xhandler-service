@@ -48,8 +48,14 @@ public interface DomainExitProvider {
     void markExportFailed(UUID id, String detail);
 
 
-    /** Whether the open domain still holds any document or reception. */
-    boolean hasTaxRecords();
+    /** Every storage key the domain's rows reference ({@code domain_file_refs}). */
+    List<String> getDomainFileRefs(UUID domainId);
+
+    /** A deletion whose job is gone: a deleting domain ({@code companyId} null) or a deleted company. */
+    record PendingDeletion(UUID domainId, UUID companyId) {}
+
+    /** Deletions to enqueue again ({@code pending_deletions}), across domains. */
+    List<PendingDeletion> getPendingDeletions();
 
     /** The domain is to be deleted: status deleting (a job deletes it). */
     void markForDeletion(UUID domainId);

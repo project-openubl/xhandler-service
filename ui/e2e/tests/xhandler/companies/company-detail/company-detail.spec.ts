@@ -103,7 +103,7 @@ test("creates a series, moves its next number forward and deactivates it", async
   await expect(row).not.toContainText("Inactiva");
 });
 
-test("deactivates, reactivates and deletes a company without documents", async ({
+test("deactivates, reactivates and deletes a company for good", async ({
   page,
   domainsPage,
 }) => {
@@ -142,6 +142,10 @@ test("deactivates, reactivates and deletes a company without documents", async (
   await expect(confirm).toBeDisabled();
   await page.getByRole("dialog").getByRole("textbox").fill(ruc);
   await confirm.click();
+  // Answered at once, as Pulp: a job deletes it, and it's gone from the list already
   await expect(page).toHaveURL(new RegExp(`/dominios/${domain}/empresas$`));
+  await expect(
+    page.getByText(`Se está eliminando la empresa ${ruc}`),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: ruc })).toHaveCount(0);
 });

@@ -42,7 +42,11 @@ a platform admin included, has no way into the domain console.
       nor the sidebar's last domain.
 - [ ] A company's page offers **Desactivar** / **Reactivar** and **Eliminar** (the RUC typed to
       confirm) in its actions menu; a deactivated company is labelled **Desactivada** on its page
-      and in the list.
+      and in the list. Deleting is permanent and asynchronous, as Pulp's repository delete: the
+      dialog says the company goes with all its documents, receptions, reports, drafts, series,
+      credentials and files, suggests exporting first and offers deactivating instead; the toast
+      says it is being deleted and the user lands on **Empresas**, where it is gone already. A
+      busy company (documents waiting for SUNAT) shows the API's refusal.
 
 ## Consequences
 

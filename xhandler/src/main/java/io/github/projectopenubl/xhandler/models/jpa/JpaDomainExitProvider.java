@@ -88,10 +88,16 @@ public class JpaDomainExitProvider implements DomainExitProvider {
     }
 
     @Override
-    public boolean hasTaxRecords() {
-        return (Boolean) em.createNativeQuery(
-                        "SELECT EXISTS (SELECT 1 FROM xhandler.document) OR EXISTS (SELECT 1 FROM xhandler.reception)")
-                .getSingleResult();
+    @SuppressWarnings("unchecked")
+    public List<String> getDomainFileRefs(UUID domainId) {
+        return em.createNativeQuery("SELECT * FROM xhandler.domain_file_refs(:t)").setParameter("t", domainId).getResultList();
+    }
+
+    @Override
+    public List<PendingDeletion> getPendingDeletions() {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, company_id FROM xhandler.pending_deletions()").getResultList();
+        return rows.stream().map(r -> new PendingDeletion((UUID) r[0], (UUID) r[1])).toList();
     }
 
     @Override

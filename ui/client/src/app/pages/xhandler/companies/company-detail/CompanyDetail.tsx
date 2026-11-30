@@ -122,8 +122,8 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
   const deleteCompany = useCompanyDeleteMutation({
     onSuccess: (_data, deleted) => {
       addNotification({
-        variant: "success",
-        title: `Se eliminó la empresa ${deleted.ruc ?? ""}`.trim(),
+        variant: "info",
+        title: `Se está eliminando la empresa ${deleted.ruc ?? ""}`.trim(),
       });
       return navigate({ to: "/dominios/$domain/empresas", params: { domain } });
     },
@@ -366,7 +366,7 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
         isOpen={isDeleteOpen}
         title="¿Eliminar la empresa?"
         titleIconVariant="warning"
-        body="Solo se puede eliminar una empresa sin comprobantes ni recepciones; si los tiene, desactívela. Sus borradores se descartan. No se puede deshacer."
+        body="Se borran para siempre la empresa y todos sus comprobantes, recepciones, reportes, borradores, series, credenciales y archivos. No se puede deshacer: exporte antes los datos del dominio si los necesita. Si solo quiere que deje de emitir, desactívela."
         confirmText={company.ruc ?? ""}
         confirmLabel="Eliminar"
         confirmVariant="danger"

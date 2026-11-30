@@ -38,8 +38,21 @@ public interface CompanyProvider {
     /** Companies not deleted, oldest first. */
     List<CompanyModel> getCompanies(int offset, int limit);
 
-    /** Whether the company issued or received any document: tax records it must keep (DESIGN.md §6). */
-    boolean hasTaxRecords(UUID companyId);
+    /**
+     * Whether the company is busy: a document waiting for SUNAT (pending_send, in_progress,
+     * unknown, voiding) or a waiting or running job about one of its documents, reports or SIRE
+     * periods. It can't be deleted meanwhile.
+     */
+    boolean isBusy(UUID companyId);
+
+    /** Storage keys the company's rows reference ({@code company_file_refs}). */
+    List<String> getFileRefs(UUID domainId, UUID companyId);
+
+    /** Vault references of the company's private keys. */
+    List<String> getKeyRefs(UUID domainId, UUID companyId);
+
+    /** Deletes the deleted company's rows for good ({@code purge_company}); returns the counts as JSON text. */
+    String purgeCompany(UUID domainId, UUID companyId);
 
     /** Failed RUC verifications of a RUC in the last hour, across domains. */
     int countRecentFailedVerifications(String ruc);
