@@ -33,17 +33,23 @@ import {
 } from "@app/utils/listState";
 
 import { AddGroupUserModal } from "./AddGroupUserModal";
+import { AddGroupUsersModal } from "./AddGroupUsersModal";
 
 interface IGroupUsersTabProps {
   group: GroupView;
 }
 
-/** The group's users, paged, with add (by exact username) and remove (`xhandler.change_group`). */
+/**
+ * The group's users, paged, with add and remove (`xhandler.change_group`). Adding picks from the
+ * users list for those who may see it (`xhandler.view_user`), else takes an exact username.
+ */
 export const GroupUsersTab: React.FC<IGroupUsersTabProps> = ({ group }) => {
   const { addNotification } = useNotifications();
   const { can, disabledProps } = useGlobalPermissions();
   const gate = disabledProps("xhandler.change_group");
   const [isAddOpen, setIsAddOpen] = useState(false);
+  // Only those who may see users get a link to them and pick them from a list
+  const canViewUsers = can("xhandler.view_user");
   const [removeTarget, setRemoveTarget] = useState<GroupUserView | null>(null);
 
   const [pagination, setPagination] = usePersistentState({
@@ -77,8 +83,6 @@ export const GroupUsersTab: React.FC<IGroupUsersTabProps> = ({ group }) => {
     { cell: "Correo", props: { width: 50 } },
     { cell: "", props: { screenReaderText: "Acciones" } },
   ];
-  // Only those who may see users get a link to them
-  const canViewUsers = can("xhandler.view_user");
   const rows = users.map((user) => ({
     id: user.id,
     row: [
@@ -150,7 +154,7 @@ export const GroupUsersTab: React.FC<IGroupUsersTabProps> = ({ group }) => {
               onClick={() => setIsAddOpen(true)}
               {...gate}
             >
-              Agregar usuario
+              {canViewUsers ? "Agregar usuarios" : "Agregar usuario"}
             </GatedButton>
           }
           pagination={pager(PaginationVariant.top)}
@@ -163,11 +167,19 @@ export const GroupUsersTab: React.FC<IGroupUsersTabProps> = ({ group }) => {
         />
         <DataViewToolbar pagination={pager(PaginationVariant.bottom)} />
       </DataView>
-      <AddGroupUserModal
-        isOpen={isAddOpen}
-        group={group}
-        onClose={() => setIsAddOpen(false)}
-      />
+      {canViewUsers ? (
+        <AddGroupUsersModal
+          isOpen={isAddOpen}
+          group={group}
+          onClose={() => setIsAddOpen(false)}
+        />
+      ) : (
+        <AddGroupUserModal
+          isOpen={isAddOpen}
+          group={group}
+          onClose={() => setIsAddOpen(false)}
+        />
+      )}
       <ConfirmActionModal
         isOpen={removeTarget !== null}
         title="¿Quitar del grupo?"

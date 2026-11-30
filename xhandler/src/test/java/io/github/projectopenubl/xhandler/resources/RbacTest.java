@@ -11,11 +11,20 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.github.projectopenubl.xhandler.Api;
+import io.github.projectopenubl.xhandler.models.UserModel;
+import io.github.projectopenubl.xhandler.models.UserProvider;
 import io.github.projectopenubl.xhandler.xml.EngineStub;
+import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
+import jakarta.inject.Inject;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,6 +38,9 @@ import org.junit.jupiter.api.Test;
 @QuarkusTest
 @QuarkusTestResource(EngineStub.class)
 class RbacTest {
+
+    @Inject
+    UserProvider users;
 
     private static UUID newDomain() {
         return Api.createDomain("alice", "RBAC");
@@ -92,7 +104,12 @@ class RbacTest {
                     .then().statusCode(200).body("groups.name", contains(group));
 
             as("carol").get(base(domain)).then().statusCode(200).body("permissions", hasItem("xhandler.view_company"));
-            as("olga").get("/api/v1/users/" + carol).then().statusCode(200).body("groups.name", hasItem(group));
+            as("olga").get("/api/v1/users/" + carol).then().statusCode(200).body("groups.name", hasItem(group))
+                    .body("role_count", notNullValue());
+            as("olga").get("/api/v1/groups/" + groupId).then().statusCode(200).body("user_count", equalTo(1)).body("role_count", equalTo(1));
+            as("olga").queryParam("name", group).get("/api/v1/groups").then().statusCode(200)
+                    .body("items[0].user_count", nullValue()).body("items[0].role_count", nullValue());
+            as("olga").queryParam("username", "carol").get("/api/v1/users").then().statusCode(200).body("items[0].role_count", nullValue());
 
             as("olga").delete("/api/v1/groups/" + groupId + "/users/" + carol).then().statusCode(204);
             as("carol").get(base(domain)).then().statusCode(404);
@@ -209,9 +226,31 @@ class RbacTest {
         userId("carol");
         String principals = base(domain) + "/principals";
         as("alice").queryParam("q", "carol").get(principals).then().statusCode(200).body("users.username", contains("carol"));
-        as("alice").queryParam("q", "carol@example.com").get(principals).then().statusCode(200).body("users.username", hasItem("carol"));
+        as("alice").queryParam("q", "carol@example.com").get(principals).then().statusCode(200).body("users.username", contains("carol"));
         as("alice").queryParam("q", "caro").get(principals).then().statusCode(200).body("users", empty()).body("groups", empty());
         Api.grant("alice", domain, "xhandler.domain_viewer", "bob");
         as("bob").queryParam("q", "carol").get(principals).then().statusCode(403);
+    }
+
+    @Test
+    void a_recreated_identity_moves_the_old_row_aside_inactive_and_without_email() {
+        UUID domain = newDomain();
+        String username = randomName("recreated");
+        String email = username + "@example.com";
+        String oldSubject = UUID.randomUUID().toString();
+        UserModel old = QuarkusTransaction.requiringNew().call(() -> users.upsertUser(UUID.randomUUID(),
+                new UserProvider.UserClaims("user", oldSubject, username, email, "Re", "Creado")));
+        UserModel recreated = QuarkusTransaction.requiringNew().call(() -> users.upsertUser(UUID.randomUUID(),
+                new UserProvider.UserClaims("user", UUID.randomUUID().toString(), username, email, "Re", "Creado")));
+
+        UserModel moved = QuarkusTransaction.requiringNew().call(() -> users.getUserBySubject("user", oldSubject)).orElseThrow();
+        assertEquals(old.id(), moved.id());
+        assertEquals(username + "~" + old.id().toString().substring(0, 8), moved.username());
+        assertFalse(moved.active());
+        assertNull(moved.email());
+
+        as("alice").queryParam("q", email).get(base(domain) + "/principals").then().statusCode(200)
+                .body("users.id", contains(recreated.id().toString()));
+        as("alice").queryParam("q", moved.username()).get(base(domain) + "/principals").then().statusCode(200).body("users", empty());
     }
 }

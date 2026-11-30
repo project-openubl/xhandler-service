@@ -6,15 +6,15 @@ import { RoleAssignmentsTab, UsersPage } from "@support/pom/adminPages";
 /**
  * USR-DET-01 · Detail page and tabs
  *
- * Summary: A user's page shows the username as its heading with a "Grupos (n)" tab and a "Roles" tab kept in the address.
+ * Summary: A user's page shows the username as its heading with a "Grupos (n)" tab and a "Roles (n)" tab kept in the address.
  *
  * When I open my user from the list
- * Then the heading is my username and the tabs are "Grupos (n)" and "Roles"
+ * Then the heading is my username and the tabs are "Grupos (n)" and "Roles (n)"
  * When I open "Roles"
  * Then the address keeps the tab and the roles table shows
  */
 test(
-  'A user\'s page shows the username as its heading with a "Grupos (n)" tab and a "Roles" tab kept in the address.',
+  'A user\'s page shows the username as its heading with a "Grupos (n)" tab and a "Roles (n)" tab kept in the address.',
   {
     tag: "@USR-DET-01",
     annotation: { type: "spec", description: "e2e/specs/users.md#USR-DET-01" },
@@ -31,7 +31,7 @@ test(
     await expect(
       page.getByRole("tab", { name: /^Grupos \(\d+\)$/ }),
     ).toBeVisible();
-    await page.getByRole("tab", { name: "Roles" }).click();
+    await page.getByRole("tab", { name: /^Roles \(\d+\)$/ }).click();
     await expect(page).toHaveURL(/pestana=roles/);
     await expect(
       page.getByRole("grid", { name: "Tabla de roles asignados" }),

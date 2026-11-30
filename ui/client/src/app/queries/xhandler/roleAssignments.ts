@@ -23,7 +23,9 @@ import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
 import { type IBatchResult, settleBatch } from "../utils/settleBatch";
 import { domainRoleKeys } from "./domainRoles";
 import { domainKeys } from "./domains";
+import { groupKeys } from "./groups";
 import { meKeys } from "./me";
+import { userKeys } from "./users";
 
 export const RoleAssignmentsQueryKey = "roleAssignments";
 
@@ -96,6 +98,11 @@ const invalidateAssignmentReads = ({
   Promise.all([
     queryClient.invalidateQueries({
       queryKey: roleAssignmentKeys.of(kind, id),
+    }),
+    // The assignee's detail carries role_count (exact: a group's users sit under its detail)
+    queryClient.invalidateQueries({
+      queryKey: kind === "user" ? userKeys.detail(id) : groupKeys.detail(id),
+      exact: true,
     }),
     queryClient.invalidateQueries({ queryKey: domainRoleKeys.all() }),
     queryClient.invalidateQueries({ queryKey: domainKeys.all() }),

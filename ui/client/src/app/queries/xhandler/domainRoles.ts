@@ -20,8 +20,10 @@ import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
 import { domainKeys } from "./domains";
+import { groupKeys } from "./groups";
 import { meKeys } from "./me";
 import { roleAssignmentKeys } from "./roleAssignments";
+import { userKeys } from "./users";
 
 export const DomainRolesQueryKey = "domainRoles";
 
@@ -129,6 +131,9 @@ const useDomainRoleMutation = ({
         queryClient.invalidateQueries({
           queryKey: roleAssignmentKeys.all(),
         }),
+        // Any of the named users' and groups' details may show a stale role_count
+        queryClient.invalidateQueries({ queryKey: userKeys.all() }),
+        queryClient.invalidateQueries({ queryKey: groupKeys.all() }),
         queryClient.invalidateQueries({ queryKey: domainKeys.all() }),
         queryClient.invalidateQueries({ queryKey: meKeys.all() }),
       ]);

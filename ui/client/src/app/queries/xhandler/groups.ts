@@ -220,8 +220,9 @@ export const useGroupUsersAddMutation = (
         }),
       onSuccess: async (data, variables) => {
         await Promise.all([
+          // The detail carries user_count; its users list sits under it
           queryClient.invalidateQueries({
-            queryKey: groupKeys.users(variables.groupId),
+            queryKey: groupKeys.detail(variables.groupId),
           }),
           queryClient.invalidateQueries({ queryKey: userKeys.all() }),
         ]);
@@ -258,8 +259,9 @@ export const useGroupUserRemoveMutation = (
     },
     onSuccess: async (data, variables) => {
       await Promise.all([
+        // The detail carries user_count; its users list sits under it
         queryClient.invalidateQueries({
-          queryKey: groupKeys.users(variables.groupId),
+          queryKey: groupKeys.detail(variables.groupId),
         }),
         queryClient.invalidateQueries({ queryKey: userKeys.all() }),
       ]);

@@ -84,13 +84,13 @@ public class UserManager {
     public List<UserRepresentation> list(String username, String email, Boolean active, int offset, int limit) {
         List<UserModel> page = users.getUsers(username, email, active, offset, limit);
         Map<UUID, List<GroupModel>> groups = users.getGroupsOfUsers(page.stream().map(UserModel::id).toList());
-        return page.stream().map(u -> toRepresentation(u, groups.getOrDefault(u.id(), List.of()))).toList();
+        return page.stream().map(u -> toRepresentation(u, groups.getOrDefault(u.id(), List.of()), null)).toList();
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
     public UserRepresentation get(UUID id) {
         UserModel user = getUser(id);
-        return toRepresentation(user, users.getGroupsOfUsers(List.of(id)).getOrDefault(id, List.of()));
+        return toRepresentation(user, users.getGroupsOfUsers(List.of(id)).getOrDefault(id, List.of()), users.countUserRoles(id));
     }
 
     /** Activates or deactivates a user; nobody deactivates themselves (they'd lock themselves out). */
@@ -107,8 +107,9 @@ public class UserManager {
         return get(id);
     }
 
-    public static UserRepresentation toRepresentation(UserModel u, List<GroupModel> groups) {
+    /** {@code roleCount} is null on lists: counts are for the detail only. */
+    public static UserRepresentation toRepresentation(UserModel u, List<GroupModel> groups, Long roleCount) {
         return new UserRepresentation(u.id(), u.kind(), u.username(), u.email(), u.firstName(), u.lastName(), u.active(), u.dateJoined(),
-                u.lastLogin(), groups.stream().map(g -> new GroupRefRepresentation(g.id(), g.name())).toList());
+                u.lastLogin(), groups.stream().map(g -> new GroupRefRepresentation(g.id(), g.name())).toList(), roleCount);
     }
 }

@@ -34,7 +34,10 @@ failed | canceling | canceled`, filter by `state` and `name`; cancel is
   - `/users` (no create or delete: users appear at their first sign-in) filter `username`
     (contains), `email`, `is_active`; `PATCH {is_active}` (`409 cannot_deactivate_self`).
     `/groups` CRUD (`409 name_taken`), `/groups/{id}/users` add `{username}` (`unknown_user`,
-    `user_inactive`) / remove. `/roles` CRUD, filters `name`, `locked`; a locked role answers
+    `user_inactive`) / remove. Counts come on the detail only: `GET /users/{id}` has `role_count`,
+    `GET /groups/{id}` `user_count` and `role_count` (assignments in any scope); lists answer
+    them null. Mutations that change them invalidate the detail. A Keycloak identity deleted and
+    recreated leaves its old row renamed `username~xxxxxxxx`, inactive and without email. `/roles` CRUD, filters `name`, `locked`; a locked role answers
     `403 role_locked`.
   - `/users/{id}/roles` and `/groups/{id}/roles`: list (filters `role` contains, `domain` exact
     name, empty for the global ones), add `{role, domain: name | null}` (`409 role_assigned`,
@@ -43,7 +46,7 @@ failed | canceling | canceled`, filter by `state` and `name`; cancel is
     (`settleBatch`) and toasts what passed and what failed (`notifyBatchResult`).
   - Per domain (`xhandler.manage_roles_domain`): `GET …/roles` (one row per role held, with its
     users and groups; unpaged), `POST …/roles/add` and `…/roles/remove` `{role, users, groups}`
-    by usernames and group names, `GET …/principals?q=` (users by username or email and groups by
+    by usernames and group names, `GET …/principals?q=` (active users by username or email and groups by
     name matching **exactly**: domain admins can't browse users), `GET …/my_permissions`.
 - **Series**: `PUT …/series/{id}` moves `next_number` forward only (`409 series_number_used`)
   and sets `active`; a deactivated series refuses emits.

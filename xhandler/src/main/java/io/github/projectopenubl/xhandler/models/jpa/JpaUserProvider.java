@@ -36,7 +36,8 @@ public class JpaUserProvider implements UserProvider {
     @Override
     public UserModel upsertUser(UUID newId, UserClaims claims) {
         em.createNativeStatement("""
-                        UPDATE xhandler.app_user SET username = username || '~' || left(CAST(id AS text), 8)
+                        UPDATE xhandler.app_user SET username = username || '~' || left(CAST(id AS text), 8), is_active = false,
+                            email = NULL
                         WHERE username = :u AND NOT (kind = :k AND subject = :s)""")
                 .setParameter("u", claims.username()).setParameter("k", claims.kind()).setParameter("s", claims.subject())
                 .execute();
@@ -56,6 +57,12 @@ public class JpaUserProvider implements UserProvider {
     public Optional<UserModel> getUser(UUID id) {
         return one(em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u WHERE u.id = :id")
                 .setParameter("id", id).getResultList());
+    }
+
+    @Override
+    public long countUserRoles(UUID id) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.user_role WHERE user_id = :id")
+                .setParameter("id", id).getSingleResult()).longValue();
     }
 
     @Override
@@ -85,7 +92,7 @@ public class JpaUserProvider implements UserProvider {
     @Override
     public List<UserModel> getUsersExact(String q) {
         return all(em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u"
-                        + " WHERE u.username = :q OR lower(u.email) = lower(:q) ORDER BY u.username LIMIT 20")
+                        + " WHERE u.is_active AND (u.username = :q OR lower(u.email) = lower(:q)) ORDER BY u.username LIMIT 20")
                 .setParameter("q", q).getResultList());
     }
 

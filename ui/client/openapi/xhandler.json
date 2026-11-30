@@ -917,6 +917,16 @@
           "created_at" : {
             "type" : "string",
             "$ref" : "#/components/schemas/Instant"
+          },
+          "user_count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Usuarios del grupo. Solo al responder un grupo (detalle, alta, renombre); null en listas."
+          },
+          "role_count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Asignaciones de roles del grupo, en cualquier alcance. Solo al responder un grupo; null en listas."
           }
         }
       },
@@ -2026,6 +2036,11 @@
             "items" : {
               "$ref" : "#/components/schemas/GroupRef"
             }
+          },
+          "role_count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Asignaciones de roles directas del usuario, en cualquier alcance. Solo en el detalle (`GET /users/{id}`); null en listas."
           }
         }
       },

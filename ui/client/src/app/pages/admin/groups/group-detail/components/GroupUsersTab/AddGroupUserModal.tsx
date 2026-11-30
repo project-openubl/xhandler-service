@@ -32,7 +32,7 @@ interface IAddGroupUserModalProps {
   onClose: () => void;
 }
 
-/** Adds one user to the group by their exact username (`xhandler.change_group`). */
+/** Adds one user by their exact username, for those who can't list users (`xhandler.change_group`). */
 export const AddGroupUserModal: React.FC<IAddGroupUserModalProps> = ({
   isOpen,
   group,

@@ -7,7 +7,12 @@ import java.util.UUID;
 /** Storage of {@link GroupModel}s and their users (global); every method joins the caller's transaction. */
 public interface GroupProvider {
 
+    /** How many users and role assignments (any scope) a group has, for its detail. */
+    record GroupCounts(long users, long roles) {}
+
     Optional<GroupModel> getGroup(UUID id);
+
+    GroupCounts getGroupCounts(UUID id);
 
     Optional<GroupModel> getGroupByName(String name);
 

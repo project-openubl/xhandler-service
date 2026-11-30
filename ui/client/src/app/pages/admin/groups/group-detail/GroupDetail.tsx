@@ -31,6 +31,7 @@ import {
   useSuspenseGroupDetailQuery,
 } from "@app/queries/xhandler/groups";
 import { getMutationErrorMessage } from "@app/utils/apiError";
+import { withCount } from "@app/utils/withCount";
 
 import { GroupUsersTab } from "./components/GroupUsersTab";
 import { GROUP_DETAIL_TABS } from "./groupDetailState";
@@ -123,7 +124,11 @@ export const GroupDetail: React.FC<IGroupDetailProps> = ({ groupId }) => {
         >
           <Tab
             eventKey="usuarios"
-            title={<TabTitleText>Usuarios</TabTitleText>}
+            title={
+              <TabTitleText>
+                {withCount("Usuarios", group.user_count)}
+              </TabTitleText>
+            }
           >
             <TabContentBody hasPadding>
               <PersistentStateScopeProvider prefix="usuarios">
@@ -131,7 +136,14 @@ export const GroupDetail: React.FC<IGroupDetailProps> = ({ groupId }) => {
               </PersistentStateScopeProvider>
             </TabContentBody>
           </Tab>
-          <Tab eventKey="roles" title={<TabTitleText>Roles</TabTitleText>}>
+          <Tab
+            eventKey="roles"
+            title={
+              <TabTitleText>
+                {withCount("Roles", group.role_count)}
+              </TabTitleText>
+            }
+          >
             <TabContentBody hasPadding>
               <PersistentStateScopeProvider prefix="roles">
                 <RoleAssignmentsTab

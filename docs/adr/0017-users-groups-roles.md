@@ -30,11 +30,14 @@ the domains' data.
       delete.
 - [ ] A user's page shows their data and tabs **Grupos (n)** (add to groups picked from a
       paged, selectable list; groups already joined can't be picked; remove asks first) and
-      **Roles**.
+      **Roles (n)**, both counted from the user's detail.
 - [ ] **Grupos** lists groups by name, creates, renames (a name in use is shown on the field)
       and deletes them; deleting asks first and says their users lose the group's roles. A group's
-      page has tabs **Usuarios** (add one user by their exact username, remove asking first) and
-      **Roles**.
+      page has tabs **Usuarios (n)** and **Roles (n)**, counted from the group's detail and fresh
+      after each add or remove. **Agregar usuarios** picks active users from a paged, selectable
+      list (Usuario, Correo, Nombre; filtered by username and exact email; members can't be picked)
+      for those who may see users; without that permission it takes one exact username. Removing
+      asks first.
 - [ ] A user's or group's **Roles** tab lists their assignments (role, description, number of
       permissions, the domain or "Global", date), filtered by role and by domain. **Asignar rol**
       picks one or more roles from a paged, selectable list and a scope: global, or one domain
