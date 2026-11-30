@@ -44,8 +44,8 @@ class AdminTest {
         as("alice").get("/api/admin/v1/endpoints").then().statusCode(403);
         given().get("/api/admin/v1/endpoints").then().statusCode(401);
         as("olga").get("/api/admin/v1/migrations").then().statusCode(200)
-                .body("version", hasItem("4"))
-                .body("find { it.version == '4' }.state", equalTo("Success"));
+                .body("version", hasItem("1"))
+                .body("find { it.version == '1' }.state", equalTo("Success"));
     }
 
     @Test

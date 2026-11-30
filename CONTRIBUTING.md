@@ -72,3 +72,12 @@ app that started it.
 - **Traces**: add `-Dquarkus.observability.enabled=true` to xhandler-service to get Grafana on
   http://localhost:3001, and start the engine with
   `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`.
+- **Flyway: "Migration checksum mismatch" or "Detected applied migration not resolved
+  locally"**: the reused Dev Services database predates the squashed baseline. Drop its schema
+  (or remove the container, which loses its data):
+
+  ```bash
+  podman ps --filter label=io.quarkus.devservice.launch-mode --format '{{.Names}} {{.Image}}'
+  podman exec <container> psql -U quarkus -d xhandler \
+    -c 'DROP SCHEMA xhandler CASCADE; DROP TABLE public.flyway_schema_history;'
+  ```
