@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useCompaniesListQuery } from "@app/queries/xhandler/companies";
 import { useDraftCreateMutation } from "@app/queries/xhandler/drafts";
 
@@ -14,8 +14,8 @@ vi.mock(import("@tanstack/react-router"), () => ({
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(),
 }));
-vi.mock(import("@app/hooks/useSelectedTenantId"), () => ({
-  useSelectedTenantId: vi.fn(),
+vi.mock(import("@app/hooks/useSelectedDomain"), () => ({
+  useSelectedDomain: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/companies"), () => ({
   useCompaniesListQuery: vi.fn(),
@@ -29,7 +29,7 @@ const setUp = () => {
   vi.mocked(useNotifications).mockReturnValue({
     addNotification: vi.fn(),
   } as unknown as ReturnType<typeof useNotifications>);
-  vi.mocked(useSelectedTenantId).mockReturnValue("t1");
+  vi.mocked(useSelectedDomain).mockReturnValue("t1");
   vi.mocked(useCompaniesListQuery).mockReturnValue({
     data: {
       items: [

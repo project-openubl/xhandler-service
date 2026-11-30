@@ -1,7 +1,7 @@
 package io.github.projectopenubl.xhandler.utils;
 
 import io.github.projectopenubl.xhandler.models.DocumentModel;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 
 /** Download names and media types of a document's files (xml, cdr, pdf, json). */
 public final class DocumentFiles {
@@ -17,7 +17,7 @@ public final class DocumentFiles {
         };
     }
 
-    public static String fileName(TenantScope scope, DocumentModel doc, String kind) {
+    public static String fileName(DomainScope scope, DocumentModel doc, String kind) {
         String base = doc.getTipoComprobante() + "-" + doc.serieNumero();
         return switch (kind) {
             case "xml" -> base + ".xml";

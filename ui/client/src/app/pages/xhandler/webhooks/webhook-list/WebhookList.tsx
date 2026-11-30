@@ -19,13 +19,13 @@ import type { WebhookView } from "@app/client/xhandler";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   useWebhookDeleteMutation,
   useWebhooksListQuery,
@@ -38,17 +38,17 @@ import { CreateWebhookModal } from "./components/CreateWebhookModal";
 import { webhookEventLabel } from "./utils/webhookEvents";
 
 /**
- * The organization's webhook subscriptions (DESIGN.md §12). The API answers them all at once
- * (a tenant has a few), so the table doesn't page.
+ * The domain's webhook subscriptions (DESIGN.md §12). The API answers them all at once
+ * (a domain has a few), so the table doesn't page.
  */
 export const WebhookList: React.FC = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WebhookView | null>(null);
-  // GET …/webhooks is unpaged (a tenant has a few subscriptions): read whole.
+  // GET …/webhooks is unpaged (a domain has a few subscriptions): read whole.
   const { data, isLoading, error } = useWebhooksListQuery();
 
   const deleteWebhook = useWebhookDeleteMutation({
@@ -90,8 +90,8 @@ export const WebhookList: React.FC = () => {
       onClick: () =>
         webhook.id &&
         navigate({
-          to: "/organizaciones/$tenantId/webhooks/$webhookId",
-          params: { tenantId, webhookId: webhook.id },
+          to: "/dominios/$domain/webhooks/$webhookId",
+          params: { domain, webhookId: webhook.id },
         }),
     },
     {
@@ -122,8 +122,8 @@ export const WebhookList: React.FC = () => {
       {
         cell: webhook.id ? (
           <Link
-            to="/organizaciones/$tenantId/webhooks/$webhookId"
-            params={{ tenantId, webhookId: webhook.id }}
+            to="/dominios/$domain/webhooks/$webhookId"
+            params={{ domain, webhookId: webhook.id }}
           >
             {webhook.url}
           </Link>
@@ -178,7 +178,7 @@ export const WebhookList: React.FC = () => {
   return (
     <>
       <DocumentTitle title="Webhooks" />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Flex
           justifyContent={{ default: "justifyContentSpaceBetween" }}
@@ -187,8 +187,8 @@ export const WebhookList: React.FC = () => {
           <FlexItem>
             <Content component={ContentVariants.h1}>Webhooks</Content>
             <Content component={ContentVariants.p}>
-              Las URL de tus sistemas que reciben los eventos de esta
-              organización, firmados con HMAC-SHA256.
+              Las URL de tus sistemas que reciben los eventos de este dominio,
+              firmados con HMAC-SHA256.
             </Content>
           </FlexItem>
           <FlexItem>

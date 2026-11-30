@@ -54,11 +54,11 @@ public class JpaCatalogProvider implements CatalogProvider {
     }
 
     @Override
-    public void addEntry(UUID id, UUID tenantId, UUID companyId, String kind, String key, String data, String deviceId) {
+    public void addEntry(UUID id, UUID domainId, UUID companyId, String kind, String key, String data, String deviceId) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.catalog_entry (id, tenant_id, company_id, kind, key, data, device_id)
+                        INSERT INTO xhandler.catalog_entry (id, domain_id, company_id, kind, key, data, device_id)
                         VALUES (:id, :t, :c, :k, :key, CAST(:data AS jsonb), :device)""")
-                .setParameter("id", id).setParameter("t", tenantId).setParameter("c", companyId).setParameter("k", kind)
+                .setParameter("id", id).setParameter("t", domainId).setParameter("c", companyId).setParameter("k", kind)
                 .setParameter("key", key).setParameter("data", data)
                 .setParameter("device", deviceId)
                 .execute();

@@ -5,7 +5,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 /**
  * A page of a list endpoint ({@code ?limit=&offset=}). There is no total count: counting every
- * filtered row on each page would cost as much as the list itself on large tenants. A page with
+ * filtered row on each page would cost as much as the list itself on large domains. A page with
  * fewer than {@code limit} items is the last one.
  */
 @Schema(description = "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de"

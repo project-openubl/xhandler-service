@@ -7,17 +7,17 @@ import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 import java.util.Map;
 
-/** Emails one tenant notification through the platform sender. */
+/** Emails one domain notification through the platform sender. */
 @ApplicationScoped
 public class NotificationEmailJob implements JobHandler {
 
     public static final String NAME = "notification.email";
 
     private final EmailSender sender;
-    private final io.github.projectopenubl.xhandler.security.TenantAccess access;
+    private final io.github.projectopenubl.xhandler.security.DomainAccess access;
     private final io.github.projectopenubl.xhandler.models.EmailProvider emailProvider;
 
-    public NotificationEmailJob(EmailSender sender, io.github.projectopenubl.xhandler.security.TenantAccess access,
+    public NotificationEmailJob(EmailSender sender, io.github.projectopenubl.xhandler.security.DomainAccess access,
             io.github.projectopenubl.xhandler.models.EmailProvider emailProvider) {
         this.sender = sender;
         this.access = access;
@@ -33,7 +33,7 @@ public class NotificationEmailJob implements JobHandler {
     public Map<String, Object> run(JobContext context) {
         String to = context.args().path("to").asString();
         boolean suppressed = io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(context.tenantId());
+            access.enterAsPlatform(context.domainId());
             return emailProvider.isEmailSuppressed(to);
         });
         if (suppressed) {

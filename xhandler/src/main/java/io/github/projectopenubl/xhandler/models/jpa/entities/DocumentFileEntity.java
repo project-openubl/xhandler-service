@@ -16,7 +16,7 @@ public class DocumentFileEntity extends PanacheEntityBase {
     @Id
     private UUID id;
 
-    private UUID tenantId;
+    private UUID domainId;
     private UUID documentId;
     /** xml_signed, cdr_zip, pdf, input, enriched */
     private String kind;
@@ -35,12 +35,12 @@ public class DocumentFileEntity extends PanacheEntityBase {
         this.id = id;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public UUID getDocumentId() {

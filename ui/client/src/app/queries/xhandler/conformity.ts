@@ -16,7 +16,7 @@ import {
   type ListConformityData,
   type PageConformityView,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import { downloadFile } from "../utils/fileDownload";
 import type { ListParams } from "../utils/listParams";
@@ -48,16 +48,16 @@ export const isConformityState = (value: string): value is ConformityState =>
 
 export const conformityKeys = {
   all: () => [ConformityQueryKey] as const,
-  company: (tenantId: string, companyId: string) =>
-    [...conformityKeys.all(), tenantId, "company", companyId] as const,
-  document: (tenantId: string, documentId: string) =>
-    [...conformityKeys.all(), tenantId, "document", documentId] as const,
+  company: (domain: string, companyId: string) =>
+    [...conformityKeys.all(), domain, "company", companyId] as const,
+  document: (domain: string, documentId: string) =>
+    [...conformityKeys.all(), domain, "document", documentId] as const,
 
   companyQuery: (
-    tenantId: string,
+    domain: string,
     companyId: string,
     params: IConformityListParams,
-  ) => [...conformityKeys.company(tenantId, companyId), params] as const,
+  ) => [...conformityKeys.company(domain, companyId), params] as const,
 };
 
 type ConformityListOptions = Omit<
@@ -67,12 +67,12 @@ type ConformityListOptions = Omit<
 
 /** `GET …/companies/{id}/conformity`: one page of the company's facturas negociables, newest acceptance first. */
 export const conformityListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   params: IConformityListParams;
   options?: ConformityListOptions;
@@ -80,11 +80,11 @@ export const conformityListQueryOptions = ({
   queryOptions<PageConformityView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: conformityKeys.companyQuery(tenantId, companyId, params),
+    queryKey: conformityKeys.companyQuery(domain, companyId, params),
     queryFn: async () =>
       (
         await listConformity({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           query: params,
           throwOnError: true,
         })
@@ -100,26 +100,26 @@ export const useConformityListQuery = ({
   params: IConformityListParams;
   options?: ConformityListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery(
-    conformityListQueryOptions({ tenantId, companyId, params, options }),
+    conformityListQueryOptions({ domain, companyId, params, options }),
   );
 };
 
 /** `GET …/documents/{id}/conformity`: one factura's conformity, with the suggested NC 13. */
 export const documentConformityQueryOptions = ({
-  tenantId,
+  domain,
   documentId,
 }: {
-  tenantId: string;
+  domain: string;
   documentId: string;
 }) =>
   queryOptions<ConformityView, XhandlerAxiosError>({
-    queryKey: conformityKeys.document(tenantId, documentId),
+    queryKey: conformityKeys.document(domain, documentId),
     queryFn: async () =>
       (
         await getDocumentConformity({
-          path: { tenantId, documentId },
+          path: { domain, documentId },
           throwOnError: true,
         })
       ).data,
@@ -130,9 +130,9 @@ export const useSuspenseDocumentConformityQuery = ({
 }: {
   documentId: string;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useSuspenseQuery(
-    documentConformityQueryOptions({ tenantId, documentId }),
+    documentConformityQueryOptions({ domain, documentId }),
   );
 };
 
@@ -149,13 +149,13 @@ export const useExportConformityMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useMutation<void, XhandlerAxiosError, IConformityExportVariables>({
     mutationFn: ({ companyId, params }) =>
       downloadFile({
         request: () =>
           exportConformity({
-            path: { tenantId, companyId },
+            path: { domain, companyId },
             query: params,
             // As bytes: decoding it as text would drop the BOM Excel needs for UTF-8.
             responseType: "blob",

@@ -24,7 +24,7 @@ import {
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { DROPDOWN_PAGE_SIZE } from "@app/constants";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
 import { useCompaniesListQuery } from "@app/queries/xhandler/companies";
 import { useDraftCreateMutation } from "@app/queries/xhandler/drafts";
@@ -67,13 +67,13 @@ interface IDraftCreateFormProps {
 
 const DraftCreateForm: React.FC<IDraftCreateFormProps> = ({ onClose }) => {
   const formId = useId();
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const [idempotencyKey] = useState(() => crypto.randomUUID());
 
-  // Few companies per tenant: the first page fills the picker (no name filter in the API).
+  // Few companies per domain: the first page fills the picker (no name filter in the API).
   const { data: companies, isLoading } = useCompaniesListQuery({
     params: { limit: DROPDOWN_PAGE_SIZE, offset: 0 },
   });
@@ -119,8 +119,8 @@ const DraftCreateForm: React.FC<IDraftCreateFormProps> = ({ onClose }) => {
           onClose();
           if (draft.id) {
             void navigate({
-              to: "/organizaciones/$tenantId/borradores/$draftId",
-              params: { tenantId, draftId: draft.id },
+              to: "/dominios/$domain/borradores/$draftId",
+              params: { domain, draftId: draft.id },
             });
           }
         },

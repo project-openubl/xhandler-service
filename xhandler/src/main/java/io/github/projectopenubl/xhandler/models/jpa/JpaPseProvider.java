@@ -43,11 +43,11 @@ public class JpaPseProvider implements PseProvider {
     }
 
     @Override
-    public void addAuthorization(UUID id, UUID tenantId, UUID companyId, LocalDate authorizedAt, String evidenceRef, String registeredBy) {
+    public void addAuthorization(UUID id, UUID domainId, UUID companyId, LocalDate authorizedAt, String evidenceRef, String registeredBy) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.pse_authorization (id, tenant_id, company_id, authorized_at, evidence_ref, registered_by)
+                        INSERT INTO xhandler.pse_authorization (id, domain_id, company_id, authorized_at, evidence_ref, registered_by)
                         VALUES (:id, :t, :c, :at, :e, :by)""")
-                .setParameter("id", id).setParameter("t", tenantId).setParameter("c", companyId).setParameter("at", authorizedAt)
+                .setParameter("id", id).setParameter("t", domainId).setParameter("c", companyId).setParameter("at", authorizedAt)
                 .setParameter("e", evidenceRef).setParameter("by", registeredBy).execute();
     }
 

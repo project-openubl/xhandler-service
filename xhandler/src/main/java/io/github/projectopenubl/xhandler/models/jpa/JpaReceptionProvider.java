@@ -24,13 +24,13 @@ public class JpaReceptionProvider implements ReceptionProvider {
     @Override
     public void addReception(NewReception r) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.reception (id, tenant_id, company_id, supplier_ruc, tipo_comprobante, serie, numero, fecha_emision,
+                        INSERT INTO xhandler.reception (id, domain_id, company_id, supplier_ruc, tipo_comprobante, serie, numero, fecha_emision,
                             moneda, total, digest_value, xml_ref, pdf_ref, cdr_ref, amounts, affected_serie_numero, affected_tipo)
                         VALUES (:id, :t, :c, :ruc, :tipo, :serie, :numero, :fecha, :moneda, :total, :digest, :xml, :pdf, :cdr,
                             cast(:amounts AS jsonb), :affected, :affectedTipo)""")
                 .setParameter("amounts", r.amounts())
                 .setParameter("affected", r.affectedSerieNumero()).setParameter("affectedTipo", r.affectedTipo())
-                .setParameter("id", r.id()).setParameter("t", r.tenantId()).setParameter("c", r.companyId())
+                .setParameter("id", r.id()).setParameter("t", r.domainId()).setParameter("c", r.companyId())
                 .setParameter("ruc", r.supplierRuc()).setParameter("tipo", r.tipoComprobante()).setParameter("serie", r.serie())
                 .setParameter("numero", r.numero())
                 .setParameter("fecha", r.fechaEmision())
@@ -93,7 +93,7 @@ public class JpaReceptionProvider implements ReceptionProvider {
     @Override
     public List<DueReception> getReceptionsToCheck() {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT tenant_id, reception_id FROM xhandler.receptions_to_check(200)").getResultList();
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, reception_id FROM xhandler.receptions_to_check(200)").getResultList();
         return rows.stream().map(r -> new DueReception((UUID) r[0], (UUID) r[1])).toList();
     }
 
@@ -121,7 +121,7 @@ public class JpaReceptionProvider implements ReceptionProvider {
     @Override
     public List<ReceptionRef> getReceptionsWithoutAmounts() {
         @SuppressWarnings("unchecked")
-        List<Object[]> receptions = em.createNativeQuery("SELECT tenant_id, reception_id FROM xhandler.receptions_without_amounts(200)")
+        List<Object[]> receptions = em.createNativeQuery("SELECT domain_id, reception_id FROM xhandler.receptions_without_amounts(200)")
                 .getResultList();
         return receptions.stream().map(r -> new ReceptionRef((UUID) r[0], (UUID) r[1])).toList();
     }

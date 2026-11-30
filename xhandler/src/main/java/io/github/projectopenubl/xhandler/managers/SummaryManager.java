@@ -20,7 +20,7 @@ import io.github.projectopenubl.xhandler.xml.EngineModels;
 import io.github.projectopenubl.xhandler.keys.SignatureLog;
 import io.github.projectopenubl.xhandler.keys.SigningService;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.nio.charset.StandardCharsets;
@@ -79,22 +79,22 @@ public class SummaryManager {
      * fallback), 3 voids them (§11.3). The documents must be locked by the caller.
      */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DocumentModel resumenDiario(TenantScope scope, CompanyModel company, String sunatEnv, LocalDate fechaComprobantes,
+    public DocumentModel resumenDiario(DomainScope scope, CompanyModel company, String sunatEnv, LocalDate fechaComprobantes,
             List<DocumentModel> lines, String operacion, String correlationId) {
         LocalDate day = Deadlines.todayInLima();
-        int numero = numbering.reserveDaily(company.getTenantId(), company.getId(), sunatEnv, "RC", day);
+        int numero = numbering.reserveDaily(company.getDomainId(), company.getId(), sunatEnv, "RC", day);
         return resumenDiario(scope, company, sunatEnv, fechaComprobantes, lines, operacion, correlationId, day, numero);
     }
 
     /** RC number for today, reserved before the caller locks the lines (lock order company → counter → documents). */
     @Transactional(Transactional.TxType.MANDATORY)
     public int reserveResumenDiario(CompanyModel company, String sunatEnv) {
-        return numbering.reserveDaily(company.getTenantId(), company.getId(), sunatEnv, "RC", Deadlines.todayInLima());
+        return numbering.reserveDaily(company.getDomainId(), company.getId(), sunatEnv, "RC", Deadlines.todayInLima());
     }
 
     /** A resumen diario with a number already reserved for {@code day}. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DocumentModel resumenDiario(TenantScope scope, CompanyModel company, String sunatEnv, LocalDate fechaComprobantes,
+    public DocumentModel resumenDiario(DomainScope scope, CompanyModel company, String sunatEnv, LocalDate fechaComprobantes,
             List<DocumentModel> lines, String operacion, String correlationId, LocalDate day, int numero) {
         if (lines.isEmpty() || lines.size() > MAX_LINES) {
             throw new IllegalArgumentException("a resumen diario has 1 to " + MAX_LINES + " lines");
@@ -116,10 +116,10 @@ public class SummaryManager {
 
     /** A comunicación de baja (RA) voiding the given documents of one issue day (§11.3). */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DocumentModel comunicacionBaja(TenantScope scope, CompanyModel company, String sunatEnv, LocalDate fechaComprobantes,
+    public DocumentModel comunicacionBaja(DomainScope scope, CompanyModel company, String sunatEnv, LocalDate fechaComprobantes,
             List<DocumentModel> originals, String motivo, String correlationId) {
         LocalDate day = Deadlines.todayInLima();
-        int numero = numbering.reserveDaily(company.getTenantId(), company.getId(), sunatEnv, "RA", day);
+        int numero = numbering.reserveDaily(company.getDomainId(), company.getId(), sunatEnv, "RA", day);
         ObjectNode spec = json.createObjectNode();
         spec.put("numero", numero);
         spec.put("fecha_emision", day.toString());
@@ -140,10 +140,10 @@ public class SummaryManager {
 
     /** A resumen de reversiones (RR) for percepciones and retenciones (§3.1). */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DocumentModel resumenReversiones(TenantScope scope, CompanyModel company, String sunatEnv, LocalDate fechaComprobantes,
+    public DocumentModel resumenReversiones(DomainScope scope, CompanyModel company, String sunatEnv, LocalDate fechaComprobantes,
             List<DocumentModel> originals, String motivo, String correlationId) {
         LocalDate day = Deadlines.todayInLima();
-        int numero = numbering.reserveDaily(company.getTenantId(), company.getId(), sunatEnv, "RR", day);
+        int numero = numbering.reserveDaily(company.getDomainId(), company.getId(), sunatEnv, "RR", day);
         ObjectNode spec = json.createObjectNode();
         spec.put("numero", numero);
         spec.put("fecha_emision", day.toString());
@@ -162,12 +162,12 @@ public class SummaryManager {
         return rr;
     }
 
-    private DocumentModel summary(TenantScope scope, CompanyModel company, String sunatEnv, String kind, String tipo, LocalDate day, int numero,
+    private DocumentModel summary(DomainScope scope, CompanyModel company, String sunatEnv, String kind, String tipo, LocalDate day, int numero,
             ObjectNode spec, String correlationId) {
         return summary(scope, company, sunatEnv, kind, tipo, day, numero, spec, correlationId, null);
     }
 
-    private DocumentModel summary(TenantScope scope, CompanyModel company, String sunatEnv, String kind, String tipo, LocalDate day, int numero,
+    private DocumentModel summary(DomainScope scope, CompanyModel company, String sunatEnv, String kind, String tipo, LocalDate day, int numero,
             ObjectNode spec, String correlationId, DocumentModel followsRouteOf) {
         ObjectNode document = json.createObjectNode();
         document.put("kind", kind);
@@ -181,13 +181,13 @@ public class SummaryManager {
         SigningService.Signed signed = signing.sign(company, sunatEnv, built.xml());
         DocumentModel doc = documentProvider.newDocument(Ids.newId());
         String serie = tipo + "-" + BASIC.format(day);
-        signatureLog.record(company.getTenantId(), doc.getId(), serie + "-" + numero, signed.signingKeyId(), signed.platformKeyId(), signed.digestValue(),
+        signatureLog.record(company.getDomainId(), doc.getId(), serie + "-" + numero, signed.signingKeyId(), signed.platformKeyId(), signed.digestValue(),
                 scope.actor().auditName());
-        FileStore.Stored xml = files.put(company.getTenantId(), signed.xml().getBytes(StandardCharsets.UTF_8));
-        FileStore.Stored input = files.put(company.getTenantId(), bytes(document));
+        FileStore.Stored xml = files.put(company.getDomainId(), signed.xml().getBytes(StandardCharsets.UTF_8));
+        FileStore.Stored input = files.put(company.getDomainId(), bytes(document));
 
         Instant now = Instant.now();
-        doc.setTenantId(company.getTenantId());
+        doc.setDomainId(company.getDomainId());
         doc.setCompanyId(company.getId());
         doc.setSunatEnv(sunatEnv);
         doc.setOrigin("summary");

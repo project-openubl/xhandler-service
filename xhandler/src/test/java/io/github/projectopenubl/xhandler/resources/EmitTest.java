@@ -1,10 +1,12 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import io.github.projectopenubl.xhandler.managers.IdempotencyManager;
 import io.github.projectopenubl.xhandler.utils.Deadlines;
 
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.Reply;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.sendAnswer;
 import static io.restassured.RestAssured.given;
@@ -50,15 +52,15 @@ class EmitTest {
     @Inject
     TestCompanies companies;
 
-    UUID tenant;
+    UUID domain;
     UUID company;
     String base;
 
     @BeforeEach
     void setUp() {
-        tenant = tenantOf("alice");
-        company = companies.verified(tenant, "fake");
-        base = "/api/v1/tenants/" + tenant;
+        domain = domainOf("alice");
+        company = companies.verified(domain, "fake");
+        base = "/api/v1/domains/" + nameOf(domain);
     }
 
     @AfterEach
@@ -232,16 +234,16 @@ class EmitTest {
     }
 
     @Test
-    void other_tenants_cannot_emit_or_read() {
+    void other_domains_cannot_emit_or_read() {
         String id = emit(invoice(Map.of()), null).path("id");
-        tenantOf("bob");
+        domainOf("bob");
         as("bob").body(invoice(Map.of())).post(base + "/companies/" + company + "/documents").then().statusCode(404);
         as("bob").get(base + "/documents/" + id).then().statusCode(404);
     }
 
     @Test
     void production_needs_credentials_at_emit() {
-        UUID production = companies.verified(tenant, "production");
+        UUID production = companies.verified(domain, "production");
         as("alice").body(invoice(Map.of())).post(base + "/companies/" + production + "/documents")
                 .then().statusCode(422).body("kind", equalTo("no_credentials"));
     }
@@ -306,35 +308,35 @@ class EmitTest {
     IdempotencyManager idempotency;
 
     @Inject
-    io.github.projectopenubl.xhandler.security.TenantAccess access;
+    io.github.projectopenubl.xhandler.security.DomainAccess access;
 
     @Test
     void a_request_that_outlives_a_takeover_cant_touch_the_new_owners_key() {
         String key = UUID.randomUUID().toString();
-        IdempotencyManager.Begun a = idempotency.begin(tenant, key, "h");
+        IdempotencyManager.Begun a = idempotency.begin(domain, key, "h");
         // A's key looks abandoned (A is stuck); B takes it over
         io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenant);
+            access.enterAsPlatform(domain);
             io.quarkus.hibernate.orm.panache.Panache.getEntityManager().createNativeStatement(
                             "UPDATE xhandler.idempotency_key SET created_at = now() - interval '5 minutes' WHERE key = :key")
                     .setParameter("key", key).execute();
         });
-        IdempotencyManager.Begun b = idempotency.begin(tenant, key, "h");
+        IdempotencyManager.Begun b = idempotency.begin(domain, key, "h");
         org.junit.jupiter.api.Assertions.assertNotEquals(a.claim(), b.claim());
         // A fails late: its abandon leaves B's key alone, and its complete is refused
-        idempotency.abandon(tenant, key, a.claim());
+        idempotency.abandon(domain, key, a.claim());
         org.junit.jupiter.api.Assertions.assertThrows(io.github.projectopenubl.xhandler.resources.exceptions.ApiException.class,
-                () -> idempotency.begin(tenant, key, "h"), "B still owns the key: 409");
+                () -> idempotency.begin(domain, key, "h"), "B still owns the key: 409");
         org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class, () -> io.quarkus.narayana.jta.QuarkusTransaction
                 .requiringNew().run(() -> {
-                    access.enterAsPlatform(tenant);
-                    idempotency.complete(tenant, key, a.claim(), 201, Map.of());
+                    access.enterAsPlatform(domain);
+                    idempotency.complete(domain, key, a.claim(), 201, Map.of());
                 }));
         io.quarkus.narayana.jta.QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenant);
-            idempotency.complete(tenant, key, b.claim(), 201, Map.of("ok", true));
+            access.enterAsPlatform(domain);
+            idempotency.complete(domain, key, b.claim(), 201, Map.of("ok", true));
         });
-        assertEquals(201, idempotency.begin(tenant, key, "h").replay().status());
+        assertEquals(201, idempotency.begin(domain, key, "h").replay().status());
     }
 
     @Test

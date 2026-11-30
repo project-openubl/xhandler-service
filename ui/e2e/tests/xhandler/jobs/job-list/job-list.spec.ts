@@ -1,14 +1,14 @@
 import { expect, test } from "@support/fixtures";
 
-test("lists an organization's jobs and filters them by state", async ({
+test("lists a domain's jobs and filters them by state", async ({
   page,
-  tenantsPage,
+  domainsPage,
   jobsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
-  await jobsPage.goto(tenantId!);
+  await jobsPage.goto(domain!);
   await jobsPage.expectLoaded();
 
   await jobsPage.chooseFilter("Nombre", "Estado");

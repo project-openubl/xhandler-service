@@ -30,7 +30,7 @@ public class SecretBox {
 
     /**
      * {@code context} is authenticated, not encrypted (AES-GCM associated data): a ciphertext only
-     * opens with the same context, so it can't be moved to another row, tenant or kind.
+     * opens with the same context, so it can't be moved to another row, domain or kind.
      */
     public Sealed seal(byte[] plaintext, String context) {
         byte[] dataKey = new byte[32];

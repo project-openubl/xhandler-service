@@ -17,9 +17,9 @@ public interface DocumentModel extends Model {
 
     void setIssueYear(short issueYear);
 
-    UUID getTenantId();
+    UUID getDomainId();
 
-    void setTenantId(UUID tenantId);
+    void setDomainId(UUID domainId);
 
     UUID getCompanyId();
 

@@ -16,7 +16,7 @@ import {
   type PageEntry,
   updateCatalogEntry,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -42,14 +42,14 @@ export const isCatalogKind = (value: string): value is CatalogKind =>
 
 export const catalogKeys = {
   all: () => [CatalogsQueryKey] as const,
-  list: (tenantId: string, companyId: string, kind: CatalogKind) =>
-    [...catalogKeys.all(), tenantId, companyId, kind, "list"] as const,
+  list: (domain: string, companyId: string, kind: CatalogKind) =>
+    [...catalogKeys.all(), domain, companyId, kind, "list"] as const,
   listQuery: (
-    tenantId: string,
+    domain: string,
     companyId: string,
     kind: CatalogKind,
     params: ICatalogListParams,
-  ) => [...catalogKeys.list(tenantId, companyId, kind), params] as const,
+  ) => [...catalogKeys.list(domain, companyId, kind), params] as const,
 };
 
 type CatalogListOptions = Omit<
@@ -62,13 +62,13 @@ type CatalogListOptions = Omit<
  * kind, by key; `q` matches key, name, description, document, plate or address.
  */
 export const catalogEntriesListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
   kind,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   kind: CatalogKind;
   params: ICatalogListParams;
@@ -77,11 +77,11 @@ export const catalogEntriesListQueryOptions = ({
   queryOptions<PageEntry, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: catalogKeys.listQuery(tenantId, companyId, kind, params),
+    queryKey: catalogKeys.listQuery(domain, companyId, kind, params),
     queryFn: async () =>
       (
         await listCatalogEntries({
-          path: { tenantId, companyId, kind },
+          path: { domain, companyId, kind },
           query: params,
           throwOnError: true,
         })
@@ -99,10 +99,10 @@ export const useCatalogEntriesListQuery = ({
   params: ICatalogListParams;
   options?: CatalogListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery(
     catalogEntriesListQueryOptions({
-      tenantId,
+      domain,
       companyId,
       kind,
       params,
@@ -126,28 +126,28 @@ export const useCatalogEntrySaveMutation = (
   companyId: string,
   options?: IMutationCallbacks<Entry, ICatalogEntrySave, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<Entry, XhandlerAxiosError, ICatalogEntrySave>({
     mutationFn: async ({ kind, id, data }) =>
       id
         ? (
             await updateCatalogEntry({
-              path: { tenantId, companyId, kind, id },
+              path: { domain, companyId, kind, id },
               body: data,
               throwOnError: true,
             })
           ).data
         : (
             await createCatalogEntry({
-              path: { tenantId, companyId, kind },
+              path: { domain, companyId, kind },
               body: data,
               throwOnError: true,
             })
           ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: catalogKeys.list(tenantId, companyId, variables.kind),
+        queryKey: catalogKeys.list(domain, companyId, variables.kind),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -165,18 +165,18 @@ export const useCatalogEntryDeleteMutation = (
   companyId: string,
   options?: IMutationCallbacks<void, ICatalogEntryDelete, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, ICatalogEntryDelete>({
     mutationFn: async ({ kind, entry }) => {
       await deleteCatalogEntry({
-        path: { tenantId, companyId, kind, id: entry.id ?? "" },
+        path: { domain, companyId, kind, id: entry.id ?? "" },
         throwOnError: true,
       });
     },
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: catalogKeys.list(tenantId, companyId, variables.kind),
+        queryKey: catalogKeys.list(domain, companyId, variables.kind),
       });
       await options?.onSuccess?.(data, variables);
     },

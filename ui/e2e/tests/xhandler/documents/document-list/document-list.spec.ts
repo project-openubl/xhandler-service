@@ -1,15 +1,15 @@
 import { expect, test } from "@support/fixtures";
 import { DocumentsPage } from "@support/pom/documentDataPages";
 
-test("lists the organization's documents, filters them and opens one", async ({
+test("lists the domain's documents, filters them and opens one", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const documents = new DocumentsPage(page);
-  await documents.goto(tenantId!);
+  await documents.goto(domain!);
   await documents.expectLoaded();
 
   await documents.chooseFilter("Serie", "Estado");
@@ -35,12 +35,12 @@ test("lists the organization's documents, filters them and opens one", async ({
   ).toBeVisible();
 });
 
-test("filters the documents by buyer", async ({ page, tenantsPage }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+test("filters the documents by buyer", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const documents = new DocumentsPage(page);
-  await documents.goto(tenantId!);
+  await documents.goto(domain!);
   await documents.expectLoaded();
 
   // The setup issued one to "Cliente E2E SAC": the start of the name finds it, any case.
@@ -60,12 +60,12 @@ test("filters the documents by buyer", async ({ page, tenantsPage }) => {
   ).toBeVisible();
 });
 
-test("an unknown document is a 404 page", async ({ page, tenantsPage }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+test("an unknown document is a 404 page", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   await page.goto(
-    `/organizaciones/${tenantId}/documentos/00000000-0000-0000-0000-000000000000`,
+    `/dominios/${domain}/documentos/00000000-0000-0000-0000-000000000000`,
   );
   await expect(
     page.getByRole("heading", { name: "404: La página no existe" }),

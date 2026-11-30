@@ -1,11 +1,11 @@
 import { expect, test } from "@support/fixtures";
-import { randomRuc } from "@support/pom/tenantAdminPages";
+import { randomRuc } from "@support/pom/domainAdminPages";
 
-test("registers a company and opens it", async ({ page, tenantsPage }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+test("registers a company and opens it", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
-  await page.goto(`/organizaciones/${tenantId}/empresas`);
+  await page.goto(`/dominios/${domain}/empresas`);
   await page.getByRole("button", { name: "Nueva empresa" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Nueva empresa" }),
@@ -23,13 +23,13 @@ test("registers a company and opens it", async ({ page, tenantsPage }) => {
     .fill(`E2E ${ruc} SAC`);
   await page.getByRole("button", { name: "Registrar empresa" }).click();
 
-  // A tenant may hold only 3 unverified companies (DESIGN.md §26.8).
+  // A domain may hold only 3 unverified companies (DESIGN.md §26.8).
   const refused = page.getByText("No se pudo registrar la empresa");
   const detail = page.getByLabel("Datos de la empresa");
   await expect(refused.or(detail)).toBeVisible();
   test.skip(
     await refused.isVisible(),
-    "the organization reached its unverified-company limit",
+    "the domain reached its unverified-company limit",
   );
   await expect(detail).toContainText(ruc);
 });

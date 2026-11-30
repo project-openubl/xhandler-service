@@ -24,7 +24,7 @@ const companyName = (authorization: PendingPseAuthorization) =>
   `${authorization.ruc ?? ""} ${authorization.razon_social ?? ""}`.trim() ||
   "la empresa";
 
-/** PSE authorizations tenants registered, waiting for a platform admin (DESIGN.md P7). */
+/** PSE authorizations domains registered, waiting for a platform admin (DESIGN.md P7). */
 export const PendingAuthorizationsCard: React.FC = () => {
   const { addNotification } = useNotifications();
   const { data, isLoading, error } = useAdminPendingPseAuthorizationsQuery();
@@ -61,7 +61,7 @@ export const PendingAuthorizationsCard: React.FC = () => {
     { cell: "Empresa", props: { width: 45 } },
     { cell: "Autorizada en SOL", props: { width: 20 } },
     { cell: "Evidencia", props: { width: 15 } },
-    { cell: "Organización", props: { width: 20 } },
+    { cell: "Dominio", props: { width: 20 } },
     { cell: "" },
   ];
 
@@ -75,12 +75,12 @@ export const PendingAuthorizationsCard: React.FC = () => {
       { cell: authorization.authorized_at ?? "-" },
       { cell: authorization.evidence ? "Sí" : "No" },
       {
-        cell: authorization.tenant_id ? (
+        cell: authorization.domain ? (
           <Link
-            to="/plataforma/organizaciones/$tenantId"
-            params={{ tenantId: authorization.tenant_id }}
+            to="/plataforma/dominios/$domain"
+            params={{ domain: authorization.domain }}
           >
-            Ver organización
+            {authorization.domain}
           </Link>
         ) : (
           "-"
@@ -96,7 +96,7 @@ export const PendingAuthorizationsCard: React.FC = () => {
                 isAriaDisabled: !authorization.evidence,
                 tooltipProps: authorization.evidence
                   ? undefined
-                  : { content: "La organización no subió evidencia." },
+                  : { content: "El dominio no subió evidencia." },
               },
               {
                 title: "Aprobar",

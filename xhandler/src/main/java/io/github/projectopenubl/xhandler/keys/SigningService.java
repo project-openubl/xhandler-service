@@ -43,7 +43,7 @@ public class SigningService {
     }
 
     /**
-     * Must run with the company's tenant open (reads its signing key). Beta and the SUNAT fake
+     * Must run with the company's domain open (reads its signing key). Beta and the SUNAT fake
      * accept SUNAT's public demo key when the company has no certificate; production never does.
      */
     public Signed sign(CompanyModel company, String xml) {

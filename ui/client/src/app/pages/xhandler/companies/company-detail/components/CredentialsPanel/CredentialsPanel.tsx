@@ -9,7 +9,7 @@ import { ActionsColumn } from "@patternfly/react-table";
 
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import {
   CREDENTIAL_KINDS,
   type CredentialKind,
@@ -31,7 +31,7 @@ interface ICredentialsPanelProps {
 export const CredentialsPanel: React.FC<ICredentialsPanelProps> = ({
   companyId,
 }) => {
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const [editing, setEditing] = useState<CredentialKind | null>(null);
   // GET …/credentials is unpaged (one row per kind): read whole.
   const { data, isLoading, error } = useCredentialsListQuery({ companyId });

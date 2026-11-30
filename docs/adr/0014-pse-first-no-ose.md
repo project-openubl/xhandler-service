@@ -8,8 +8,8 @@ status: Accepted
 
 ## Context
 
-xhandler-service grew three roles at once (DESIGN.md §1.1): software (the tenant signs and
-sends), PSE (the platform signs and sends for the tenant) and OSE (the platform validates
+xhandler-service grew three roles at once (DESIGN.md §1.1): software (the domain signs and
+sends), PSE (the platform signs and sends for the domain) and OSE (the platform validates
 issuers' documents, signs the CDR and forwards them to SUNAT), plus a route for companies to
 send through a third-party OSE. The OSE role and route doubled the surface to certify, test and
 operate before the PSE role, the one customers need first, was finished. Both are removed until

@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Storage of {@link DocumentFileModel}s; every method joins the caller's transaction, which entered the tenant. */
+/** Storage of {@link DocumentFileModel}s; every method joins the caller's transaction, which entered the domain. */
 public interface DocumentFileProvider {
 
     /** Creates a documentFile with {@code id}: {@code init} sets its fields before it is persisted. */

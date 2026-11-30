@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { type Identity, lookupIdentity } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
@@ -20,7 +20,7 @@ export const lookupTipo = (
 
 /**
  * `GET …/companies/{id}/lookup/{ruc|dni}/{numero}` (operator): the name and address SUNAT or
- * RENIEC hold. Not a cached query: each lookup is audited and limited per tenant per hour
+ * RENIEC hold. Not a cached query: each lookup is audited and limited per domain per hour
  * (`429`), so it runs only when the user asks. The service also merges the answer into the
  * customer catalog (DESIGN.md §17).
  */
@@ -28,20 +28,20 @@ export const useIdentityLookupMutation = (
   companyId: string,
   options?: IMutationCallbacks<Identity, IIdentityLookup, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<Identity, XhandlerAxiosError, IIdentityLookup>({
     mutationFn: async ({ tipo, numero }) =>
       (
         await lookupIdentity({
-          path: { tenantId, companyId, tipo, numero },
+          path: { domain, companyId, tipo, numero },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, variables) => {
       // A lookup may have added or completed a customer entry.
       void queryClient.invalidateQueries({
-        queryKey: catalogKeys.list(tenantId, companyId, "customer"),
+        queryKey: catalogKeys.list(domain, companyId, "customer"),
       });
       await options?.onSuccess?.(data, variables);
     },

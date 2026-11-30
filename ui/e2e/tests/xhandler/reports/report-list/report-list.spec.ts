@@ -3,7 +3,7 @@ import { firstCompany, ReportsPage } from "@support/pom/documentDataPages";
 
 test("lists a company's reports and validates a new one", async ({ page }) => {
   const company = await firstCompany(page);
-  test.skip(!company, "the e2e user's organization has no company");
+  test.skip(!company, "the e2e user's domain has no company");
 
   const reports = new ReportsPage(page);
   await reports.goto(company!);

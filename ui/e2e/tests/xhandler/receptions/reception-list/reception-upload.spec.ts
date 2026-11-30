@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 
 import { expect, test } from "@support/fixtures";
-import { readFixtures } from "@support/helpers/tenants";
+import { readFixtures } from "@support/helpers/domains";
 import { ReceptionsPage } from "@support/pom/documentDataPages";
 
 test("asks for the XML and shows why a reception is refused", async ({
@@ -13,7 +13,7 @@ test("asks for the XML and shows why a reception is refused", async ({
 
   const receptions = new ReceptionsPage(page);
   await receptions.goto({
-    tenantId: fixtures!.tenantId,
+    domain: fixtures!.domain,
     companyId: fixtures!.companyId,
   });
   await receptions.expectLoaded();

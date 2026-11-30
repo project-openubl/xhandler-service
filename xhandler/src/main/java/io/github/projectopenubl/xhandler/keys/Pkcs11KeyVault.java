@@ -21,8 +21,8 @@ import javax.crypto.SecretKey;
  * with the HSM's tooling) and must exist at startup: generating them here would race between
  * replicas and silently accept a mistyped id.
  *
- * <p>Tenant keys are stored one object each for now. Wrapping them under an HSM master key (to
- * avoid object limits at thousands of tenants, DESIGN.md §25) can replace this without changing
+ * <p>Domain keys are stored one object each for now. Wrapping them under an HSM master key (to
+ * avoid object limits at thousands of domains, DESIGN.md §25) can replace this without changing
  * {@link KeyVault}.
  */
 final class Pkcs11KeyVault implements KeyVault {

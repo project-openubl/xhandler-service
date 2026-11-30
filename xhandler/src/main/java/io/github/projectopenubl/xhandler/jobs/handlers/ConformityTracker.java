@@ -13,8 +13,8 @@ import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.managers.NotificationManager;
 import io.github.projectopenubl.xhandler.managers.CredentialManager;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.events.WebhookEvents;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -32,7 +32,7 @@ import org.jboss.logging.Logger;
  * Factura negociable conformity (DESIGN.md §11.8): a credit factura accepted by SUNAT opens an
  * 8-day window for the buyer (DU 013-2020). This job polls SUNAT's conformity API with the
  * company's SIRE API credentials, records agreed, objected or silent agreement, and tells the
- * tenant (webhooks {@code document.conformity_*}, notifications), with a reminder 2 days before
+ * domain (webhooks {@code document.conformity_*}, notifications), with a reminder 2 days before
  * the window closes. SUNAT is called with no transaction open (§10.8).
  */
 @ApplicationScoped
@@ -47,13 +47,13 @@ public class ConformityTracker implements JobHandler {
     private static final Logger LOG = Logger.getLogger(ConformityTracker.class);
 
     private final ConformityProvider conformityProvider;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final Engine engine;
     private final CredentialManager credentials;
     private final WebhookEvents webhooks;
     private final NotificationManager notifications;
 
-    public ConformityTracker(ConformityProvider conformityProvider, TenantAccess access, Engine engine, CredentialManager credentials, WebhookEvents webhooks,
+    public ConformityTracker(ConformityProvider conformityProvider, DomainAccess access, Engine engine, CredentialManager credentials, WebhookEvents webhooks,
             NotificationManager notifications, CompanyProvider companyProvider, DocumentProvider documentProvider) {
         this.documentProvider = documentProvider;
         this.companyProvider = companyProvider;
@@ -79,7 +79,7 @@ public class ConformityTracker implements JobHandler {
             return;
         }
         Instant now = Instant.now();
-        conformityProvider.addConformity(Ids.newId(), d.getTenantId(), d.getCompanyId(), d.getId(), d.getCustomerNumero(), now, now.plus(WINDOW));
+        conformityProvider.addConformity(Ids.newId(), d.getDomainId(), d.getCompanyId(), d.getId(), d.getCustomerNumero(), now, now.plus(WINDOW));
     }
 
     @Override
@@ -93,22 +93,22 @@ public class ConformityTracker implements JobHandler {
         int resolved = 0;
         for (ConformityProvider.DueConformity d : due) {
             try {
-                if (check(d.tenantId(), d.conformityId())) {
+                if (check(d.domainId(), d.conformityId())) {
                     resolved++;
                 }
             } catch (RuntimeException e) {
                 LOG.warnf("conformity check %s failed: %s", d.conformityId(), e.toString());
-                stamp(d.tenantId(), d.conformityId(), "Error al consultar: se reintentará.");
+                stamp(d.domainId(), d.conformityId(), "Error al consultar: se reintentará.");
             }
         }
         return Map.of("checked", due.size(), "resolved", resolved);
     }
 
     /** True when SUNAT gave a final answer. */
-    public boolean check(UUID tenantId, UUID conformityId) {
+    public boolean check(UUID domainId, UUID conformityId) {
         record Call(UUID documentId, Instant windowEnds, Instant remindedAt, String sunatEnv, EngineModels.ConformityRequest request) {}
         Call call = QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enterAsPlatform(tenantId);
+            DomainScope scope = access.enterAsPlatform(domainId);
             ConformityProvider.ConformityCheck c = conformityProvider.getConformityCheck(conformityId);
             DocumentModel doc = documentProvider.getDocument(c.documentId()).orElse(null);
             CompanyModel company = companyProvider.getCompany(doc.getCompanyId()).orElse(null);
@@ -121,22 +121,22 @@ public class ConformityTracker implements JobHandler {
             return new Call(doc.getId(), c.windowEndsAt(), c.remindedAt(), doc.getSunatEnv(), request);
         });
         if (call.request() == null) {
-            remindIfClosing(tenantId, conformityId, call.documentId(), call.windowEnds(), call.remindedAt());
-            stamp(tenantId, conformityId, "Registre las credenciales de la API SIRE para consultar la conformidad.");
+            remindIfClosing(domainId, conformityId, call.documentId(), call.windowEnds(), call.remindedAt());
+            stamp(domainId, conformityId, "Registre las credenciales de la API SIRE para consultar la conformidad.");
             return false;
         }
         EngineModels.ConformityResponse response;
         try {
             response = engine.conformity(call.request());
         } catch (EngineException e) {
-            stamp(tenantId, conformityId, "El servicio no respondió; se reintentará.");
-            remindIfClosing(tenantId, conformityId, call.documentId(), call.windowEnds(), call.remindedAt());
+            stamp(domainId, conformityId, "El servicio no respondió; se reintentará.");
+            remindIfClosing(domainId, conformityId, call.documentId(), call.windowEnds(), call.remindedAt());
             return false;
         }
         if (!"ok".equals(response.state())) {
-            stamp(tenantId, conformityId, "unauthorized".equals(response.state()) ? "SUNAT rechazó las credenciales de la API SIRE."
+            stamp(domainId, conformityId, "unauthorized".equals(response.state()) ? "SUNAT rechazó las credenciales de la API SIRE."
                     : "SUNAT no respondió; se reintentará.");
-            remindIfClosing(tenantId, conformityId, call.documentId(), call.windowEnds(), call.remindedAt());
+            remindIfClosing(domainId, conformityId, call.documentId(), call.windowEnds(), call.remindedAt());
             return false;
         }
         String state = switch (response.conformity()) {
@@ -147,17 +147,17 @@ public class ConformityTracker implements JobHandler {
         };
         if (state == null) {
             // Still pending at SUNAT (checked first, so no reminder goes out after the buyer answered)
-            stamp(tenantId, conformityId, "pending".equals(response.conformity()) ? "" : "SUNAT aún no registra el comprobante.");
-            remindIfClosing(tenantId, conformityId, call.documentId(), call.windowEnds(), call.remindedAt());
+            stamp(domainId, conformityId, "pending".equals(response.conformity()) ? "" : "SUNAT aún no registra el comprobante.");
+            remindIfClosing(domainId, conformityId, call.documentId(), call.windowEnds(), call.remindedAt());
             return false;
         }
-        resolve(tenantId, conformityId, call.documentId(), state);
+        resolve(domainId, conformityId, call.documentId(), state);
         return true;
     }
 
-    private void resolve(UUID tenantId, UUID conformityId, UUID documentId, String state) {
+    private void resolve(UUID domainId, UUID conformityId, UUID documentId, String state) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             int changed = conformityProvider.resolveConformity(conformityId, state);
             if (changed == 0) {
                 return;
@@ -165,24 +165,24 @@ public class ConformityTracker implements JobHandler {
             DocumentModel doc = documentProvider.getDocument(documentId).orElse(null);
             Map<String, Object> data = new LinkedHashMap<>(WebhookEvents.documentData(doc));
             data.put("conformity", state);
-            webhooks.publish(tenantId, "document.conformity_" + state, "xh:document:" + documentId, WebhookEvents.DOCUMENT_SCHEMA, data);
+            webhooks.publish(domainId, "document.conformity_" + state, "xh:document:" + documentId, WebhookEvents.DOCUMENT_SCHEMA, data);
             String text = switch (state) {
                 case "agreed" -> "El adquirente dio su conformidad a la factura " + doc.serieNumero() + ".";
                 case "objected" -> "El adquirente registró su disconformidad con la factura " + doc.serieNumero()
                         + ". Emita una nota de crédito tipo 13 para corregir el monto o las fechas de pago.";
                 default -> "La factura " + doc.serieNumero() + " obtuvo la conformidad presunta (pasaron 8 días sin respuesta del adquirente).";
             };
-            notifications.publish(tenantId, "conformity." + state, "Factura negociable " + doc.serieNumero(), text, documentId);
+            notifications.publish(domainId, "conformity." + state, "Factura negociable " + doc.serieNumero(), text, documentId);
         });
     }
 
-    private void remindIfClosing(UUID tenantId, UUID conformityId, UUID documentId, Instant windowEnds, Instant remindedAt) {
+    private void remindIfClosing(UUID domainId, UUID conformityId, UUID documentId, Instant windowEnds, Instant remindedAt) {
         Instant now = Instant.now();
         if (remindedAt != null || windowEnds == null || now.isBefore(windowEnds.minus(REMIND_BEFORE)) || now.isAfter(windowEnds)) {
             return;
         }
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             int changed = conformityProvider.markReminded(conformityId);
             if (changed == 0) {
                 return;
@@ -190,15 +190,15 @@ public class ConformityTracker implements JobHandler {
             DocumentModel doc = documentProvider.getDocument(documentId).orElse(null);
             Map<String, Object> data = new LinkedHashMap<>(WebhookEvents.documentData(doc));
             data.put("window_ends_at", windowEnds.toString());
-            webhooks.publish(tenantId, "document.conformity_reminder", "xh:document:" + documentId, WebhookEvents.DOCUMENT_SCHEMA, data);
-            notifications.publish(tenantId, "conformity.reminder", "Factura negociable " + doc.serieNumero(),
+            webhooks.publish(domainId, "document.conformity_reminder", "xh:document:" + documentId, WebhookEvents.DOCUMENT_SCHEMA, data);
+            notifications.publish(domainId, "conformity.reminder", "Factura negociable " + doc.serieNumero(),
                     "El plazo de conformidad de la factura " + doc.serieNumero() + " vence el " + windowEnds + ".", documentId);
         });
     }
 
-    private void stamp(UUID tenantId, UUID conformityId, String detail) {
+    private void stamp(UUID domainId, UUID conformityId, String detail) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             conformityProvider.stampConformity(conformityId, detail);
         });
     }

@@ -3,14 +3,14 @@ import { DocumentsPage } from "@support/pom/documentDataPages";
 
 test("holds only unsent documents and marks an accepted one as delivered", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   // Every setup run issues a fresh factura that the SUNAT fake accepts: the newest one.
   const documents = new DocumentsPage(page);
-  await documents.goto(tenantId!);
+  await documents.goto(domain!);
   await documents.expectLoaded();
   await documents.chooseFilter("Serie", "Estado");
   await page.getByRole("button", { name: "Filtrar por estado" }).click();

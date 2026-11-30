@@ -76,7 +76,7 @@ type AdminJobOptions = Omit<
   "queryKey" | "queryFn"
 >;
 
-/** `GET /api/admin/v1/jobs/{id}`: a job of any tenant, by id. */
+/** `GET /api/admin/v1/jobs/{id}`: a job of any domain, by id. */
 export const adminJobQueryOptions = ({
   jobId,
   options,
@@ -184,7 +184,7 @@ export const useAdminEndpointCapMutation = (
   });
 };
 
-/** `POST …/jobs/{id}/cancel`: asks any tenant's job to stop; answers its new state. */
+/** `POST …/jobs/{id}/cancel`: asks any domain's job to stop; answers its new state. */
 export const useAdminCancelJobMutation = (
   options?: IMutationCallbacks<JobState, string, XhandlerAxiosError>,
 ) => {
@@ -254,7 +254,7 @@ export const useAdminRequeueStuckMutation = (
     onError: options?.onError,
   });
 
-/** What the platform can do to one document of any tenant, by id. */
+/** What the platform can do to one document of any domain, by id. */
 export const ADMIN_DOCUMENT_ACTIONS = ["retry", "hold", "release"] as const;
 
 export type AdminDocumentAction = (typeof ADMIN_DOCUMENT_ACTIONS)[number];

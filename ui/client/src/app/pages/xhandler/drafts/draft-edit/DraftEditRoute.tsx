@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { DraftEdit } from "./DraftEdit";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/borradores/$draftId",
+  "/_authenticated/dominios/$domain/borradores/$draftId",
 );
 
 export const DraftEditRoute: React.FC = () => {

@@ -6,9 +6,9 @@ import java.util.UUID;
 
 public interface WebhookSubscriptionModel extends Model {
 
-    UUID getTenantId();
+    UUID getDomainId();
 
-    void setTenantId(UUID tenantId);
+    void setDomainId(UUID domainId);
 
     String getUrl();
 
@@ -47,7 +47,7 @@ public interface WebhookSubscriptionModel extends Model {
     void setDeletedAt(Instant deletedAt);
 
     default String context() {
-        return "webhook:" + getId() + ":" + getTenantId();
+        return "webhook:" + getId() + ":" + getDomainId();
     }
 
     default SecretBox.Sealed sealed() {

@@ -11,12 +11,12 @@ import { App } from "@app/App";
 import { initInterceptors } from "@app/axios-config/apiInit";
 import { AuthProvider } from "@app/context/Auth/AuthProvider";
 import { queryClient } from "@app/queries/config";
-import { syncLastTenantAcrossTabs } from "@app/stores/useLastTenantStore";
+import { syncLastDomainAcrossTabs } from "@app/stores/useLastDomainStore";
 
 import { router } from "./router";
 
 initInterceptors();
-syncLastTenantAcrossTabs();
+syncLastDomainAcrossTabs();
 
 const container = document.getElementById("root");
 const root = createRoot(container!);

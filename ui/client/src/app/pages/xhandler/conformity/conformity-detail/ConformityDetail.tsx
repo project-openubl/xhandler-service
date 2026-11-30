@@ -25,9 +25,9 @@ import {
 
 import { ConformityStateLabel } from "@app/components/ConformityStateLabel";
 import { DocumentTitle } from "@app/components/DocumentTitle";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import { useSuspenseDocumentConformityQuery } from "@app/queries/xhandler/conformity";
 
@@ -47,7 +47,7 @@ export const ConformityDetail: React.FC<IConformityDetailProps> = ({
   companyId,
   documentId,
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const { data: conformity } = useSuspenseDocumentConformityQuery({
     documentId,
@@ -80,29 +80,29 @@ export const ConformityDetail: React.FC<IConformityDetailProps> = ({
   return (
     <>
       <DocumentTitle title={`Conformidad ${title}`} />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones">Organizaciones</Link>
+            <Link to="/dominios">Dominios</Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId/conformidad"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId/conformidad"
+              params={{ domain, companyId }}
             >
               Facturas negociables
             </Link>

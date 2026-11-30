@@ -1,5 +1,7 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import io.github.projectopenubl.xhandler.models.CredentialProvider;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.keys.SecretBox;
@@ -10,7 +12,7 @@ import io.github.projectopenubl.xhandler.models.CredentialModel;
 import static io.github.projectopenubl.xhandler.Api.as;
 import static io.github.projectopenubl.xhandler.Api.createCompany;
 import static io.github.projectopenubl.xhandler.Api.randomRuc;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
@@ -23,8 +25,8 @@ import io.github.projectopenubl.xhandler.xml.EngineStub;
 import io.github.projectopenubl.xhandler.keys.TestVaults;
 import io.github.projectopenubl.xhandler.security.Actor;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
@@ -47,7 +49,7 @@ class CredentialTest {
     CredentialProvider credentialProvider;
 
     @Inject
-    TenantAccess access;
+    DomainAccess access;
 
     @Inject
     CredentialManager credentials;
@@ -57,9 +59,9 @@ class CredentialTest {
 
     @Test
     void sol_credentials_are_encrypted_masked_and_audited() {
-        UUID tenant = tenantOf("alice");
-        UUID company = createCompany("alice", tenant, randomRuc());
-        String path = "/api/v1/tenants/" + tenant + "/companies/" + company + "/credentials";
+        UUID domain = domainOf("alice");
+        UUID company = createCompany("alice", domain, randomRuc());
+        String path = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/credentials";
 
         as("alice").body(Map.of("username", "20123456789MODDATOS", "password", "s3cr3t-clave"))
                 .put(path + "/sol").then().statusCode(200)
@@ -86,21 +88,21 @@ class CredentialTest {
         java.util.logging.Logger auditLogger = java.util.logging.Logger.getLogger("xhandler.audit");
         auditLogger.addHandler(capture);
         try {
-            storeAndRead(tenant, company, audit);
+            storeAndRead(domain, company, audit);
         } finally {
             auditLogger.removeHandler(capture);
         }
     }
 
-    private void storeAndRead(UUID tenant, UUID company, List<String> audit) {
+    private void storeAndRead(UUID domain, UUID company, List<String> audit) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenant);
+            access.enterAsPlatform(domain);
             CredentialModel stored = credentialProvider.getCredential(company, "sol").orElseThrow();
             String raw = new String(stored.getCiphertext(), StandardCharsets.ISO_8859_1);
             assertFalse(raw.contains("s3cr3t-clave"));
             assertEquals("test-2", stored.getMasterKeyId());
 
-            Map<String, String> read = credentials.read(platform(tenant), companyProvider.getCompany(company).orElse(null), "sol", "test").orElseThrow();
+            Map<String, String> read = credentials.read(platform(domain), companyProvider.getCompany(company).orElse(null), "sol", "test").orElseThrow();
             assertEquals("s3cr3t-clave", read.get("password"));
             assertTrue(audit.stream().anyMatch(l -> l.contains("action=credential.read") && l.contains(stored.getId().toString())), audit.toString());
         });
@@ -108,24 +110,24 @@ class CredentialTest {
 
     @Test
     void viewers_cant_write_credentials() {
-        UUID tenant = tenantOf("alice");
-        UUID company = createCompany("alice", tenant, randomRuc());
+        UUID domain = domainOf("alice");
+        UUID company = createCompany("alice", domain, randomRuc());
         as("bob").body(Map.of("username", "x", "password", "y"))
-                .put("/api/v1/tenants/" + tenant + "/companies/" + company + "/credentials/sol")
+                .put("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/credentials/sol")
                 .then().statusCode(404);
     }
 
     @Test
     void rotation_rewraps_secrets_sealed_with_an_old_master_key() {
-        UUID tenant = tenantOf("alice");
-        UUID company = createCompany("alice", tenant, randomRuc());
+        UUID domain = domainOf("alice");
+        UUID company = createCompany("alice", domain, randomRuc());
 
         // A secret sealed with the previous master key (test-1); the app's current one is test-2
         SecretBox oldBox = new SecretBox(TestVaults.software("test-1"));
         UUID id = QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(tenant);
+            access.enterAsPlatform(domain);
             CredentialModel c = credentialProvider.newCredential(Ids.newId());
-            c.setTenantId(tenant);
+            c.setDomainId(domain);
             c.setCompanyId(company);
             c.setKind("smtp");
             c.setLabel("smtp");
@@ -138,10 +140,10 @@ class CredentialTest {
         assertTrue(result.credentials() >= 1);
 
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenant);
+            access.enterAsPlatform(domain);
             CredentialModel c = credentialProvider.getCredential(id).orElse(null);
             assertEquals("test-2", c.getMasterKeyId());
-            Map<String, String> read = credentials.read(platform(tenant), companyProvider.getCompany(company).orElse(null), "smtp", "test").orElseThrow();
+            Map<String, String> read = credentials.read(platform(domain), companyProvider.getCompany(company).orElse(null), "smtp", "test").orElseThrow();
             assertEquals("vieja", read.get("password"));
         });
     }
@@ -154,7 +156,7 @@ class CredentialTest {
         org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> box.open(sealed, "credential:b"));
     }
 
-    private static TenantScope platform(UUID tenant) {
-        return new TenantScope(tenant, new Actor("client", "test", false), Role.OWNER);
+    private static DomainScope platform(UUID domain) {
+        return new DomainScope(domain, new Actor("client", "test", false), Role.OWNER);
     }
 }

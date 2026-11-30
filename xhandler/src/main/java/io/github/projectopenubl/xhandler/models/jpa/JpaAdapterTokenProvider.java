@@ -20,11 +20,11 @@ public class JpaAdapterTokenProvider implements AdapterTokenProvider {
     }
 
     @Override
-    public void addNubefactToken(UUID id, UUID tenantId, UUID companyId, String tokenHash, String label, String createdBy) {
+    public void addNubefactToken(UUID id, UUID domainId, UUID companyId, String tokenHash, String label, String createdBy) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.adapter_token (id, tenant_id, company_id, kind, token_hash, label, created_by)
+                        INSERT INTO xhandler.adapter_token (id, domain_id, company_id, kind, token_hash, label, created_by)
                         VALUES (:id, :t, :c, 'nubefact', :h, :l, :by)""")
-                .setParameter("id", id).setParameter("t", tenantId).setParameter("c", companyId).setParameter("h", tokenHash)
+                .setParameter("id", id).setParameter("t", domainId).setParameter("c", companyId).setParameter("h", tokenHash)
                 .setParameter("l", label).setParameter("by", createdBy).execute();
     }
 
@@ -49,7 +49,7 @@ public class JpaAdapterTokenProvider implements AdapterTokenProvider {
     @Override
     public Optional<TokenCompany> getNubefactTokenCompany(String tokenHash) {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT tenant_id, company_id, label, token_id FROM xhandler.adapter_token_company_v2(:h, 'nubefact')")
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, company_id, label, token_id FROM xhandler.adapter_token_company_v2(:h, 'nubefact')")
                 .setParameter("h", tokenHash).getResultList();
         return rows.stream().findFirst().map(r -> new TokenCompany((UUID) r[0], (UUID) r[1], (String) r[2], (UUID) r[3]));
     }

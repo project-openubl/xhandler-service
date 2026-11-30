@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * The job queue's database operations: the SECURITY DEFINER functions of V4 (they cross tenants),
+ * The job queue's database operations: the SECURITY DEFINER functions of V4 (they cross domains),
  * advisory locks and notifications. JSON goes in and out as text; every method joins the caller's
  * transaction.
  */
@@ -16,7 +16,7 @@ public interface JobQueueProvider {
     record JobRef(UUID id, long seq) {}
 
     /** What {@code xhandler.start_job} returns for the job it started; {@code args} as JSON text. */
-    record StartedJob(UUID tenantId, String name, int attempt, String args, String correlationId) {}
+    record StartedJob(UUID domainId, String name, int attempt, String args, String correlationId) {}
 
     record RunningJob(UUID id, long seq, String worker) {}
 
@@ -53,7 +53,7 @@ public interface JobQueueProvider {
     /** {@code slots} as JSON text. */
     int reconcile(Duration lease, String slots);
 
-    /** A platform job (no tenant); {@code args} as JSON text. */
+    /** A platform job (no domain); {@code args} as JSON text. */
     void enqueuePlatformJob(UUID id, String name, int priorityClass, String args, List<String> resources);
 
     void notifyWakeup();

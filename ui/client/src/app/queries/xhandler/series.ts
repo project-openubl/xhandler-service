@@ -13,7 +13,7 @@ import {
   type UpdateSeries,
   updateSeries,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
@@ -22,23 +22,23 @@ export const SeriesQueryKey = "series";
 
 export const seriesKeys = {
   all: () => [SeriesQueryKey] as const,
-  list: (tenantId: string, companyId: string) =>
-    [...seriesKeys.all(), tenantId, companyId, "list"] as const,
+  list: (domain: string, companyId: string) =>
+    [...seriesKeys.all(), domain, companyId, "list"] as const,
 };
 
 export const seriesListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
 }) =>
   queryOptions<SeriesView[], XhandlerAxiosError>({
-    queryKey: seriesKeys.list(tenantId, companyId),
+    queryKey: seriesKeys.list(domain, companyId),
     queryFn: async () =>
       (
         await listSeries({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,
@@ -46,10 +46,10 @@ export const seriesListQueryOptions = ({
 
 /** `GET …/series`: unpaged by the API (a company has a handful of series), so it is read whole. */
 export const useSeriesListQuery = ({ companyId }: { companyId: string }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
-    ...seriesListQueryOptions({ tenantId, companyId }),
-    enabled: !!tenantId && !!companyId,
+    ...seriesListQueryOptions({ domain, companyId }),
+    enabled: !!domain && !!companyId,
   });
 };
 
@@ -68,13 +68,13 @@ export const useSeriesCreateMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<SeriesView, XhandlerAxiosError, ISeriesCreateVariables>({
     mutationFn: async ({ body, idempotencyKey }) =>
       (
         await createSeries({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body,
           headers: { "Idempotency-Key": idempotencyKey },
           throwOnError: true,
@@ -82,7 +82,7 @@ export const useSeriesCreateMutation = (
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: seriesKeys.list(tenantId, companyId),
+        queryKey: seriesKeys.list(domain, companyId),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -107,20 +107,20 @@ export const useSeriesUpdateMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<SeriesView, XhandlerAxiosError, ISeriesUpdateVariables>({
     mutationFn: async ({ seriesId, body }) =>
       (
         await updateSeries({
-          path: { tenantId, companyId, seriesId },
+          path: { domain, companyId, seriesId },
           body,
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: seriesKeys.list(tenantId, companyId),
+        queryKey: seriesKeys.list(domain, companyId),
       });
       await options?.onSuccess?.(data, variables);
     },

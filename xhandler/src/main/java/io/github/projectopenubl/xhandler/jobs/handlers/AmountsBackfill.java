@@ -8,7 +8,7 @@ import io.github.projectopenubl.xhandler.xml.EngineModels;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 
 import tools.jackson.databind.json.JsonMapper;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -36,11 +36,11 @@ public class AmountsBackfill implements JobHandler {
     private static final tools.jackson.databind.ObjectMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
     private final DocumentProvider documentProvider;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final Engine engine;
     private final FileStore files;
 
-    public AmountsBackfill(DocumentProvider documentProvider, TenantAccess access, Engine engine, FileStore files, ReceptionProvider receptionProvider) {
+    public AmountsBackfill(DocumentProvider documentProvider, DomainAccess access, Engine engine, FileStore files, ReceptionProvider receptionProvider) {
         this.receptionProvider = receptionProvider;
         this.documentProvider = documentProvider;
         this.access = access;
@@ -55,31 +55,31 @@ public class AmountsBackfill implements JobHandler {
 
     @Override
     public Map<String, Object> run(JobContext context) {
-        record Item(UUID tenant, UUID id, boolean reception) {}
+        record Item(UUID domain, UUID id, boolean reception) {}
         List<Item> items = QuarkusTransaction.requiringNew().call(() -> {
-            List<DocumentProvider.TenantRow> docs = documentProvider.getDocumentsWithoutAmounts();
+            List<DocumentProvider.DomainRow> docs = documentProvider.getDocumentsWithoutAmounts();
             List<ReceptionProvider.ReceptionRef> receptions = receptionProvider.getReceptionsWithoutAmounts();
-            return java.util.stream.Stream.concat(docs.stream().map(r -> new Item(r.tenantId(), r.id(), false)),
-                    receptions.stream().map(r -> new Item(r.tenantId(), r.id(), true))).toList();
+            return java.util.stream.Stream.concat(docs.stream().map(r -> new Item(r.domainId(), r.id(), false)),
+                    receptions.stream().map(r -> new Item(r.domainId(), r.id(), true))).toList();
         });
         int done = 0;
         for (Item item : items) {
             try {
-                if (fill(item.tenant(), item.id(), item.reception())) {
+                if (fill(item.domain(), item.id(), item.reception())) {
                     done++;
                 }
             } catch (RuntimeException e) {
                 // Marked, so it doesn't block the queue; reports treat it as missing, never as zeros
                 LOG.warnf("amounts of %s %s: %s", item.reception() ? "reception" : "document", item.id(), e.toString());
-                markUnavailable(item.tenant(), item.id(), item.reception());
+                markUnavailable(item.domain(), item.id(), item.reception());
             }
         }
         return Map.of("pending", items.size(), "filled", done);
     }
 
-    private void markUnavailable(UUID tenantId, UUID id, boolean reception) {
+    private void markUnavailable(UUID domainId, UUID id, boolean reception) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             if (reception) {
                 receptionProvider.markReceptionAmountsUnreadable(id);
             } else {
@@ -88,9 +88,9 @@ public class AmountsBackfill implements JobHandler {
         });
     }
 
-    private boolean fill(UUID tenantId, UUID id, boolean reception) {
+    private boolean fill(UUID domainId, UUID id, boolean reception) {
         String key = QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             return (reception ? receptionProvider.getReceptionXmlRef(id) : documentProvider.getSignedXmlStorageKey(id)).orElse(null);
         });
         if (key == null) {
@@ -105,7 +105,7 @@ public class AmountsBackfill implements JobHandler {
             throw new IllegalStateException(e);
         }
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             if (reception) {
                 receptionProvider.setReceptionAmounts(id, json);
             } else {

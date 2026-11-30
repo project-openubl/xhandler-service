@@ -5,9 +5,9 @@ import java.util.UUID;
 
 public interface CompanyModel extends Model {
 
-    UUID getTenantId();
+    UUID getDomainId();
 
-    void setTenantId(UUID tenantId);
+    void setDomainId(UUID domainId);
 
     String getRuc();
 
@@ -74,7 +74,7 @@ public interface CompanyModel extends Model {
 
     void setEmailBody(String emailBody);
 
-    /** RUC/DNI lookup provider (DESIGN.md §17): searchpe or a commercial one with a tenant token */
+    /** RUC/DNI lookup provider (DESIGN.md §17): searchpe or a commercial one with a domain token */
     String getLookupProvider();
 
     void setLookupProvider(String lookupProvider);

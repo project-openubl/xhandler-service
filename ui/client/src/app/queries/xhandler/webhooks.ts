@@ -22,7 +22,7 @@ import {
   testWebhook,
   type WebhookView,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -57,54 +57,54 @@ export type IWebhookDeliveryListParams = ListParams<ListWebhookDeliveriesData>;
 
 export const webhookKeys = {
   all: () => [WebhooksQueryKey] as const,
-  list: (tenantId: string) => [...webhookKeys.all(), tenantId, "list"] as const,
-  detail: (tenantId: string, webhookId: string) =>
-    [...webhookKeys.all(), tenantId, "detail", webhookId] as const,
-  deliveries: (tenantId: string, webhookId: string) =>
-    [...webhookKeys.all(), tenantId, "deliveries", webhookId] as const,
+  list: (domain: string) => [...webhookKeys.all(), domain, "list"] as const,
+  detail: (domain: string, webhookId: string) =>
+    [...webhookKeys.all(), domain, "detail", webhookId] as const,
+  deliveries: (domain: string, webhookId: string) =>
+    [...webhookKeys.all(), domain, "deliveries", webhookId] as const,
 
   deliveriesQuery: (
-    tenantId: string,
+    domain: string,
     webhookId: string,
     params: IWebhookDeliveryListParams,
-  ) => [...webhookKeys.deliveries(tenantId, webhookId), params] as const,
+  ) => [...webhookKeys.deliveries(domain, webhookId), params] as const,
 };
 
-export const webhooksListQueryOptions = ({ tenantId }: { tenantId: string }) =>
+export const webhooksListQueryOptions = ({ domain }: { domain: string }) =>
   queryOptions<WebhookView[], XhandlerAxiosError>({
-    queryKey: webhookKeys.list(tenantId),
+    queryKey: webhookKeys.list(domain),
     queryFn: async () =>
       (
         await listWebhooks({
-          path: { tenantId },
+          path: { domain },
           throwOnError: true,
         })
       ).data,
   });
 
-/** `GET …/webhooks`: unpaged by the API (a tenant has a few subscriptions), so it is read whole. */
+/** `GET …/webhooks`: unpaged by the API (a domain has a few subscriptions), so it is read whole. */
 export const useWebhooksListQuery = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
-    ...webhooksListQueryOptions({ tenantId }),
-    enabled: !!tenantId,
+    ...webhooksListQueryOptions({ domain }),
+    enabled: !!domain,
   });
 };
 
 /** `GET …/webhooks/{id}`: one subscription (never its secret). */
 export const webhookDetailQueryOptions = ({
-  tenantId,
+  domain,
   webhookId,
 }: {
-  tenantId: string;
+  domain: string;
   webhookId: string;
 }) =>
   queryOptions<WebhookView, XhandlerAxiosError>({
-    queryKey: webhookKeys.detail(tenantId, webhookId),
+    queryKey: webhookKeys.detail(domain, webhookId),
     queryFn: async () =>
       (
         await getWebhook({
-          path: { tenantId, webhookId },
+          path: { domain, webhookId },
           throwOnError: true,
         })
       ).data,
@@ -115,8 +115,8 @@ export const useSuspenseWebhookQuery = ({
 }: {
   webhookId: string;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useSuspenseQuery(webhookDetailQueryOptions({ tenantId, webhookId }));
+  const domain = useSelectedDomain();
+  return useSuspenseQuery(webhookDetailQueryOptions({ domain, webhookId }));
 };
 
 type DeliveryListOptions = Omit<
@@ -125,12 +125,12 @@ type DeliveryListOptions = Omit<
 >;
 
 export const webhookDeliveriesQueryOptions = ({
-  tenantId,
+  domain,
   webhookId,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   webhookId: string;
   params: IWebhookDeliveryListParams;
   options?: DeliveryListOptions;
@@ -138,11 +138,11 @@ export const webhookDeliveriesQueryOptions = ({
   queryOptions<PageDeliveryView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: webhookKeys.deliveriesQuery(tenantId, webhookId, params),
+    queryKey: webhookKeys.deliveriesQuery(domain, webhookId, params),
     queryFn: async () =>
       (
         await listWebhookDeliveries({
-          path: { tenantId, webhookId },
+          path: { domain, webhookId },
           query: params,
           throwOnError: true,
         })
@@ -158,9 +158,9 @@ export const useWebhookDeliveriesQuery = ({
   params: IWebhookDeliveryListParams;
   options?: DeliveryListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery(
-    webhookDeliveriesQueryOptions({ tenantId, webhookId, params, options }),
+    webhookDeliveriesQueryOptions({ domain, webhookId, params, options }),
   );
 };
 
@@ -181,7 +181,7 @@ export const useWebhookCreateMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<WebhookView, XhandlerAxiosError, IWebhookCreateVariables>({
     // The answer carries the secret: drop the mutation from the cache once unobserved.
@@ -189,7 +189,7 @@ export const useWebhookCreateMutation = (
     mutationFn: async ({ body, idempotencyKey }) =>
       (
         await createWebhook({
-          path: { tenantId },
+          path: { domain },
           body,
           headers: { "Idempotency-Key": idempotencyKey },
           throwOnError: true,
@@ -197,7 +197,7 @@ export const useWebhookCreateMutation = (
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: webhookKeys.list(tenantId),
+        queryKey: webhookKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -209,21 +209,21 @@ export const useWebhookCreateMutation = (
 export const useWebhookDeleteMutation = (
   options?: IMutationCallbacks<void, WebhookView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, WebhookView>({
     mutationFn: async (webhook) => {
       await deleteWebhook({
-        path: { tenantId, webhookId: webhook.id ?? "" },
+        path: { domain, webhookId: webhook.id ?? "" },
         throwOnError: true,
       });
     },
     onSuccess: async (data, webhook) => {
       queryClient.removeQueries({
-        queryKey: webhookKeys.detail(tenantId, webhook.id ?? ""),
+        queryKey: webhookKeys.detail(domain, webhook.id ?? ""),
       });
       await queryClient.invalidateQueries({
-        queryKey: webhookKeys.list(tenantId),
+        queryKey: webhookKeys.list(domain),
       });
       await options?.onSuccess?.(data, webhook);
     },
@@ -235,19 +235,19 @@ export const useWebhookDeleteMutation = (
 export const useWebhookTestMutation = (
   options?: IMutationCallbacks<DeliveryView, WebhookView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<DeliveryView, XhandlerAxiosError, WebhookView>({
     mutationFn: async (webhook) =>
       (
         await testWebhook({
-          path: { tenantId, webhookId: webhook.id ?? "" },
+          path: { domain, webhookId: webhook.id ?? "" },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, webhook) => {
       await queryClient.invalidateQueries({
-        queryKey: webhookKeys.deliveries(tenantId, webhook.id ?? ""),
+        queryKey: webhookKeys.deliveries(domain, webhook.id ?? ""),
       });
       await options?.onSuccess?.(data, webhook);
     },
@@ -260,19 +260,19 @@ export const useWebhookRedeliverMutation = (
   webhookId: string,
   options?: IMutationCallbacks<DeliveryView, DeliveryView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<DeliveryView, XhandlerAxiosError, DeliveryView>({
     mutationFn: async (delivery) =>
       (
         await redeliverWebhook({
-          path: { tenantId, webhookId, deliveryId: delivery.id ?? "" },
+          path: { domain, webhookId, deliveryId: delivery.id ?? "" },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, delivery) => {
       await queryClient.invalidateQueries({
-        queryKey: webhookKeys.deliveries(tenantId, webhookId),
+        queryKey: webhookKeys.deliveries(domain, webhookId),
       });
       await options?.onSuccess?.(data, delivery);
     },

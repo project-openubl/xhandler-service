@@ -10,8 +10,8 @@ public enum ModelType {
     JOB,
     SERIES,
     SIGNING_KEY,
-    TENANT,
-    TENANT_MEMBER,
+    DOMAIN,
+    DOMAIN_MEMBER,
     WEBHOOK_DELIVERY,
     WEBHOOK_SUBSCRIPTION
 }

@@ -1,0 +1,68 @@
+import { readFixtures, randomDomainName } from "@support/helpers/domains";
+import { expect, test } from "@support/fixtures";
+
+test("lists the user's domains with their role", async ({ domainsPage }) => {
+  await domainsPage.goto();
+  await domainsPage.expectLoaded();
+
+  // The setup signed the e2e user up for one: they own it.
+  await expect(
+    domainsPage.rows().filter({ hasText: "Propietario" }).first(),
+  ).toBeVisible();
+});
+
+test("creates a domain and opens it by its name", async ({
+  page,
+  domainsPage,
+}) => {
+  await domainsPage.goto();
+  await domainsPage.expectLoaded();
+
+  await page.getByRole("button", { name: "Nuevo dominio" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nuevo dominio" });
+  await dialog.getByRole("button", { name: "Crear" }).click();
+  await expect(dialog.getByText("Ingresa el nombre del dominio")).toBeVisible();
+
+  const name = dialog.getByRole("textbox", { name: "Nombre", exact: true });
+  await name.fill("con espacios");
+  await dialog.getByRole("button", { name: "Crear" }).click();
+  await expect(
+    dialog.getByText("Usa solo letras, números, guiones y guiones bajos"),
+  ).toBeVisible();
+
+  // Names are unique and the stack outlives the run: a random one
+  const domain = randomDomainName();
+  await name.fill(domain);
+  await dialog
+    .getByRole("textbox", { name: "Descripción", exact: true })
+    .fill("Dominio de prueba E2E");
+  await dialog.getByRole("button", { name: "Crear" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/dominios/${domain}/empresas`));
+  await expect(
+    page.getByRole("heading", { name: "Empresas", level: 1 }),
+  ).toBeVisible();
+});
+
+test("refuses a name already taken, in the form", async ({
+  page,
+  domainsPage,
+}) => {
+  const taken = readFixtures()?.domain;
+  test.skip(!taken, "the setup prepared no domain");
+
+  await domainsPage.goto();
+  await domainsPage.expectLoaded();
+  await page.getByRole("button", { name: "Nuevo dominio" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nuevo dominio" });
+  await dialog
+    .getByRole("textbox", { name: "Nombre", exact: true })
+    .fill(taken!);
+  await dialog.getByRole("button", { name: "Crear" }).click();
+
+  // The server's name_taken message shows under the field; the dialog stays
+  await expect(
+    dialog.getByRole("textbox", { name: "Nombre", exact: true }),
+  ).toHaveAttribute("aria-invalid", "true");
+  await expect(dialog).toBeVisible();
+});

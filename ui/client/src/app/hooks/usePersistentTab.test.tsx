@@ -57,7 +57,7 @@ const renderAt = async ({ url, ui }: { url: string; ui: React.FC }) => {
   const root = createRootRoute({ component: Outlet });
   const page = createRoute({
     getParentRoute: () => root,
-    path: "/$tenantId/thing",
+    path: "/$domain/thing",
     component: ui,
   });
   const router = createRouter({

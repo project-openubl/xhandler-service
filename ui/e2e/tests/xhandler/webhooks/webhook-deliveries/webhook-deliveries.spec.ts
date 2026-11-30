@@ -1,15 +1,15 @@
 import { expect, test } from "@support/fixtures";
-import { WebhooksPage } from "@support/pom/tenantAdminPages";
+import { WebhooksPage } from "@support/pom/domainAdminPages";
 
 test("opens a webhook's deliveries from the list", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const webhooks = new WebhooksPage(page);
-  await webhooks.goto(tenantId!);
+  await webhooks.goto(domain!);
   await webhooks.expectLoaded();
   // The setup created one.
   const first = webhooks.table.getByRole("link").first();
@@ -27,12 +27,12 @@ test("opens a webhook's deliveries from the list", async ({
   ).toBeVisible();
 });
 
-test("an unknown webhook is a 404 page", async ({ page, tenantsPage }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+test("an unknown webhook is a 404 page", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   await page.goto(
-    `/organizaciones/${tenantId}/webhooks/00000000-0000-0000-0000-000000000000`,
+    `/dominios/${domain}/webhooks/00000000-0000-0000-0000-000000000000`,
   );
   await expect(
     page.getByRole("heading", { name: "404: La página no existe" }),

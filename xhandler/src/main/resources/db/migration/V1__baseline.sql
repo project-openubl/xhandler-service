@@ -1,9 +1,9 @@
 -- Baseline of the xhandler-service schema (DESIGN.md §6, §7). Earlier migrations were squashed
 -- into this one before the first deployment that must be migrated in place.
 --
--- Tenant isolation is enforced by PostgreSQL row-level security. The app runs every connection
--- as the non-owner role xhandler_app (TenantRlsInterceptor) and sets app.tenant_id per
--- transaction (TenantAccess). A query without a tenant sees no rows. Cross-tenant lookups go
+-- Domain isolation is enforced by PostgreSQL row-level security. The app runs every connection
+-- as the non-owner role xhandler_app (DomainRlsInterceptor) and sets app.domain_id per
+-- transaction (DomainAccess). A query without a domain sees no rows. Cross-domain lookups go
 -- through the SECURITY DEFINER functions, which run as the owner.
 
 DO $$
@@ -21,48 +21,49 @@ SET check_function_bodies = false;
 
 CREATE SCHEMA IF NOT EXISTS xhandler;
 
-CREATE FUNCTION xhandler.access_token_document(p_hash text) RETURNS TABLE(tenant_id uuid, document_id uuid)
+CREATE FUNCTION xhandler.access_token_document(p_hash text) RETURNS TABLE(domain_id uuid, document_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
-    AS $$ SELECT tenant_id, document_id FROM access_token WHERE token_hash = p_hash AND expires_at > now() $$;
+    AS $$ SELECT domain_id, document_id FROM access_token WHERE token_hash = p_hash AND expires_at > now() $$;
 
-CREATE FUNCTION xhandler.adapter_token_company(p_hash text, p_kind text) RETURNS TABLE(tenant_id uuid, company_id uuid, label text)
+CREATE FUNCTION xhandler.adapter_token_company(p_hash text, p_kind text) RETURNS TABLE(domain_id uuid, company_id uuid, label text)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT a.tenant_id, a.company_id, a.label FROM adapter_token a JOIN tenant t ON t.id = a.tenant_id
+    SELECT a.domain_id, a.company_id, a.label FROM adapter_token a JOIN domain t ON t.id = a.domain_id
     WHERE a.token_hash = p_hash AND a.kind = p_kind AND a.revoked_at IS NULL AND t.status = 'active' AND t.deleted_at IS NULL
 $$;
 
-CREATE FUNCTION xhandler.adapter_token_company_v2(p_hash text, p_kind text) RETURNS TABLE(tenant_id uuid, company_id uuid, label text, token_id uuid)
+CREATE FUNCTION xhandler.adapter_token_company_v2(p_hash text, p_kind text) RETURNS TABLE(domain_id uuid, company_id uuid, label text, token_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT a.tenant_id, a.company_id, a.label, a.id FROM adapter_token a
-    JOIN tenant t ON t.id = a.tenant_id
+    SELECT a.domain_id, a.company_id, a.label, a.id FROM adapter_token a
+    JOIN domain t ON t.id = a.domain_id
     JOIN company c ON c.id = a.company_id
     WHERE a.token_hash = p_hash AND a.kind = p_kind AND a.revoked_at IS NULL AND t.status = 'active' AND t.deleted_at IS NULL
       AND c.deleted_at IS NULL
 $$;
 
-CREATE FUNCTION xhandler.admin_tenants(p_q text, p_limit integer, p_offset integer) RETURNS TABLE(id uuid, name text, status text, created_by text, created_at timestamp with time zone, sending_paused boolean, audit_hold boolean, archive_plan boolean, delete_after timestamp with time zone, companies bigint)
+CREATE FUNCTION xhandler.admin_domains(p_q text, p_limit integer, p_offset integer) RETURNS TABLE(id uuid, name text, description text, status text, created_by text, created_at timestamp with time zone, sending_paused boolean, audit_hold boolean, archive_plan boolean, delete_after timestamp with time zone, companies bigint)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT t.id, t.name, t.status, t.created_by, t.created_at,
+    SELECT t.id, t.name, t.description, t.status, t.created_by, t.created_at,
            t.sending_paused, t.audit_hold, t.archive_plan, t.delete_after,
-           (SELECT count(*) FROM company c WHERE c.tenant_id = t.id AND c.deleted_at IS NULL)
-    FROM tenant t
+           (SELECT count(*) FROM company c WHERE c.domain_id = t.id AND c.deleted_at IS NULL)
+    FROM domain t
     WHERE t.deleted_at IS NULL
-      AND (p_q IS NULL OR p_q = '' OR t.name ILIKE '%' || p_q || '%' OR CAST(t.id AS text) LIKE lower(p_q) || '%')
+      AND (p_q IS NULL OR p_q = '' OR t.name ILIKE '%' || p_q || '%' OR t.description ILIKE '%' || p_q || '%'
+           OR CAST(t.id AS text) LIKE lower(p_q) || '%')
     ORDER BY t.created_at DESC, t.id
     LIMIT p_limit OFFSET p_offset
 $$;
 
-CREATE FUNCTION xhandler.all_tenant_ids() RETURNS TABLE(id uuid)
+CREATE FUNCTION xhandler.all_domain_ids() RETURNS TABLE(id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
-    AS $$ SELECT id FROM tenant ORDER BY id $$;
+    AS $$ SELECT id FROM domain ORDER BY id $$;
 
 CREATE FUNCTION xhandler.approve_pse_authorization(p_id uuid, p_by text) RETURNS uuid
     LANGUAGE sql SECURITY DEFINER
@@ -70,7 +71,7 @@ CREATE FUNCTION xhandler.approve_pse_authorization(p_id uuid, p_by text) RETURNS
     AS $$
     UPDATE pse_authorization SET approved_at = now(), approved_by = p_by
     WHERE id = p_id AND approved_at IS NULL AND revoked_at IS NULL
-    RETURNING tenant_id
+    RETURNING domain_id
 $$;
 
 CREATE FUNCTION xhandler.backlog_stats() RETURNS TABLE(endpoint text, status text, documents bigint, needs_attention bigint, oldest timestamp with time zone, earliest_deadline timestamp with time zone)
@@ -82,11 +83,11 @@ CREATE FUNCTION xhandler.backlog_stats() RETURNS TABLE(endpoint text, status tex
     GROUP BY endpoint, status
 $$;
 
-CREATE FUNCTION xhandler.boletas_needing_summary(p_today date) RETURNS TABLE(tenant_id uuid, company_id uuid, sunat_env text, fecha_emision date)
+CREATE FUNCTION xhandler.boletas_needing_summary(p_today date) RETURNS TABLE(domain_id uuid, company_id uuid, sunat_env text, fecha_emision date)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT DISTINCT d.tenant_id, d.company_id, d.sunat_env, d.fecha_emision FROM document d
+    SELECT DISTINCT d.domain_id, d.company_id, d.sunat_env, d.fecha_emision FROM document d
     WHERE d.origin <> 'ose_inbound' AND d.summary_document_id IS NULL
       AND (d.tipo_comprobante = '03' OR (d.tipo_comprobante IN ('07', '08') AND d.serie LIKE 'B%'))
       AND (d.fecha_emision + 5 < p_today OR d.code_class = 'route_change')
@@ -115,7 +116,7 @@ BEGIN
 END
 $$;
 
-CREATE FUNCTION xhandler.cancel_tenant_job(p_job uuid) RETURNS text
+CREATE FUNCTION xhandler.cancel_domain_job(p_job uuid) RETURNS text
     LANGUAGE plpgsql
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
@@ -142,11 +143,11 @@ CREATE FUNCTION xhandler.claimable_jobs(p_limit integer) RETURNS TABLE(id uuid, 
     FOR UPDATE SKIP LOCKED LIMIT p_limit
 $$;
 
-CREATE FUNCTION xhandler.conformities_to_check(p_limit integer) RETURNS TABLE(tenant_id uuid, conformity_id uuid)
+CREATE FUNCTION xhandler.conformities_to_check(p_limit integer) RETURNS TABLE(domain_id uuid, conformity_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT c.tenant_id, c.id FROM conformity c JOIN tenant t ON t.id = c.tenant_id
+    SELECT c.domain_id, c.id FROM conformity c JOIN domain t ON t.id = c.domain_id
     WHERE c.state = 'pending' AND t.status = 'active' AND t.deleted_at IS NULL
       AND c.window_ends_at > now() - interval '3 days'
       AND (c.checked_at IS NULL OR c.checked_at < now() - interval '6 hours'
@@ -154,9 +155,9 @@ CREATE FUNCTION xhandler.conformities_to_check(p_limit integer) RETURNS TABLE(te
     ORDER BY c.checked_at NULLS FIRST LIMIT p_limit
 $$;
 
-CREATE FUNCTION xhandler.current_tenant() RETURNS uuid
+CREATE FUNCTION xhandler.current_domain() RETURNS uuid
     LANGUAGE sql STABLE
-    AS $$ SELECT NULLIF(current_setting('app.tenant_id', true), '')::uuid $$;
+    AS $$ SELECT NULLIF(current_setting('app.domain_id', true), '')::uuid $$;
 
 CREATE FUNCTION xhandler.delete_dead_workers(p_ttl interval) RETURNS integer
     LANGUAGE sql SECURITY DEFINER
@@ -205,30 +206,30 @@ CREATE FUNCTION xhandler.document_health() RETURNS TABLE(exception bigint, unkno
            count(*) FILTER (WHERE d.status = 'unknown' AND d.updated_at < now() - interval '1 hour'),
            count(*) FILTER (WHERE d.status IN ('pending_send', 'in_progress', 'unknown') AND d.deadline_at < now()),
            count(*) FILTER (WHERE d.status IN ('pending_send', 'in_progress', 'unknown'))
-    FROM document d JOIN tenant t ON t.id = d.tenant_id
+    FROM document d JOIN domain t ON t.id = d.domain_id
     WHERE d.status IN ('exception', 'unknown', 'pending_send', 'in_progress')
       AND d.sunat_env = 'production' AND d.hold_reason IS NULL AND t.status = 'active' AND NOT t.sending_paused
 $$;
 
-CREATE FUNCTION xhandler.document_tenant(p_document uuid) RETURNS uuid
+CREATE FUNCTION xhandler.document_domain(p_document uuid) RETURNS uuid
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
-    AS $$ SELECT tenant_id FROM document WHERE id = p_document $$;
+    AS $$ SELECT domain_id FROM document WHERE id = p_document $$;
 
-CREATE FUNCTION xhandler.documents_at_risk(p_horizon interval) RETURNS TABLE(tenant_id uuid, document_id uuid)
+CREATE FUNCTION xhandler.documents_at_risk(p_horizon interval) RETURNS TABLE(domain_id uuid, document_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT tenant_id, id FROM document
+    SELECT domain_id, id FROM document
     WHERE status IN ('pending_send', 'in_progress', 'unknown', 'exception')
       AND deadline_alerted_at IS NULL AND deadline_at < now() + p_horizon AND summary_document_id IS NULL
 $$;
 
-CREATE FUNCTION xhandler.documents_without_amounts(p_limit integer) RETURNS TABLE(tenant_id uuid, document_id uuid)
+CREATE FUNCTION xhandler.documents_without_amounts(p_limit integer) RETURNS TABLE(domain_id uuid, document_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT tenant_id, id FROM document
+    SELECT domain_id, id FROM document
     WHERE amounts IS NULL AND tipo_comprobante IN ('01', '03', '07', '08')
       AND status IN ('accepted', 'accepted_with_observations', 'voiding', 'voided')
     ORDER BY created_at DESC LIMIT p_limit
@@ -273,22 +274,22 @@ BEGIN
 END
 $$;
 
-CREATE FUNCTION xhandler.expired_documents(p_limit integer) RETURNS TABLE(tenant_id uuid, document_id uuid)
+CREATE FUNCTION xhandler.expired_documents(p_limit integer) RETURNS TABLE(domain_id uuid, document_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT d.tenant_id, d.id FROM document d JOIN tenant t ON t.id = d.tenant_id
+    SELECT d.domain_id, d.id FROM document d JOIN domain t ON t.id = d.domain_id
     WHERE NOT t.audit_hold AND t.deleted_at IS NULL
       AND d.issue_year < extract(year FROM now() AT TIME ZONE 'America/Lima')::int - greatest(t.retention_years, 5)
       AND d.status NOT IN ('pending_send', 'in_progress', 'unknown', 'voiding')
     LIMIT p_limit
 $$;
 
-CREATE FUNCTION xhandler.expiring_certificates(p_days integer) RETURNS TABLE(tenant_id uuid, company_id uuid, signing_key_id uuid, valid_until timestamp with time zone)
+CREATE FUNCTION xhandler.expiring_certificates(p_days integer) RETURNS TABLE(domain_id uuid, company_id uuid, signing_key_id uuid, valid_until timestamp with time zone)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT k.tenant_id, k.company_id, k.id, k.valid_until FROM signing_key k JOIN company c ON c.id = k.company_id
+    SELECT k.domain_id, k.company_id, k.id, k.valid_until FROM signing_key k JOIN company c ON c.id = k.company_id
     WHERE k.status = 'active' AND c.active AND c.deleted_at IS NULL
       AND k.valid_until < now() + make_interval(days => p_days) AND k.valid_until > now() - interval '1 day'
       AND (k.expiry_notified_days IS NULL OR k.expiry_notified_days > p_days)
@@ -324,15 +325,15 @@ CREATE FUNCTION xhandler.job_cancel_requested(p_id uuid) RETURNS boolean
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$ SELECT EXISTS (SELECT FROM job WHERE id = p_id AND state = 'canceling') $$;
 
-CREATE FUNCTION xhandler.job_summary(p_id uuid) RETURNS TABLE(name text, state text, seq bigint, worker text, tenant_id uuid, error jsonb, unblocked_at timestamp with time zone)
+CREATE FUNCTION xhandler.job_summary(p_id uuid) RETURNS TABLE(name text, state text, seq bigint, worker text, domain_id uuid, error jsonb, unblocked_at timestamp with time zone)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
-    AS $$ SELECT name, state, seq, worker, tenant_id, error, unblocked_at FROM job WHERE id = p_id $$;
+    AS $$ SELECT name, state, seq, worker, domain_id, error, unblocked_at FROM job WHERE id = p_id $$;
 
-CREATE FUNCTION xhandler.job_tenant(p_job uuid) RETURNS uuid
+CREATE FUNCTION xhandler.job_domain(p_job uuid) RETURNS uuid
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
-    AS $$ SELECT tenant_id FROM job WHERE id = p_job $$;
+    AS $$ SELECT domain_id FROM job WHERE id = p_job $$;
 
 CREATE FUNCTION xhandler.jobs_of_dead_workers(p_ttl interval) RETURNS TABLE(id uuid, seq bigint, worker text)
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -343,7 +344,7 @@ CREATE FUNCTION xhandler.jobs_of_dead_workers(p_ttl interval) RETURNS TABLE(id u
       AND NOT EXISTS (SELECT FROM worker w WHERE w.name = j.worker AND w.last_heartbeat > now() - p_ttl)
 $$;
 
-CREATE FUNCTION xhandler.lease_webhook_deliveries(p_limit integer, p_lease interval) RETURNS TABLE(id uuid, tenant_id uuid, attempts integer)
+CREATE FUNCTION xhandler.lease_webhook_deliveries(p_limit integer, p_lease interval) RETURNS TABLE(id uuid, domain_id uuid, attempts integer)
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
@@ -353,15 +354,15 @@ CREATE FUNCTION xhandler.lease_webhook_deliveries(p_limit integer, p_lease inter
         ORDER BY d.next_attempt_at LIMIT p_limit FOR UPDATE SKIP LOCKED)
     UPDATE webhook_delivery w SET next_attempt_at = now() + p_lease, updated_at = now()
     FROM due WHERE w.id = due.id
-    RETURNING w.id, w.tenant_id, w.attempts
+    RETURNING w.id, w.domain_id, w.attempts
 $$;
 
-CREATE FUNCTION xhandler.member_role(p_tenant uuid, p_kind text, p_subject text) RETURNS text
+CREATE FUNCTION xhandler.member_role(p_domain uuid, p_kind text, p_subject text) RETURNS text
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT m.role FROM tenant_member m JOIN tenant t ON t.id = m.tenant_id
-    WHERE m.tenant_id = p_tenant AND m.kind = p_kind AND m.subject = p_subject
+    SELECT m.role FROM domain_member m JOIN domain t ON t.id = m.domain_id
+    WHERE m.domain_id = p_domain AND m.kind = p_kind AND m.subject = p_subject
       AND t.deleted_at IS NULL AND t.status IN ('active', 'exited')
 $$;
 
@@ -372,19 +373,19 @@ CREATE FUNCTION xhandler.migration_history() RETURNS TABLE(version text, descrip
     SELECT version, description, success, installed_on FROM flyway_schema_history ORDER BY installed_rank
 $$;
 
-CREATE FUNCTION xhandler.pending_pse_authorizations() RETURNS TABLE(id uuid, tenant_id uuid, company_id uuid, ruc text, razon_social text, authorized_at date, evidence_ref text, created_at timestamp with time zone)
+CREATE FUNCTION xhandler.pending_pse_authorizations() RETURNS TABLE(id uuid, domain_id uuid, domain_name text, company_id uuid, ruc text, razon_social text, authorized_at date, evidence_ref text, created_at timestamp with time zone)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT a.id, a.tenant_id, a.company_id, c.ruc, c.razon_social, a.authorized_at, a.evidence_ref, a.created_at
-    FROM pse_authorization a JOIN company c ON c.id = a.company_id
+    SELECT a.id, a.domain_id, d.name, a.company_id, c.ruc, c.razon_social, a.authorized_at, a.evidence_ref, a.created_at
+    FROM pse_authorization a JOIN company c ON c.id = a.company_id JOIN domain d ON d.id = a.domain_id
     WHERE a.approved_at IS NULL AND a.revoked_at IS NULL ORDER BY a.created_at
 $$;
 
-CREATE FUNCTION xhandler.pse_authorization_evidence(p_id uuid) RETURNS TABLE(tenant_id uuid, evidence_ref text)
+CREATE FUNCTION xhandler.pse_authorization_evidence(p_id uuid) RETURNS TABLE(domain_id uuid, evidence_ref text)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
-    AS $$ SELECT tenant_id, evidence_ref FROM pse_authorization WHERE id = p_id $$;
+    AS $$ SELECT domain_id, evidence_ref FROM pse_authorization WHERE id = p_id $$;
 
 CREATE FUNCTION xhandler.pse_outcomes(p_from timestamp with time zone, p_to timestamp with time zone) RETURNS TABLE(accepted bigint, rejected bigint)
     LANGUAGE sql STABLE SECURITY DEFINER
@@ -430,15 +431,15 @@ BEGIN
 END
 $$;
 
-CREATE FUNCTION xhandler.purge_documents(p_tenant uuid, p_ids uuid[]) RETURNS SETOF text
+CREATE FUNCTION xhandler.purge_documents(p_domain uuid, p_ids uuid[]) RETURNS SETOF text
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
 DECLARE
     v_ids uuid[];
 BEGIN
-    SELECT array_agg(d.id) INTO v_ids FROM document d JOIN tenant t ON t.id = d.tenant_id
-    WHERE d.tenant_id = p_tenant AND d.id = ANY (p_ids) AND NOT t.audit_hold
+    SELECT array_agg(d.id) INTO v_ids FROM document d JOIN domain t ON t.id = d.domain_id
+    WHERE d.domain_id = p_domain AND d.id = ANY (p_ids) AND NOT t.audit_hold
       AND d.issue_year < extract(year FROM now() AT TIME ZONE 'America/Lima')::int - greatest(t.retention_years, 5)
       AND d.status NOT IN ('pending_send', 'in_progress', 'unknown', 'voiding');
     IF v_ids IS NULL THEN
@@ -446,16 +447,16 @@ BEGIN
     END IF;
     CREATE TEMP TABLE IF NOT EXISTS purged_keys (key text) ON COMMIT DROP;
     TRUNCATE purged_keys;
-    INSERT INTO purged_keys SELECT storage_key FROM document_file WHERE tenant_id = p_tenant AND document_id = ANY (v_ids);
-    DELETE FROM document_file WHERE tenant_id = p_tenant AND document_id = ANY (v_ids);
-    DELETE FROM document_event WHERE tenant_id = p_tenant AND document_id = ANY (v_ids);
-    DELETE FROM delivery WHERE tenant_id = p_tenant AND document_id = ANY (v_ids);
-    DELETE FROM access_token WHERE tenant_id = p_tenant AND document_id = ANY (v_ids);
-    DELETE FROM conformity WHERE tenant_id = p_tenant AND document_id = ANY (v_ids);
-    DELETE FROM signature_log WHERE tenant_id = p_tenant AND document_id = ANY (v_ids);
-    DELETE FROM document WHERE tenant_id = p_tenant AND id = ANY (v_ids);
+    INSERT INTO purged_keys SELECT storage_key FROM document_file WHERE domain_id = p_domain AND document_id = ANY (v_ids);
+    DELETE FROM document_file WHERE domain_id = p_domain AND document_id = ANY (v_ids);
+    DELETE FROM document_event WHERE domain_id = p_domain AND document_id = ANY (v_ids);
+    DELETE FROM delivery WHERE domain_id = p_domain AND document_id = ANY (v_ids);
+    DELETE FROM access_token WHERE domain_id = p_domain AND document_id = ANY (v_ids);
+    DELETE FROM conformity WHERE domain_id = p_domain AND document_id = ANY (v_ids);
+    DELETE FROM signature_log WHERE domain_id = p_domain AND document_id = ANY (v_ids);
+    DELETE FROM document WHERE domain_id = p_domain AND id = ANY (v_ids);
     RETURN QUERY SELECT DISTINCT p.key FROM purged_keys p
-        WHERE NOT EXISTS (SELECT 1 FROM tenant_file_refs(p_tenant) r WHERE r = p.key);
+        WHERE NOT EXISTS (SELECT 1 FROM domain_file_refs(p_domain) r WHERE r = p.key);
 END
 $$;
 
@@ -476,7 +477,7 @@ CREATE FUNCTION xhandler.purge_jobs(p_age interval) RETURNS integer
     SELECT count(*)::int FROM gone
 $$;
 
-CREATE FUNCTION xhandler.purge_tenant(p_tenant uuid, p_files integer) RETURNS jsonb
+CREATE FUNCTION xhandler.purge_domain(p_domain uuid, p_files integer) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $_$
@@ -487,22 +488,22 @@ DECLARE
     pass int := 0;
     failed boolean;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM tenant WHERE id = p_tenant AND delete_after IS NOT NULL AND delete_after < now()
+    IF NOT EXISTS (SELECT 1 FROM domain WHERE id = p_domain AND delete_after IS NOT NULL AND delete_after < now()
                    AND NOT audit_hold AND NOT archive_plan AND deleted_at IS NULL) THEN
-        RAISE EXCEPTION 'tenant % is not due for deletion', p_tenant;
+        RAISE EXCEPTION 'domain % is not due for deletion', p_domain;
     END IF;
     LOOP
         pass := pass + 1;
         failed := false;
         FOR t IN
             SELECT c.relname FROM pg_class c JOIN pg_namespace s ON s.oid = c.relnamespace
-            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+            JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'domain_id' AND NOT a.attisdropped
             WHERE s.nspname = 'xhandler' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
-              AND c.relname NOT IN ('tenant', 'tenant_deletion')
+              AND c.relname NOT IN ('domain', 'domain_deletion')
             ORDER BY c.relname
         LOOP
             BEGIN
-                EXECUTE format('DELETE FROM xhandler.%I WHERE tenant_id = $1', t.relname) USING p_tenant;
+                EXECUTE format('DELETE FROM xhandler.%I WHERE domain_id = $1', t.relname) USING p_domain;
                 GET DIAGNOSTICS n = ROW_COUNT;
                 IF n > 0 THEN
                     counts := jsonb_set(counts, ARRAY[t.relname], to_jsonb(coalesce((counts ->> t.relname)::bigint, 0) + n));
@@ -514,11 +515,11 @@ BEGIN
         EXIT WHEN NOT failed OR pass >= 10;
     END LOOP;
     IF failed THEN
-        RAISE EXCEPTION 'tenant % still has dependent rows after % passes', p_tenant, pass;
+        RAISE EXCEPTION 'domain % still has dependent rows after % passes', p_domain, pass;
     END IF;
-    UPDATE tenant SET deleted_at = now(), status = 'exited', name = '(eliminada)', notification_email = NULL, updated_at = now()
-    WHERE id = p_tenant;
-    INSERT INTO tenant_deletion (tenant_id, deleted_at, counts, files_deleted) VALUES (p_tenant, now(), counts, p_files);
+    UPDATE domain SET deleted_at = now(), status = 'exited', name = 'deleted-' || p_domain, description = NULL, notification_email = NULL, updated_at = now()
+    WHERE id = p_domain;
+    INSERT INTO domain_deletion (domain_id, deleted_at, counts, files_deleted) VALUES (p_domain, now(), counts, p_files);
     RETURN counts;
 END
 $_$;
@@ -542,22 +543,22 @@ CREATE FUNCTION xhandler.recent_failed_verifications(p_ruc text, p_window interv
     SELECT count(*) FROM ruc_verification_failure WHERE ruc = p_ruc AND at > now() - p_window
 $$;
 
-CREATE FUNCTION xhandler.receptions_to_check(p_limit integer) RETURNS TABLE(tenant_id uuid, reception_id uuid)
+CREATE FUNCTION xhandler.receptions_to_check(p_limit integer) RETURNS TABLE(domain_id uuid, reception_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT r.tenant_id, r.id FROM reception r JOIN tenant t ON t.id = r.tenant_id
+    SELECT r.domain_id, r.id FROM reception r JOIN domain t ON t.id = r.domain_id
     WHERE r.validity_state IN ('unchecked', 'unknown') AND t.status = 'active' AND t.deleted_at IS NULL
       AND (r.validity_checked_at IS NULL OR r.validity_checked_at < now() - interval '1 hour')
       AND r.created_at > now() - interval '1 year'
     ORDER BY r.validity_checked_at NULLS FIRST LIMIT p_limit
 $$;
 
-CREATE FUNCTION xhandler.receptions_without_amounts(p_limit integer) RETURNS TABLE(tenant_id uuid, reception_id uuid)
+CREATE FUNCTION xhandler.receptions_without_amounts(p_limit integer) RETURNS TABLE(domain_id uuid, reception_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT tenant_id, id FROM reception WHERE amounts IS NULL ORDER BY created_at DESC LIMIT p_limit
+    SELECT domain_id, id FROM reception WHERE amounts IS NULL ORDER BY created_at DESC LIMIT p_limit
 $$;
 
 CREATE FUNCTION xhandler.reconcile(p_lease interval, p_slots jsonb) RETURNS integer
@@ -588,10 +589,10 @@ BEGIN
                   - (SELECT count(*) FROM job WHERE endpoint = e.id AND state IN ('waiting', 'running', 'canceling'));
         CONTINUE WHEN v_free <= 0;
         FOR d IN
-            SELECT doc.id, doc.issue_year, doc.tenant_id, doc.sunat_env, doc.credential_id
+            SELECT doc.id, doc.issue_year, doc.domain_id, doc.sunat_env, doc.credential_id
             FROM document doc
             JOIN company c ON c.id = doc.company_id
-            JOIN tenant t ON t.id = doc.tenant_id
+            JOIN domain t ON t.id = doc.domain_id
             WHERE doc.endpoint = e.id
               AND doc.status IN ('pending_send', 'in_progress', 'unknown')
               AND doc.next_attempt_at <= now()
@@ -610,8 +611,8 @@ BEGIN
             SELECT ARRAY['document:' || d.id] || coalesce(array_agg('document:' || o.id ORDER BY o.id), '{}')
             INTO v_resources FROM document o WHERE o.voided_by_document_id = d.id AND o.status = 'voiding';
             v_key := CASE WHEN d.credential_id IS NOT NULL THEN 'credential:' || d.credential_id ELSE 'shared:' || d.sunat_env END;
-            INSERT INTO job (id, tenant_id, name, priority_class, reserved_resources, credential_key, credential_slots, endpoint, args)
-            VALUES (v_job, d.tenant_id, 'document.attempt', 2, v_resources, v_key,
+            INSERT INTO job (id, domain_id, name, priority_class, reserved_resources, credential_key, credential_slots, endpoint, args)
+            VALUES (v_job, d.domain_id, 'document.attempt', 2, v_resources, v_key,
                     coalesce((p_slots ->> d.sunat_env)::int, 1), e.id, jsonb_build_object('document_id', d.id));
             n := n + 1;
         END LOOP;
@@ -645,9 +646,9 @@ BEGIN
     WITH moved AS (
         UPDATE document SET status = 'unknown', attempt_job_id = NULL, updated_at = now()
         WHERE attempt_job_id = p_id AND status = 'pending_send' AND send_started_at IS NOT NULL
-        RETURNING id, tenant_id)
-    INSERT INTO document_event (id, at, tenant_id, document_id, status, message, actor)
-    SELECT gen_random_uuid(), now(), tenant_id, id, 'unknown', 'worker lost during a send', 'platform:recovery' FROM moved;
+        RETURNING id, domain_id)
+    INSERT INTO document_event (id, at, domain_id, document_id, status, message, actor)
+    SELECT gen_random_uuid(), now(), domain_id, id, 'unknown', 'worker lost during a send', 'platform:recovery' FROM moved;
     UPDATE document SET attempt_job_id = NULL WHERE attempt_job_id = p_id;
     RETURN true;
 END
@@ -676,13 +677,13 @@ CREATE FUNCTION xhandler.running_jobs() RETURNS TABLE(id uuid, seq bigint, worke
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$ SELECT id, seq, worker FROM job WHERE state IN ('running', 'canceling') $$;
 
-CREATE FUNCTION xhandler.sire_deadlines_due(p_days integer) RETURNS TABLE(tenant_id uuid, company_id uuid, ruc text, period text, due_date date)
+CREATE FUNCTION xhandler.sire_deadlines_due(p_days integer) RETURNS TABLE(domain_id uuid, company_id uuid, ruc text, period text, due_date date)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT c.tenant_id, c.id, c.ruc, k.period, k.due_date
+    SELECT c.domain_id, c.id, c.ruc, k.period, k.due_date
     FROM company c
-    JOIN tenant t ON t.id = c.tenant_id AND t.status = 'active' AND t.deleted_at IS NULL
+    JOIN domain t ON t.id = c.domain_id AND t.status = 'active' AND t.deleted_at IS NULL
     JOIN sire_calendar k ON k.ruc_last_digit = right(c.ruc, 1)::smallint
     WHERE c.deleted_at IS NULL AND c.sunat_env = 'production'
       AND k.due_date BETWEEN current_date AND current_date + p_days
@@ -690,66 +691,72 @@ CREATE FUNCTION xhandler.sire_deadlines_due(p_days integer) RETURNS TABLE(tenant
                         AND s.book = 'rvie' AND s.period = k.period AND s.status = 'accepted')
 $$;
 
-CREATE FUNCTION xhandler.sire_periods_to_poll(p_limit integer) RETURNS TABLE(tenant_id uuid, sire_period_id uuid)
+CREATE FUNCTION xhandler.sire_periods_to_poll(p_limit integer) RETURNS TABLE(domain_id uuid, sire_period_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT s.tenant_id, s.id FROM sire_period s JOIN tenant t ON t.id = s.tenant_id
+    SELECT s.domain_id, s.id FROM sire_period s JOIN domain t ON t.id = s.domain_id
     WHERE t.status = 'active' AND t.deleted_at IS NULL AND s.next_poll_at <= now()
       AND (s.status IN ('requested', 'submitted')
            OR (s.status = 'submitting' AND s.submitting_since < now() - interval '10 minutes'))
     ORDER BY s.next_poll_at LIMIT p_limit
 $$;
 
-CREATE FUNCTION xhandler.start_job(p_id uuid, p_worker text) RETURNS TABLE(tenant_id uuid, name text, attempt integer, args jsonb, correlation_id text)
+CREATE FUNCTION xhandler.start_job(p_id uuid, p_worker text) RETURNS TABLE(domain_id uuid, name text, attempt integer, args jsonb, correlation_id text)
     LANGUAGE sql SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
     UPDATE job SET state = 'running', worker = p_worker, started_at = now(), attempt = attempt + 1, updated_at = now()
     WHERE id = p_id AND state = 'waiting' AND unblocked_at IS NOT NULL
-    RETURNING tenant_id, name, attempt, args, correlation_id
+    RETURNING domain_id, name, attempt, args, correlation_id
 $$;
 
-CREATE FUNCTION xhandler.tenant_file_refs(p_tenant uuid) RETURNS SETOF text
+CREATE FUNCTION xhandler.domain_file_refs(p_domain uuid) RETURNS SETOF text
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT storage_key FROM document_file WHERE tenant_id = p_tenant
-    UNION SELECT xml_ref FROM reception WHERE tenant_id = p_tenant
-    UNION SELECT pdf_ref FROM reception WHERE tenant_id = p_tenant AND pdf_ref IS NOT NULL
-    UNION SELECT cdr_ref FROM reception WHERE tenant_id = p_tenant AND cdr_ref IS NOT NULL
-    UNION SELECT file_ref FROM report WHERE tenant_id = p_tenant AND file_ref IS NOT NULL
-    UNION SELECT proposal_ref FROM sire_period WHERE tenant_id = p_tenant AND proposal_ref IS NOT NULL
-    UNION SELECT replacement_ref FROM sire_period WHERE tenant_id = p_tenant AND replacement_ref IS NOT NULL
-    UNION SELECT evidence_ref FROM pse_authorization WHERE tenant_id = p_tenant AND evidence_ref IS NOT NULL
-    UNION SELECT logo_ref FROM company WHERE tenant_id = p_tenant AND logo_ref IS NOT NULL
-    UNION SELECT part->>'ref' FROM tenant_export, jsonb_array_elements(parts) part WHERE tenant_id = p_tenant
+    SELECT storage_key FROM document_file WHERE domain_id = p_domain
+    UNION SELECT xml_ref FROM reception WHERE domain_id = p_domain
+    UNION SELECT pdf_ref FROM reception WHERE domain_id = p_domain AND pdf_ref IS NOT NULL
+    UNION SELECT cdr_ref FROM reception WHERE domain_id = p_domain AND cdr_ref IS NOT NULL
+    UNION SELECT file_ref FROM report WHERE domain_id = p_domain AND file_ref IS NOT NULL
+    UNION SELECT proposal_ref FROM sire_period WHERE domain_id = p_domain AND proposal_ref IS NOT NULL
+    UNION SELECT replacement_ref FROM sire_period WHERE domain_id = p_domain AND replacement_ref IS NOT NULL
+    UNION SELECT evidence_ref FROM pse_authorization WHERE domain_id = p_domain AND evidence_ref IS NOT NULL
+    UNION SELECT logo_ref FROM company WHERE domain_id = p_domain AND logo_ref IS NOT NULL
+    UNION SELECT part->>'ref' FROM domain_export, jsonb_array_elements(parts) part WHERE domain_id = p_domain
 $$;
 
-CREATE FUNCTION xhandler.tenants_of(p_kind text, p_subject text) RETURNS TABLE(id uuid, name text, role text)
+-- Resolves the name in a request path before row-level security is set (DESIGN.md §6)
+CREATE FUNCTION xhandler.domain_id_by_name(p_name text) RETURNS uuid
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'xhandler', 'pg_temp'
+    AS $$ SELECT id FROM domain WHERE name = p_name AND deleted_at IS NULL $$;
+
+CREATE FUNCTION xhandler.domains_of(p_kind text, p_subject text) RETURNS TABLE(id uuid, name text, description text, role text)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT t.id, t.name, m.role FROM tenant_member m JOIN tenant t ON t.id = m.tenant_id
+    SELECT t.id, t.name, t.description, m.role FROM domain_member m JOIN domain t ON t.id = m.domain_id
     WHERE m.kind = p_kind AND m.subject = p_subject AND t.deleted_at IS NULL AND t.status = 'active'
     ORDER BY t.created_at
 $$;
 
-CREATE FUNCTION xhandler.tenants_to_delete() RETURNS TABLE(tenant_id uuid)
+CREATE FUNCTION xhandler.domains_to_delete() RETURNS TABLE(domain_id uuid)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT id FROM tenant
+    SELECT id FROM domain
     WHERE delete_after IS NOT NULL AND delete_after < now() AND NOT audit_hold AND NOT archive_plan AND deleted_at IS NULL
 $$;
 
-CREATE FUNCTION xhandler.tenants_waiting_on(p_endpoint text) RETURNS TABLE(tenant_id uuid, documents bigint)
+CREATE FUNCTION xhandler.domains_waiting_on(p_endpoint text) RETURNS TABLE(domain_id uuid, documents bigint)
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT tenant_id, count(*) FROM document
+    SELECT domain_id, count(*) FROM document
     WHERE endpoint = p_endpoint AND status IN ('pending_send', 'in_progress', 'unknown')
-    GROUP BY tenant_id
+    GROUP BY domain_id
 $$;
 
 CREATE FUNCTION xhandler.unblock_jobs() RETURNS integer
@@ -843,7 +850,7 @@ $$;
 
 CREATE TABLE xhandler.access_token (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     document_id uuid NOT NULL,
     token_hash text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -852,7 +859,7 @@ CREATE TABLE xhandler.access_token (
 
 CREATE TABLE xhandler.adapter_token (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     kind text NOT NULL,
     token_hash text NOT NULL,
@@ -865,7 +872,7 @@ CREATE TABLE xhandler.adapter_token (
 
 CREATE TABLE xhandler.catalog_entry (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     kind text NOT NULL,
     key text NOT NULL,
@@ -879,7 +886,7 @@ CREATE TABLE xhandler.catalog_entry (
 
 CREATE TABLE xhandler.company (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     ruc character(11) NOT NULL,
     razon_social text NOT NULL,
     nombre_comercial text,
@@ -910,7 +917,7 @@ CREATE TABLE xhandler.company (
 
 CREATE TABLE xhandler.conformity (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     document_id uuid NOT NULL,
     buyer_ruc text,
@@ -927,7 +934,7 @@ CREATE TABLE xhandler.conformity (
 
 CREATE TABLE xhandler.credential (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     kind text NOT NULL,
     label text NOT NULL,
@@ -940,7 +947,7 @@ CREATE TABLE xhandler.credential (
 );
 
 CREATE TABLE xhandler.daily_counter (
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     sunat_env text NOT NULL,
     kind text NOT NULL,
@@ -951,7 +958,7 @@ CREATE TABLE xhandler.daily_counter (
 
 CREATE TABLE xhandler.delivery (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     document_id uuid NOT NULL,
     channel text NOT NULL,
     recipient text,
@@ -964,7 +971,7 @@ CREATE TABLE xhandler.delivery (
 CREATE TABLE xhandler.document (
     id uuid NOT NULL,
     issue_year smallint NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     sunat_env text NOT NULL,
     origin text DEFAULT 'api'::text NOT NULL,
@@ -1028,7 +1035,7 @@ PARTITION BY LIST (issue_year);
 CREATE TABLE xhandler.document_default (
     id uuid CONSTRAINT document_id_not_null NOT NULL,
     issue_year smallint CONSTRAINT document_issue_year_not_null NOT NULL,
-    tenant_id uuid CONSTRAINT document_tenant_id_not_null NOT NULL,
+    domain_id uuid CONSTRAINT document_domain_id_not_null NOT NULL,
     company_id uuid CONSTRAINT document_company_id_not_null NOT NULL,
     sunat_env text CONSTRAINT document_sunat_env_not_null NOT NULL,
     origin text DEFAULT 'api'::text CONSTRAINT document_origin_not_null NOT NULL,
@@ -1090,7 +1097,7 @@ CREATE TABLE xhandler.document_default (
 
 CREATE TABLE xhandler.document_draft (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     kind text NOT NULL,
     tipo_comprobante text NOT NULL,
@@ -1111,7 +1118,7 @@ CREATE TABLE xhandler.document_draft (
 CREATE TABLE xhandler.document_event (
     id uuid NOT NULL,
     at timestamp with time zone DEFAULT now() NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     document_id uuid NOT NULL,
     status text NOT NULL,
     code integer,
@@ -1124,7 +1131,7 @@ PARTITION BY RANGE (at);
 CREATE TABLE xhandler.document_event_default (
     id uuid CONSTRAINT document_event_id_not_null NOT NULL,
     at timestamp with time zone DEFAULT now() CONSTRAINT document_event_at_not_null NOT NULL,
-    tenant_id uuid CONSTRAINT document_event_tenant_id_not_null NOT NULL,
+    domain_id uuid CONSTRAINT document_event_domain_id_not_null NOT NULL,
     document_id uuid CONSTRAINT document_event_document_id_not_null NOT NULL,
     status text CONSTRAINT document_event_status_not_null NOT NULL,
     code integer,
@@ -1135,7 +1142,7 @@ CREATE TABLE xhandler.document_event_default (
 
 CREATE TABLE xhandler.document_file (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     document_id uuid NOT NULL,
     kind text NOT NULL,
     storage_key text NOT NULL,
@@ -1146,7 +1153,7 @@ CREATE TABLE xhandler.document_file (
 );
 
 CREATE TABLE xhandler.email_suppression (
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     address text NOT NULL,
     reason text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL
@@ -1167,7 +1174,7 @@ CREATE TABLE xhandler.exchange_rate (
 );
 
 CREATE TABLE xhandler.idempotency_key (
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     key text NOT NULL,
     request_hash text NOT NULL,
     status_code integer,
@@ -1181,7 +1188,7 @@ CREATE TABLE xhandler.idempotency_key (
 CREATE TABLE xhandler.job (
     id uuid NOT NULL,
     seq bigint NOT NULL,
-    tenant_id uuid,
+    domain_id uuid,
     name text NOT NULL,
     state text DEFAULT 'waiting'::text NOT NULL,
     priority_class smallint DEFAULT 2 NOT NULL,
@@ -1229,7 +1236,7 @@ ALTER SEQUENCE xhandler.job_seq_seq OWNED BY xhandler.job.seq;
 
 CREATE TABLE xhandler.notification (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     kind text NOT NULL,
     title text NOT NULL,
     body text NOT NULL,
@@ -1239,7 +1246,7 @@ CREATE TABLE xhandler.notification (
 );
 
 CREATE TABLE xhandler.notification_preference (
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     kind text NOT NULL,
     email boolean DEFAULT true NOT NULL,
     in_app boolean DEFAULT true NOT NULL
@@ -1281,7 +1288,7 @@ CREATE TABLE xhandler.platform_key (
 
 CREATE TABLE xhandler.pse_authorization (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     authorized_at date NOT NULL,
     evidence_ref text,
@@ -1303,7 +1310,7 @@ CREATE TABLE xhandler.pse_report (
 
 CREATE TABLE xhandler.reception (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     supplier_ruc text NOT NULL,
     supplier_name text,
@@ -1330,7 +1337,7 @@ CREATE TABLE xhandler.reception (
 
 CREATE TABLE xhandler.report (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     sunat_env text NOT NULL,
     register text NOT NULL,
@@ -1358,7 +1365,7 @@ CREATE TABLE xhandler.ruc_verification_failure (
 
 CREATE TABLE xhandler.sender_domain (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     domain text NOT NULL,
     verification_token text NOT NULL,
     verified_at timestamp with time zone,
@@ -1367,7 +1374,7 @@ CREATE TABLE xhandler.sender_domain (
 
 CREATE TABLE xhandler.series (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     sunat_env text NOT NULL,
     tipo_comprobante text NOT NULL,
@@ -1384,7 +1391,7 @@ CREATE TABLE xhandler.series (
 
 CREATE TABLE xhandler.signature_log (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     document_id uuid NOT NULL,
     serie_numero text NOT NULL,
     signing_key_id uuid,
@@ -1396,7 +1403,7 @@ CREATE TABLE xhandler.signature_log (
 
 CREATE TABLE xhandler.signing_key (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     key_ref text NOT NULL,
     certificate bytea NOT NULL,
@@ -1422,7 +1429,7 @@ CREATE TABLE xhandler.sire_calendar (
 );
 
 CREATE TABLE xhandler.sire_deadline_notice (
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     period text NOT NULL,
     notified_at timestamp with time zone DEFAULT now() NOT NULL
@@ -1430,7 +1437,7 @@ CREATE TABLE xhandler.sire_deadline_notice (
 
 CREATE TABLE xhandler.sire_period (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     company_id uuid NOT NULL,
     sunat_env text NOT NULL,
     book text NOT NULL,
@@ -1484,9 +1491,10 @@ CREATE TABLE xhandler.sunat_endpoint (
     CONSTRAINT sunat_endpoint_concurrency_cap_check CHECK ((concurrency_cap >= 1))
 );
 
-CREATE TABLE xhandler.tenant (
+CREATE TABLE xhandler.domain (
     id uuid NOT NULL,
     name text NOT NULL,
+    description text,
     status text DEFAULT 'active'::text NOT NULL,
     retention_years integer DEFAULT 10 NOT NULL,
     audit_hold boolean DEFAULT false NOT NULL,
@@ -1499,20 +1507,22 @@ CREATE TABLE xhandler.tenant (
     exit_requested_at timestamp with time zone,
     delete_after timestamp with time zone,
     archive_plan boolean DEFAULT false NOT NULL,
-    CONSTRAINT tenant_retention_minimum CHECK ((retention_years >= 5)),
-    CONSTRAINT tenant_status_check CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text, 'exited'::text])))
+    CONSTRAINT domain_name_key UNIQUE (name),
+    CONSTRAINT domain_name_check CHECK (((name ~ '^[-a-zA-Z0-9_]+$'::text) AND (length(name) <= 50))),
+    CONSTRAINT domain_retention_minimum CHECK ((retention_years >= 5)),
+    CONSTRAINT domain_status_check CHECK ((status = ANY (ARRAY['active'::text, 'suspended'::text, 'exited'::text])))
 );
 
-CREATE TABLE xhandler.tenant_deletion (
-    tenant_id uuid NOT NULL,
+CREATE TABLE xhandler.domain_deletion (
+    domain_id uuid NOT NULL,
     deleted_at timestamp with time zone NOT NULL,
     counts jsonb NOT NULL,
     files_deleted integer
 );
 
-CREATE TABLE xhandler.tenant_export (
+CREATE TABLE xhandler.domain_export (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     status text DEFAULT 'pending'::text NOT NULL,
     parts jsonb DEFAULT '[]'::jsonb NOT NULL,
     documents integer,
@@ -1521,24 +1531,24 @@ CREATE TABLE xhandler.tenant_export (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     done_at timestamp with time zone,
     job_id uuid,
-    CONSTRAINT tenant_export_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'failed'::text])))
+    CONSTRAINT domain_export_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'failed'::text])))
 );
 
-CREATE TABLE xhandler.tenant_member (
+CREATE TABLE xhandler.domain_member (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     kind text NOT NULL,
     subject text NOT NULL,
     role text NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT tenant_member_kind_check CHECK ((kind = ANY (ARRAY['user'::text, 'client'::text]))),
-    CONSTRAINT tenant_member_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'operator'::text, 'viewer'::text])))
+    CONSTRAINT domain_member_kind_check CHECK ((kind = ANY (ARRAY['user'::text, 'client'::text]))),
+    CONSTRAINT domain_member_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'operator'::text, 'viewer'::text])))
 );
 
 CREATE TABLE xhandler.webhook_delivery (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     subscription_id uuid NOT NULL,
     event_id uuid NOT NULL,
     event_type text NOT NULL,
@@ -1556,7 +1566,7 @@ CREATE TABLE xhandler.webhook_delivery (
 
 CREATE TABLE xhandler.webhook_subscription (
     id uuid NOT NULL,
-    tenant_id uuid NOT NULL,
+    domain_id uuid NOT NULL,
     url text NOT NULL,
     events text[] NOT NULL,
     ciphertext bytea NOT NULL,
@@ -1641,7 +1651,7 @@ ALTER TABLE ONLY xhandler.document_file
     ADD CONSTRAINT document_file_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY xhandler.email_suppression
-    ADD CONSTRAINT email_suppression_pkey PRIMARY KEY (tenant_id, address);
+    ADD CONSTRAINT email_suppression_pkey PRIMARY KEY (domain_id, address);
 
 ALTER TABLE ONLY xhandler.endpoint_alert
     ADD CONSTRAINT endpoint_alert_pkey PRIMARY KEY (endpoint);
@@ -1650,7 +1660,7 @@ ALTER TABLE ONLY xhandler.exchange_rate
     ADD CONSTRAINT exchange_rate_pkey PRIMARY KEY (day);
 
 ALTER TABLE ONLY xhandler.idempotency_key
-    ADD CONSTRAINT idempotency_key_pkey PRIMARY KEY (tenant_id, key);
+    ADD CONSTRAINT idempotency_key_pkey PRIMARY KEY (domain_id, key);
 
 ALTER TABLE ONLY xhandler.job
     ADD CONSTRAINT job_pkey PRIMARY KEY (id);
@@ -1665,7 +1675,7 @@ ALTER TABLE ONLY xhandler.notification
     ADD CONSTRAINT notification_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY xhandler.notification_preference
-    ADD CONSTRAINT notification_preference_pkey PRIMARY KEY (tenant_id, kind);
+    ADD CONSTRAINT notification_preference_pkey PRIMARY KEY (domain_id, kind);
 
 ALTER TABLE ONLY xhandler.ops_snapshot
     ADD CONSTRAINT ops_snapshot_pkey PRIMARY KEY (name);
@@ -1695,7 +1705,7 @@ ALTER TABLE ONLY xhandler.sender_domain
     ADD CONSTRAINT sender_domain_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY xhandler.sender_domain
-    ADD CONSTRAINT sender_domain_tenant_id_domain_key UNIQUE (tenant_id, domain);
+    ADD CONSTRAINT sender_domain_domain_id_domain_key UNIQUE (domain_id, domain);
 
 ALTER TABLE ONLY xhandler.series
     ADD CONSTRAINT series_company_id_sunat_env_tipo_comprobante_serie_key UNIQUE (company_id, sunat_env, tipo_comprobante, serie);
@@ -1727,20 +1737,20 @@ ALTER TABLE ONLY xhandler.sunat_call
 ALTER TABLE ONLY xhandler.sunat_endpoint
     ADD CONSTRAINT sunat_endpoint_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY xhandler.tenant_deletion
-    ADD CONSTRAINT tenant_deletion_pkey PRIMARY KEY (tenant_id);
+ALTER TABLE ONLY xhandler.domain_deletion
+    ADD CONSTRAINT domain_deletion_pkey PRIMARY KEY (domain_id);
 
-ALTER TABLE ONLY xhandler.tenant_export
-    ADD CONSTRAINT tenant_export_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY xhandler.domain_export
+    ADD CONSTRAINT domain_export_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY xhandler.tenant_member
-    ADD CONSTRAINT tenant_member_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY xhandler.domain_member
+    ADD CONSTRAINT domain_member_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY xhandler.tenant_member
-    ADD CONSTRAINT tenant_member_tenant_id_kind_subject_key UNIQUE (tenant_id, kind, subject);
+ALTER TABLE ONLY xhandler.domain_member
+    ADD CONSTRAINT domain_member_domain_id_kind_subject_key UNIQUE (domain_id, kind, subject);
 
-ALTER TABLE ONLY xhandler.tenant
-    ADD CONSTRAINT tenant_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY xhandler.domain
+    ADD CONSTRAINT domain_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY xhandler.webhook_delivery
     ADD CONSTRAINT webhook_delivery_pkey PRIMARY KEY (id);
@@ -1759,7 +1769,7 @@ CREATE INDEX catalog_entry_search ON xhandler.catalog_entry USING gin (data json
 
 CREATE UNIQUE INDEX company_ruc_env_verified ON xhandler.company USING btree (ruc, sunat_env) WHERE (active AND (ruc_verified_at IS NOT NULL));
 
-CREATE INDEX company_tenant ON xhandler.company USING btree (tenant_id);
+CREATE INDEX company_domain ON xhandler.company USING btree (domain_id);
 
 CREATE INDEX conformity_open ON xhandler.conformity USING btree (checked_at NULLS FIRST) WHERE (state = 'pending'::text);
 
@@ -1771,9 +1781,9 @@ CREATE INDEX document_attempt_job ON ONLY xhandler.document USING btree (attempt
 
 CREATE INDEX document_company_status ON ONLY xhandler.document USING btree (company_id, status);
 
-CREATE INDEX document_customer_nombre ON ONLY xhandler.document USING btree (tenant_id, lower(customer_nombre) text_pattern_ops);
+CREATE INDEX document_customer_nombre ON ONLY xhandler.document USING btree (domain_id, lower(customer_nombre) text_pattern_ops);
 
-CREATE INDEX document_customer_numero ON ONLY xhandler.document USING btree (tenant_id, customer_numero, created_at);
+CREATE INDEX document_customer_numero ON ONLY xhandler.document USING btree (domain_id, customer_numero, created_at);
 
 CREATE INDEX document_default_attempt_job_id_idx ON xhandler.document_default USING btree (attempt_job_id) WHERE (attempt_job_id IS NOT NULL);
 
@@ -1799,13 +1809,13 @@ CREATE INDEX document_open ON ONLY xhandler.document USING btree (status) WHERE 
 
 CREATE INDEX document_default_status_idx ON xhandler.document_default USING btree (status) WHERE (status = ANY (ARRAY['pending_send'::text, 'in_progress'::text, 'unknown'::text, 'exception'::text, 'voiding'::text]));
 
-CREATE INDEX document_tenant_created ON ONLY xhandler.document USING btree (tenant_id, created_at);
+CREATE INDEX document_domain_created ON ONLY xhandler.document USING btree (domain_id, created_at);
 
-CREATE INDEX document_default_tenant_id_created_at_idx ON xhandler.document_default USING btree (tenant_id, created_at);
+CREATE INDEX document_default_domain_id_created_at_idx ON xhandler.document_default USING btree (domain_id, created_at);
 
-CREATE INDEX document_default_tenant_id_customer_numero_created_at_idx ON xhandler.document_default USING btree (tenant_id, customer_numero, created_at);
+CREATE INDEX document_default_domain_id_customer_numero_created_at_idx ON xhandler.document_default USING btree (domain_id, customer_numero, created_at);
 
-CREATE INDEX document_default_tenant_id_lower_idx ON xhandler.document_default USING btree (tenant_id, lower(customer_nombre) text_pattern_ops);
+CREATE INDEX document_default_domain_id_lower_idx ON xhandler.document_default USING btree (domain_id, lower(customer_nombre) text_pattern_ops);
 
 CREATE INDEX document_voided_by ON ONLY xhandler.document USING btree (voided_by_document_id) WHERE (voided_by_document_id IS NOT NULL);
 
@@ -1813,7 +1823,7 @@ CREATE INDEX document_default_voided_by_document_id_idx ON xhandler.document_def
 
 CREATE INDEX document_draft_deleted ON xhandler.document_draft USING btree (deleted_at) WHERE (deleted_at IS NOT NULL);
 
-CREATE INDEX document_draft_list ON xhandler.document_draft USING btree (tenant_id, status, created_at DESC) WHERE (deleted_at IS NULL);
+CREATE INDEX document_draft_list ON xhandler.document_draft USING btree (domain_id, status, created_at DESC) WHERE (deleted_at IS NULL);
 
 CREATE INDEX document_event_document ON ONLY xhandler.document_event USING btree (document_id, at);
 
@@ -1825,7 +1835,7 @@ CREATE INDEX job_finished ON xhandler.job USING btree (finished_at) WHERE (state
 
 CREATE INDEX job_resources ON xhandler.job USING gin (reserved_resources) WHERE (state = ANY (ARRAY['waiting'::text, 'running'::text, 'canceling'::text]));
 
-CREATE INDEX job_tenant ON xhandler.job USING btree (tenant_id, created_at);
+CREATE INDEX job_domain ON xhandler.job USING btree (domain_id, created_at);
 
 CREATE INDEX job_unblocked ON xhandler.job USING btree (unblocked_at) WHERE ((state = 'waiting'::text) AND (unblocked_at IS NOT NULL));
 
@@ -1833,7 +1843,7 @@ CREATE INDEX job_waiting ON xhandler.job USING btree (priority_class, seq) WHERE
 
 CREATE INDEX job_worker ON xhandler.job USING btree (worker) WHERE (state = ANY (ARRAY['running'::text, 'canceling'::text]));
 
-CREATE INDEX notification_tenant ON xhandler.notification USING btree (tenant_id, created_at DESC);
+CREATE INDEX notification_domain ON xhandler.notification USING btree (domain_id, created_at DESC);
 
 CREATE INDEX platform_credential_purpose ON xhandler.platform_credential USING btree (purpose) WHERE active;
 
@@ -1847,19 +1857,19 @@ CREATE INDEX report_company ON xhandler.report USING btree (company_id, created_
 
 CREATE INDEX ruc_verification_failure_ruc_at ON xhandler.ruc_verification_failure USING btree (ruc, at);
 
-CREATE INDEX signature_log_tenant_at ON xhandler.signature_log USING btree (tenant_id, at);
+CREATE INDEX signature_log_domain_at ON xhandler.signature_log USING btree (domain_id, at);
 
 CREATE UNIQUE INDEX signing_key_active ON xhandler.signing_key USING btree (company_id) WHERE (status = 'active'::text);
 
 CREATE INDEX sunat_call_endpoint_at ON xhandler.sunat_call USING btree (endpoint, at);
 
-CREATE INDEX tenant_member_subject ON xhandler.tenant_member USING btree (kind, subject);
+CREATE INDEX domain_member_subject ON xhandler.domain_member USING btree (kind, subject);
 
 CREATE INDEX webhook_delivery_due ON xhandler.webhook_delivery USING btree (next_attempt_at) WHERE (status = 'pending'::text);
 
 CREATE INDEX webhook_delivery_subscription ON xhandler.webhook_delivery USING btree (subscription_id, created_at);
 
-CREATE INDEX webhook_subscription_tenant ON xhandler.webhook_subscription USING btree (tenant_id) WHERE (deleted_at IS NULL);
+CREATE INDEX webhook_subscription_domain ON xhandler.webhook_subscription USING btree (domain_id) WHERE (deleted_at IS NULL);
 
 ALTER INDEX xhandler.document_attempt_job ATTACH PARTITION xhandler.document_default_attempt_job_id_idx;
 
@@ -1877,11 +1887,11 @@ ALTER INDEX xhandler.document_pkey ATTACH PARTITION xhandler.document_default_pk
 
 ALTER INDEX xhandler.document_open ATTACH PARTITION xhandler.document_default_status_idx;
 
-ALTER INDEX xhandler.document_tenant_created ATTACH PARTITION xhandler.document_default_tenant_id_created_at_idx;
+ALTER INDEX xhandler.document_domain_created ATTACH PARTITION xhandler.document_default_domain_id_created_at_idx;
 
-ALTER INDEX xhandler.document_customer_numero ATTACH PARTITION xhandler.document_default_tenant_id_customer_numero_created_at_idx;
+ALTER INDEX xhandler.document_customer_numero ATTACH PARTITION xhandler.document_default_domain_id_customer_numero_created_at_idx;
 
-ALTER INDEX xhandler.document_customer_nombre ATTACH PARTITION xhandler.document_default_tenant_id_lower_idx;
+ALTER INDEX xhandler.document_customer_nombre ATTACH PARTITION xhandler.document_default_domain_id_lower_idx;
 
 ALTER INDEX xhandler.document_voided_by ATTACH PARTITION xhandler.document_default_voided_by_document_id_idx;
 
@@ -1890,130 +1900,130 @@ ALTER INDEX xhandler.document_event_document ATTACH PARTITION xhandler.document_
 ALTER INDEX xhandler.document_event_pkey ATTACH PARTITION xhandler.document_event_default_pkey;
 
 ALTER TABLE ONLY xhandler.access_token
-    ADD CONSTRAINT access_token_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT access_token_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.adapter_token
     ADD CONSTRAINT adapter_token_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.adapter_token
-    ADD CONSTRAINT adapter_token_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT adapter_token_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.catalog_entry
     ADD CONSTRAINT catalog_entry_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.catalog_entry
-    ADD CONSTRAINT catalog_entry_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT catalog_entry_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.company
-    ADD CONSTRAINT company_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT company_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.conformity
     ADD CONSTRAINT conformity_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.conformity
-    ADD CONSTRAINT conformity_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT conformity_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.credential
     ADD CONSTRAINT credential_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.credential
-    ADD CONSTRAINT credential_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT credential_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.daily_counter
     ADD CONSTRAINT daily_counter_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.daily_counter
-    ADD CONSTRAINT daily_counter_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT daily_counter_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.delivery
-    ADD CONSTRAINT delivery_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT delivery_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.document_draft
     ADD CONSTRAINT document_draft_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.document_draft
-    ADD CONSTRAINT document_draft_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT document_draft_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.document_file
-    ADD CONSTRAINT document_file_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT document_file_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.email_suppression
-    ADD CONSTRAINT email_suppression_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT email_suppression_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.idempotency_key
-    ADD CONSTRAINT idempotency_key_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT idempotency_key_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.job
-    ADD CONSTRAINT job_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT job_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.notification_preference
-    ADD CONSTRAINT notification_preference_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT notification_preference_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.notification
-    ADD CONSTRAINT notification_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT notification_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.pse_authorization
     ADD CONSTRAINT pse_authorization_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.pse_authorization
-    ADD CONSTRAINT pse_authorization_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT pse_authorization_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.reception
     ADD CONSTRAINT reception_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.reception
-    ADD CONSTRAINT reception_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT reception_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.report
     ADD CONSTRAINT report_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.report
-    ADD CONSTRAINT report_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT report_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.sender_domain
-    ADD CONSTRAINT sender_domain_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT sender_domain_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.series
     ADD CONSTRAINT series_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.series
-    ADD CONSTRAINT series_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT series_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.signature_log
-    ADD CONSTRAINT signature_log_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT signature_log_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.signing_key
     ADD CONSTRAINT signing_key_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.signing_key
-    ADD CONSTRAINT signing_key_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT signing_key_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.sire_deadline_notice
     ADD CONSTRAINT sire_deadline_notice_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.sire_deadline_notice
-    ADD CONSTRAINT sire_deadline_notice_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT sire_deadline_notice_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.sire_period
     ADD CONSTRAINT sire_period_company_id_fkey FOREIGN KEY (company_id) REFERENCES xhandler.company(id);
 
 ALTER TABLE ONLY xhandler.sire_period
-    ADD CONSTRAINT sire_period_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT sire_period_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
-ALTER TABLE ONLY xhandler.tenant_export
-    ADD CONSTRAINT tenant_export_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+ALTER TABLE ONLY xhandler.domain_export
+    ADD CONSTRAINT domain_export_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
-ALTER TABLE ONLY xhandler.tenant_member
-    ADD CONSTRAINT tenant_member_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+ALTER TABLE ONLY xhandler.domain_member
+    ADD CONSTRAINT domain_member_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.webhook_delivery
     ADD CONSTRAINT webhook_delivery_subscription_id_fkey FOREIGN KEY (subscription_id) REFERENCES xhandler.webhook_subscription(id);
 
 ALTER TABLE ONLY xhandler.webhook_delivery
-    ADD CONSTRAINT webhook_delivery_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT webhook_delivery_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE ONLY xhandler.webhook_subscription
-    ADD CONSTRAINT webhook_subscription_tenant_id_fkey FOREIGN KEY (tenant_id) REFERENCES xhandler.tenant(id);
+    ADD CONSTRAINT webhook_subscription_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
 ALTER TABLE xhandler.access_token ENABLE ROW LEVEL SECURITY;
 
@@ -2071,73 +2081,73 @@ ALTER TABLE xhandler.sire_deadline_notice ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE xhandler.sire_period ENABLE ROW LEVEL SECURITY;
 
-ALTER TABLE xhandler.tenant ENABLE ROW LEVEL SECURITY;
+ALTER TABLE xhandler.domain ENABLE ROW LEVEL SECURITY;
 
-ALTER TABLE xhandler.tenant_export ENABLE ROW LEVEL SECURITY;
+ALTER TABLE xhandler.domain_export ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY tenant_isolation ON xhandler.access_token USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.access_token USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.adapter_token USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.adapter_token USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.catalog_entry USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.catalog_entry USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.company USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.company USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.conformity USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.conformity USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.credential USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.credential USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.daily_counter USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.daily_counter USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.delivery USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.delivery USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.document USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.document USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.document_draft USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.document_draft USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.document_event USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.document_event USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.document_file USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.document_file USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.email_suppression USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.email_suppression USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.idempotency_key USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.idempotency_key USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.job USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.job USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.notification USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.notification USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.notification_preference USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.notification_preference USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.pse_authorization USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.pse_authorization USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.reception USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.reception USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.report USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.report USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.sender_domain USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.sender_domain USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.series USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.series USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.signature_log USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.signature_log USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.signing_key USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.signing_key USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.sire_deadline_notice USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.sire_deadline_notice USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.sire_period USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.sire_period USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.tenant USING ((id = xhandler.current_tenant())) WITH CHECK ((id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.domain USING ((id = xhandler.current_domain())) WITH CHECK ((id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.tenant_export USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.domain_export USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.tenant_member USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.domain_member USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.webhook_delivery USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.webhook_delivery USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY tenant_isolation ON xhandler.webhook_subscription USING ((tenant_id = xhandler.current_tenant())) WITH CHECK ((tenant_id = xhandler.current_tenant()));
+CREATE POLICY domain_isolation ON xhandler.webhook_subscription USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-ALTER TABLE xhandler.tenant_member ENABLE ROW LEVEL SECURITY;
+ALTER TABLE xhandler.domain_member ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE xhandler.webhook_delivery ENABLE ROW LEVEL SECURITY;
 
@@ -2153,11 +2163,11 @@ REVOKE ALL ON FUNCTION xhandler.adapter_token_company(p_hash text, p_kind text) 
 REVOKE ALL ON FUNCTION xhandler.adapter_token_company_v2(p_hash text, p_kind text) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.adapter_token_company_v2(p_hash text, p_kind text) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.admin_tenants(p_q text, p_limit integer, p_offset integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.admin_tenants(p_q text, p_limit integer, p_offset integer) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.admin_domains(p_q text, p_limit integer, p_offset integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.admin_domains(p_q text, p_limit integer, p_offset integer) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.all_tenant_ids() FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.all_tenant_ids() TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.all_domain_ids() FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.all_domain_ids() TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.approve_pse_authorization(p_id uuid, p_by text) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.approve_pse_authorization(p_id uuid, p_by text) TO xhandler_app;
@@ -2171,8 +2181,8 @@ GRANT ALL ON FUNCTION xhandler.boletas_needing_summary(p_today date) TO xhandler
 REVOKE ALL ON FUNCTION xhandler.cancel_job_any(p_job uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.cancel_job_any(p_job uuid) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.cancel_tenant_job(p_job uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.cancel_tenant_job(p_job uuid) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.cancel_domain_job(p_job uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.cancel_domain_job(p_job uuid) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.claimable_jobs(p_limit integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.claimable_jobs(p_limit integer) TO xhandler_app;
@@ -2180,7 +2190,7 @@ GRANT ALL ON FUNCTION xhandler.claimable_jobs(p_limit integer) TO xhandler_app;
 REVOKE ALL ON FUNCTION xhandler.conformities_to_check(p_limit integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.conformities_to_check(p_limit integer) TO xhandler_app;
 
-GRANT ALL ON FUNCTION xhandler.current_tenant() TO xhandler_app;
+GRANT ALL ON FUNCTION xhandler.current_domain() TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.delete_dead_workers(p_ttl interval) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.delete_dead_workers(p_ttl interval) TO xhandler_app;
@@ -2191,8 +2201,8 @@ GRANT ALL ON FUNCTION xhandler.dispatch_schedules() TO xhandler_app;
 REVOKE ALL ON FUNCTION xhandler.document_health() FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.document_health() TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.document_tenant(p_document uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.document_tenant(p_document uuid) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.document_domain(p_document uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.document_domain(p_document uuid) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.documents_at_risk(p_horizon interval) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.documents_at_risk(p_horizon interval) TO xhandler_app;
@@ -2224,8 +2234,8 @@ GRANT ALL ON FUNCTION xhandler.job_cancel_requested(p_id uuid) TO xhandler_app;
 REVOKE ALL ON FUNCTION xhandler.job_summary(p_id uuid) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.job_summary(p_id uuid) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.job_tenant(p_job uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.job_tenant(p_job uuid) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.job_domain(p_job uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.job_domain(p_job uuid) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.jobs_of_dead_workers(p_ttl interval) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.jobs_of_dead_workers(p_ttl interval) TO xhandler_app;
@@ -2233,8 +2243,8 @@ GRANT ALL ON FUNCTION xhandler.jobs_of_dead_workers(p_ttl interval) TO xhandler_
 REVOKE ALL ON FUNCTION xhandler.lease_webhook_deliveries(p_limit integer, p_lease interval) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.lease_webhook_deliveries(p_limit integer, p_lease interval) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.member_role(p_tenant uuid, p_kind text, p_subject text) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.member_role(p_tenant uuid, p_kind text, p_subject text) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.member_role(p_domain uuid, p_kind text, p_subject text) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.member_role(p_domain uuid, p_kind text, p_subject text) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.migration_history() FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.migration_history() TO xhandler_app;
@@ -2254,8 +2264,8 @@ GRANT ALL ON FUNCTION xhandler.public_document_status(p_ruc text, p_tipo text, p
 REVOKE ALL ON FUNCTION xhandler.purge_deleted_drafts(p_days integer, p_limit integer) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.purge_deleted_drafts(p_days integer, p_limit integer) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.purge_documents(p_tenant uuid, p_ids uuid[]) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.purge_documents(p_tenant uuid, p_ids uuid[]) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.purge_documents(p_domain uuid, p_ids uuid[]) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.purge_documents(p_domain uuid, p_ids uuid[]) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.purge_idempotency_keys(p_age interval) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.purge_idempotency_keys(p_age interval) TO xhandler_app;
@@ -2263,8 +2273,8 @@ GRANT ALL ON FUNCTION xhandler.purge_idempotency_keys(p_age interval) TO xhandle
 REVOKE ALL ON FUNCTION xhandler.purge_jobs(p_age interval) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.purge_jobs(p_age interval) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.purge_tenant(p_tenant uuid, p_files integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.purge_tenant(p_tenant uuid, p_files integer) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.purge_domain(p_domain uuid, p_files integer) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.purge_domain(p_domain uuid, p_files integer) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.queue_stats() FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.queue_stats() TO xhandler_app;
@@ -2305,17 +2315,20 @@ GRANT ALL ON FUNCTION xhandler.sire_periods_to_poll(p_limit integer) TO xhandler
 REVOKE ALL ON FUNCTION xhandler.start_job(p_id uuid, p_worker text) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.start_job(p_id uuid, p_worker text) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.tenant_file_refs(p_tenant uuid) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.tenant_file_refs(p_tenant uuid) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.domain_file_refs(p_domain uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.domain_file_refs(p_domain uuid) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.tenants_of(p_kind text, p_subject text) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.tenants_of(p_kind text, p_subject text) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.domain_id_by_name(p_name text) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.domain_id_by_name(p_name text) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.tenants_to_delete() FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.tenants_to_delete() TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.domains_of(p_kind text, p_subject text) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.domains_of(p_kind text, p_subject text) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.tenants_waiting_on(p_endpoint text) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.tenants_waiting_on(p_endpoint text) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.domains_to_delete() FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.domains_to_delete() TO xhandler_app;
+
+REVOKE ALL ON FUNCTION xhandler.domains_waiting_on(p_endpoint text) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.domains_waiting_on(p_endpoint text) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.unblock_jobs() FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.unblock_jobs() TO xhandler_app;
@@ -2401,13 +2414,13 @@ GRANT USAGE ON SEQUENCE xhandler.sunat_call_id_seq TO xhandler_app;
 
 GRANT SELECT,UPDATE ON TABLE xhandler.sunat_endpoint TO xhandler_app;
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.tenant TO xhandler_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.domain TO xhandler_app;
 
-GRANT SELECT ON TABLE xhandler.tenant_deletion TO xhandler_app;
+GRANT SELECT ON TABLE xhandler.domain_deletion TO xhandler_app;
 
-GRANT SELECT,INSERT,UPDATE ON TABLE xhandler.tenant_export TO xhandler_app;
+GRANT SELECT,INSERT,UPDATE ON TABLE xhandler.domain_export TO xhandler_app;
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.tenant_member TO xhandler_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.domain_member TO xhandler_app;
 
 GRANT SELECT,INSERT,UPDATE ON TABLE xhandler.webhook_delivery TO xhandler_app;
 
@@ -2434,7 +2447,7 @@ INSERT INTO xhandler.job_schedule (name, job_name, interval_seconds, priority_cl
 INSERT INTO xhandler.job_schedule (name, job_name, interval_seconds, priority_class, next_run_at, last_job_id, enabled) VALUES ('sire-deadlines', 'sire.deadlines', 86400, 4, now(), NULL, true);
 INSERT INTO xhandler.job_schedule (name, job_name, interval_seconds, priority_class, next_run_at, last_job_id, enabled) VALUES ('amounts-backfill', 'documents.amounts-backfill', 600, 4, now(), NULL, true);
 INSERT INTO xhandler.job_schedule (name, job_name, interval_seconds, priority_class, next_run_at, last_job_id, enabled) VALUES ('retention-purge', 'retention.purge', 86400, 4, now(), NULL, true);
-INSERT INTO xhandler.job_schedule (name, job_name, interval_seconds, priority_class, next_run_at, last_job_id, enabled) VALUES ('tenant-exit-deletion', 'tenants.exit-deletion', 86400, 4, now(), NULL, true);
+INSERT INTO xhandler.job_schedule (name, job_name, interval_seconds, priority_class, next_run_at, last_job_id, enabled) VALUES ('domain-exit-deletion', 'domains.exit-deletion', 86400, 4, now(), NULL, true);
 INSERT INTO xhandler.job_schedule (name, job_name, interval_seconds, priority_class, next_run_at, last_job_id, enabled) VALUES ('ops-snapshot', 'ops.snapshot', 30, 2, now(), NULL, true);
 INSERT INTO xhandler.job_schedule (name, job_name, interval_seconds, priority_class, next_run_at, last_job_id, enabled) VALUES ('drafts-purge', 'drafts.purge', 86400, 4, now(), NULL, true);
 

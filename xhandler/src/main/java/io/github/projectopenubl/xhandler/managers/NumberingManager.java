@@ -48,7 +48,7 @@ public class NumberingManager {
      * so later service-numbered emits can't collide. The unique index is the backstop.
      */
     @Transactional(Transactional.TxType.MANDATORY)
-    public long claim(UUID tenantId, UUID companyId, String sunatEnv, String tipoComprobante, String serie, long numero) {
+    public long claim(UUID domainId, UUID companyId, String sunatEnv, String tipoComprobante, String serie, long numero) {
         if (numero < 1 || numero > MAX_NUMBER) {
             throw ApiException.invalid("invalid_document", "El número debe estar entre 1 y 99999999.", null);
         }
@@ -78,15 +78,15 @@ public class NumberingManager {
                         + " números desde el siguiente de la serie (" + next + ").", null);
             }
         }
-        numberingProvider.upsertSeriesCounter(io.github.projectopenubl.xhandler.utils.Ids.newId(), tenantId, companyId, sunatEnv,
+        numberingProvider.upsertSeriesCounter(io.github.projectopenubl.xhandler.utils.Ids.newId(), domainId, companyId, sunatEnv,
                 tipoComprobante, serie, numero + 1);
         return numero;
     }
 
     /** RC/RA/RR numbers: {@code RC-YYYYMMDD-n}, per company, environment and Lima day (§8). */
     @Transactional(Transactional.TxType.MANDATORY)
-    public int reserveDaily(UUID tenantId, UUID companyId, String sunatEnv, String kind, LocalDate day) {
-        return numberingProvider.nextDailyNumber(tenantId, companyId, sunatEnv, kind, day);
+    public int reserveDaily(UUID domainId, UUID companyId, String sunatEnv, String kind, LocalDate day) {
+        return numberingProvider.nextDailyNumber(domainId, companyId, sunatEnv, kind, day);
     }
 
     /**

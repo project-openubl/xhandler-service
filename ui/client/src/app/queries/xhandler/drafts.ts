@@ -21,7 +21,7 @@ import {
   type PageDraftView,
   updateDraft,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { getApiErrorKind } from "@app/utils/apiError";
 import { isHttpError } from "@app/utils/isHttpError";
 
@@ -62,12 +62,12 @@ export const getDraftConflictKind = (
 
 export const draftKeys = {
   all: () => [DraftsQueryKey] as const,
-  list: (tenantId: string) => [...draftKeys.all(), tenantId, "list"] as const,
-  detail: (tenantId: string, draftId: string) =>
-    [...draftKeys.all(), tenantId, "detail", draftId] as const,
+  list: (domain: string) => [...draftKeys.all(), domain, "list"] as const,
+  detail: (domain: string, draftId: string) =>
+    [...draftKeys.all(), domain, "detail", draftId] as const,
 
-  listQuery: (tenantId: string, params: IDraftListParams) =>
-    [...draftKeys.list(tenantId), params] as const,
+  listQuery: (domain: string, params: IDraftListParams) =>
+    [...draftKeys.list(domain), params] as const,
 };
 
 type DraftListOptions = Omit<
@@ -76,22 +76,22 @@ type DraftListOptions = Omit<
 >;
 
 export const draftsListQueryOptions = ({
-  tenantId,
+  domain,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   params: IDraftListParams;
   options?: DraftListOptions;
 }) =>
   queryOptions<PageDraftView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: draftKeys.listQuery(tenantId, params),
+    queryKey: draftKeys.listQuery(domain, params),
     queryFn: async () =>
       (
         await listDrafts({
-          path: { tenantId },
+          path: { domain },
           query: params,
           throwOnError: true,
         })
@@ -105,23 +105,23 @@ export const useDraftsListQuery = ({
   params: IDraftListParams;
   options?: DraftListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(draftsListQueryOptions({ tenantId, params, options }));
+  const domain = useSelectedDomain();
+  return useQuery(draftsListQueryOptions({ domain, params, options }));
 };
 
 export const draftDetailQueryOptions = ({
-  tenantId,
+  domain,
   draftId,
 }: {
-  tenantId: string;
+  domain: string;
   draftId: string;
 }) =>
   queryOptions<DraftView, XhandlerAxiosError>({
-    queryKey: draftKeys.detail(tenantId, draftId),
+    queryKey: draftKeys.detail(domain, draftId),
     queryFn: async () =>
       (
         await getDraft({
-          path: { tenantId, draftId },
+          path: { domain, draftId },
           throwOnError: true,
         })
       ).data,
@@ -132,8 +132,8 @@ export const useSuspenseDraftDetailQuery = ({
 }: {
   draftId: string;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useSuspenseQuery(draftDetailQueryOptions({ tenantId, draftId }));
+  const domain = useSelectedDomain();
+  return useSuspenseQuery(draftDetailQueryOptions({ domain, draftId }));
 };
 
 export interface IDraftCreateVariables {
@@ -151,13 +151,13 @@ export const useDraftCreateMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<DraftView, XhandlerAxiosError, IDraftCreateVariables>({
     mutationFn: async ({ companyId, body, idempotencyKey }) =>
       (
         await createDraft({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body,
           headers: { "Idempotency-Key": idempotencyKey },
           throwOnError: true,
@@ -165,10 +165,10 @@ export const useDraftCreateMutation = (
       ).data,
     onSuccess: async (data, variables) => {
       if (data.id) {
-        queryClient.setQueryData(draftKeys.detail(tenantId, data.id), data);
+        queryClient.setQueryData(draftKeys.detail(domain, data.id), data);
       }
       await queryClient.invalidateQueries({
-        queryKey: draftKeys.list(tenantId),
+        queryKey: draftKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -182,21 +182,21 @@ export const useDraftCreateMutation = (
  */
 const invalidateOnConflict = async ({
   queryClient,
-  tenantId,
+  domain,
   draftId,
   error,
 }: {
   queryClient: QueryClient;
-  tenantId: string;
+  domain: string;
   draftId: string;
   error: unknown;
 }) => {
   if (!getDraftConflictKind(error)) return;
   await Promise.all([
     queryClient.invalidateQueries({
-      queryKey: draftKeys.detail(tenantId, draftId),
+      queryKey: draftKeys.detail(domain, draftId),
     }),
-    queryClient.invalidateQueries({ queryKey: draftKeys.list(tenantId) }),
+    queryClient.invalidateQueries({ queryKey: draftKeys.list(domain) }),
   ]);
 };
 
@@ -205,26 +205,26 @@ export const useDraftUpdateMutation = (
   draftId: string,
   options?: IMutationCallbacks<DraftView, DraftInput, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<DraftView, XhandlerAxiosError, DraftInput>({
     mutationFn: async (body) =>
       (
         await updateDraft({
-          path: { tenantId, draftId },
+          path: { domain, draftId },
           body,
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, variables) => {
-      queryClient.setQueryData(draftKeys.detail(tenantId, draftId), data);
+      queryClient.setQueryData(draftKeys.detail(domain, draftId), data);
       await queryClient.invalidateQueries({
-        queryKey: draftKeys.list(tenantId),
+        queryKey: draftKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
     onError: async (error, variables) => {
-      await invalidateOnConflict({ queryClient, tenantId, draftId, error });
+      await invalidateOnConflict({ queryClient, domain, draftId, error });
       options?.onError?.(error, variables);
     },
   });
@@ -234,23 +234,23 @@ export const useDraftUpdateMutation = (
 export const useDraftDeleteMutation = (
   options?: IMutationCallbacks<void, DraftView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, DraftView>({
     mutationFn: async (draft) => {
       await deleteDraft({
-        path: { tenantId, draftId: draft.id ?? "" },
+        path: { domain, draftId: draft.id ?? "" },
         throwOnError: true,
       });
     },
     onSuccess: async (data, draft) => {
       if (draft.id) {
         queryClient.removeQueries({
-          queryKey: draftKeys.detail(tenantId, draft.id),
+          queryKey: draftKeys.detail(domain, draft.id),
         });
       }
       await queryClient.invalidateQueries({
-        queryKey: draftKeys.list(tenantId),
+        queryKey: draftKeys.list(domain),
       });
       await options?.onSuccess?.(data, draft);
     },
@@ -277,13 +277,13 @@ export const useDraftIssueMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<DocumentView, XhandlerAxiosError, IDraftIssueVariables>({
     mutationFn: async ({ draftId, version, idempotencyKey }) =>
       (
         await issueDraft({
-          path: { tenantId, draftId },
+          path: { domain, draftId },
           query: { version },
           headers: { "Idempotency-Key": idempotencyKey },
           throwOnError: true,
@@ -291,21 +291,21 @@ export const useDraftIssueMutation = (
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: draftKeys.detail(tenantId, variables.draftId),
+        queryKey: draftKeys.detail(domain, variables.draftId),
       });
       await queryClient.invalidateQueries({
-        queryKey: draftKeys.list(tenantId),
+        queryKey: draftKeys.list(domain),
       });
-      // A new document exists: every document list of the tenant is stale.
+      // A new document exists: every document list of the domain is stale.
       void queryClient.invalidateQueries({
-        queryKey: documentKeys.list(tenantId),
+        queryKey: documentKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
     onError: async (error, variables) => {
       await invalidateOnConflict({
         queryClient,
-        tenantId,
+        domain,
         draftId: variables.draftId,
         error,
       });

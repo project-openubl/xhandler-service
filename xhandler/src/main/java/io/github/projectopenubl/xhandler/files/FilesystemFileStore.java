@@ -19,9 +19,9 @@ public class FilesystemFileStore implements FileStore {
     }
 
     @Override
-    public Stored put(UUID tenantId, byte[] content) {
+    public Stored put(UUID domainId, byte[] content) {
         String sha256 = FileStore.sha256(content);
-        String key = FileStore.keyOf(tenantId, sha256);
+        String key = FileStore.keyOf(domainId, sha256);
         Path target = path(key);
         try {
             if (!Files.exists(target)) {
@@ -51,7 +51,7 @@ public class FilesystemFileStore implements FileStore {
 
     @Override
     public java.util.List<String> list(String prefix) {
-        if (!prefix.matches("tenant/[0-9a-f-]{36}/")) {
+        if (!prefix.matches("domain/[0-9a-f-]{36}/")) {
             throw new IllegalArgumentException("invalid storage prefix");
         }
         Path dir = root.resolve(prefix).normalize();
@@ -81,7 +81,7 @@ public class FilesystemFileStore implements FileStore {
     }
 
     private Path path(String key) {
-        if (!key.matches("tenant/[0-9a-f-]{36}/[0-9a-f]{64}")) {
+        if (!key.matches("domain/[0-9a-f-]{36}/[0-9a-f]{64}")) {
             throw new IllegalArgumentException("invalid storage key");
         }
         return root.resolve(key);

@@ -30,11 +30,11 @@ public class JpaNotificationProvider implements NotificationProvider {
     }
 
     @Override
-    public void addNotification(UUID id, UUID tenantId, String kind, String title, String body, UUID documentId) {
+    public void addNotification(UUID id, UUID domainId, String kind, String title, String body, UUID documentId) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.notification (id, tenant_id, kind, title, body, document_id)
-                        VALUES (:id, :tenant, :kind, :title, :body, :document)""")
-                .setParameter("id", id).setParameter("tenant", tenantId).setParameter("kind", kind)
+                        INSERT INTO xhandler.notification (id, domain_id, kind, title, body, document_id)
+                        VALUES (:id, :domain, :kind, :title, :body, :document)""")
+                .setParameter("id", id).setParameter("domain", domainId).setParameter("kind", kind)
                 .setParameter("title", title).setParameter("body", body).setParameter("document", documentId)
                 .execute();
     }
@@ -70,11 +70,11 @@ public class JpaNotificationProvider implements NotificationProvider {
     }
 
     @Override
-    public void setNotificationPreference(UUID tenantId, String kind, boolean email, boolean inApp) {
+    public void setNotificationPreference(UUID domainId, String kind, boolean email, boolean inApp) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.notification_preference (tenant_id, kind, email, in_app) VALUES (:t, :k, :e, :i)
-                        ON CONFLICT (tenant_id, kind) DO UPDATE SET email = excluded.email, in_app = excluded.in_app""")
-                .setParameter("t", tenantId).setParameter("k", kind).setParameter("e", email).setParameter("i", inApp)
+                        INSERT INTO xhandler.notification_preference (domain_id, kind, email, in_app) VALUES (:t, :k, :e, :i)
+                        ON CONFLICT (domain_id, kind) DO UPDATE SET email = excluded.email, in_app = excluded.in_app""")
+                .setParameter("t", domainId).setParameter("k", kind).setParameter("e", email).setParameter("i", inApp)
                 .execute();
     }
 
@@ -82,7 +82,7 @@ public class JpaNotificationProvider implements NotificationProvider {
     public List<ExpiringCertificate> getExpiringCertificates(int days) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
-                        "SELECT tenant_id, company_id, signing_key_id, valid_until FROM xhandler.expiring_certificates(:d)")
+                        "SELECT domain_id, company_id, signing_key_id, valid_until FROM xhandler.expiring_certificates(:d)")
                 .setParameter("d", days).getResultList();
         return rows.stream().map(r -> new ExpiringCertificate((UUID) r[0], (UUID) r[1], (UUID) r[2], Times.toInstant(r[3]))).toList();
     }
@@ -130,9 +130,9 @@ public class JpaNotificationProvider implements NotificationProvider {
     }
 
     @Override
-    public List<UUID> getTenantsWaitingOn(String endpoint) {
+    public List<UUID> getDomainsWaitingOn(String endpoint) {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT tenant_id, documents FROM xhandler.tenants_waiting_on(:e)")
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, documents FROM xhandler.domains_waiting_on(:e)")
                 .setParameter("e", endpoint).getResultList();
         return rows.stream().map(r -> (UUID) r[0]).toList();
     }

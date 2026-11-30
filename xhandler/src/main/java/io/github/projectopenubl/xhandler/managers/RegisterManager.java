@@ -69,7 +69,7 @@ public class RegisterManager {
         this.reportProvider = reportProvider;
     }
 
-    /** With the tenant open. {@code period} is YYYYMM. */
+    /** With the domain open. {@code period} is YYYYMM. */
     @Transactional(Transactional.TxType.MANDATORY)
     public List<Row> sales(UUID companyId, String sunatEnv, String period) {
         YearMonth month = month(period);

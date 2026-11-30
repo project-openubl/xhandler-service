@@ -3,7 +3,7 @@ package io.github.projectopenubl.xhandler.models;
 import java.util.Optional;
 import java.util.UUID;
 
-/** {@code Idempotency-Key} rows (DESIGN.md §11.1); every method joins the caller's transaction, which entered the tenant. */
+/** {@code Idempotency-Key} rows (DESIGN.md §11.1); every method joins the caller's transaction, which entered the domain. */
 public interface IdempotencyProvider {
 
     /**
@@ -13,17 +13,17 @@ public interface IdempotencyProvider {
     record IdempotencyKey(String requestHash, Integer statusCode, String response, boolean stale) {}
 
     /** Inserts the key with {@code claim}; false if it already exists. */
-    boolean insertKey(UUID tenantId, String key, String requestHash, UUID claim);
+    boolean insertKey(UUID domainId, String key, String requestHash, UUID claim);
 
     /** The key, locking the row until the transaction ends. */
-    Optional<IdempotencyKey> getKeyForUpdate(UUID tenantId, String key);
+    Optional<IdempotencyKey> getKeyForUpdate(UUID domainId, String key);
 
     /** Takes over an abandoned key with a new claim. */
-    void takeOverKey(UUID tenantId, String key, UUID claim);
+    void takeOverKey(UUID domainId, String key, UUID claim);
 
     /** Stores the response if {@code claim} still holds the key and it isn't completed; returns how many rows changed. */
-    int completeKey(UUID tenantId, String key, UUID claim, int status, String body);
+    int completeKey(UUID domainId, String key, UUID claim, int status, String body);
 
     /** Deletes the key if {@code claim} still holds it and it isn't completed. */
-    void deleteKey(UUID tenantId, String key, UUID claim);
+    void deleteKey(UUID domainId, String key, UUID claim);
 }

@@ -18,7 +18,7 @@ import {
   requestSireProposal,
   type SirePeriodView,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import { downloadFile } from "../utils/fileDownload";
 import type { ListParams } from "../utils/listParams";
@@ -104,18 +104,18 @@ export type ISirePeriodListParams = ListParams<ListSirePeriodsData>;
 
 export const sireKeys = {
   all: () => [SireQueryKey] as const,
-  company: (tenantId: string, companyId: string) =>
-    [...sireKeys.all(), tenantId, companyId] as const,
-  period: (tenantId: string, { companyId, book, period }: ISirePeriodPath) =>
-    [...sireKeys.company(tenantId, companyId), book, period] as const,
-  list: (tenantId: string, companyId: string) =>
-    [...sireKeys.company(tenantId, companyId), "list"] as const,
+  company: (domain: string, companyId: string) =>
+    [...sireKeys.all(), domain, companyId] as const,
+  period: (domain: string, { companyId, book, period }: ISirePeriodPath) =>
+    [...sireKeys.company(domain, companyId), book, period] as const,
+  list: (domain: string, companyId: string) =>
+    [...sireKeys.company(domain, companyId), "list"] as const,
 
   listQuery: (
-    tenantId: string,
+    domain: string,
     companyId: string,
     params: ISirePeriodListParams,
-  ) => [...sireKeys.list(tenantId, companyId), params] as const,
+  ) => [...sireKeys.list(domain, companyId), params] as const,
 };
 
 type SirePeriodListOptions = Omit<
@@ -128,12 +128,12 @@ type SirePeriodListOptions = Omit<
  * without their reconciliation (read a period for it).
  */
 export const sirePeriodsListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   params: ISirePeriodListParams;
   options?: SirePeriodListOptions;
@@ -141,11 +141,11 @@ export const sirePeriodsListQueryOptions = ({
   queryOptions<PageSirePeriodSummary, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: sireKeys.listQuery(tenantId, companyId, params),
+    queryKey: sireKeys.listQuery(domain, companyId, params),
     queryFn: async () =>
       (
         await listSirePeriods({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           query: params,
           throwOnError: true,
         })
@@ -161,9 +161,9 @@ export const useSirePeriodsListQuery = ({
   params: ISirePeriodListParams;
   options?: SirePeriodListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery(
-    sirePeriodsListQueryOptions({ tenantId, companyId, params, options }),
+    sirePeriodsListQueryOptions({ domain, companyId, params, options }),
   );
 };
 
@@ -177,21 +177,21 @@ type SirePeriodOptions = Omit<
  * shows as "not requested"; `GET …/sire` lists the requested ones.
  */
 export const sirePeriodQueryOptions = ({
-  tenantId,
+  domain,
   path,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   path: ISirePeriodPath;
   options?: SirePeriodOptions;
 }) =>
   queryOptions<SirePeriodView, XhandlerAxiosError>({
     ...options,
-    queryKey: sireKeys.period(tenantId, path),
+    queryKey: sireKeys.period(domain, path),
     queryFn: async () =>
       (
         await getSirePeriod({
-          path: { tenantId, ...path },
+          path: { domain, ...path },
           throwOnError: true,
         })
       ).data,
@@ -204,23 +204,23 @@ export const useSirePeriodQuery = ({
   path: ISirePeriodPath;
   options?: SirePeriodOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
-    ...sirePeriodQueryOptions({ tenantId, path, options }),
-    enabled: !!tenantId && isSireBook(path.book) && isSirePeriod(path.period),
+    ...sirePeriodQueryOptions({ domain, path, options }),
+    enabled: !!domain && isSireBook(path.book) && isSirePeriod(path.period),
   });
 };
 
 /** Both writes answer `202` with the period; a job carries on, so the job lists change too. */
 const useSireWriteSuccess = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return async (data: SirePeriodView, path: ISirePeriodPath) => {
-    queryClient.setQueryData(sireKeys.period(tenantId, path), data);
+    queryClient.setQueryData(sireKeys.period(domain, path), data);
     void queryClient.invalidateQueries({
-      queryKey: sireKeys.list(tenantId, path.companyId),
+      queryKey: sireKeys.list(domain, path.companyId),
     });
-    void queryClient.invalidateQueries({ queryKey: jobKeys.list(tenantId) });
+    void queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
   };
 };
 
@@ -232,13 +232,13 @@ export const useRequestSireProposalMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const onWrite = useSireWriteSuccess();
   return useMutation<SirePeriodView, XhandlerAxiosError, ISirePeriodPath>({
     mutationFn: async (path) =>
       (
         await requestSireProposal({
-          path: { tenantId, ...path },
+          path: { domain, ...path },
           throwOnError: true,
         })
       ).data,
@@ -262,14 +262,14 @@ export const useReplaceSireProposalMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const onWrite = useSireWriteSuccess();
   return useMutation<SirePeriodView, XhandlerAxiosError, ISireReplaceVariables>(
     {
       mutationFn: async ({ body, ...path }) =>
         (
           await replaceSireProposal({
-            path: { tenantId, ...path },
+            path: { domain, ...path },
             body,
             throwOnError: true,
           })
@@ -292,13 +292,13 @@ export interface ISireFileVariables extends ISirePeriodPath {
 export const useDownloadSireFileMutation = (
   options?: IMutationCallbacks<void, ISireFileVariables, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useMutation<void, XhandlerAxiosError, ISireFileVariables>({
     mutationFn: (variables) =>
       downloadFile({
         request: () =>
           downloadSireFile({
-            path: { tenantId, ...variables },
+            path: { domain, ...variables },
             throwOnError: true,
           }),
         fallbackName: `sire-${variables.book}-${variables.period}-${variables.kind}.zip`,

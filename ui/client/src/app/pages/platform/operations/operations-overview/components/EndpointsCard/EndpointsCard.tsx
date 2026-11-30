@@ -163,8 +163,8 @@ export const EndpointsCard: React.FC = () => {
           }
           body={
             pauseTarget.paused
-              ? `Se reanudan los envíos de todas las organizaciones a ${pauseLabel}.`
-              : `Ninguna organización enviará a ${pauseLabel} hasta que lo reanudes; sus comprobantes esperan.`
+              ? `Se reanudan los envíos de todos los dominios a ${pauseLabel}.`
+              : `Ningún dominio enviará a ${pauseLabel} hasta que lo reanudes; sus comprobantes esperan.`
           }
           confirmLabel={
             pauseTarget.paused ? "Reanudar envíos" : "Pausar envíos"

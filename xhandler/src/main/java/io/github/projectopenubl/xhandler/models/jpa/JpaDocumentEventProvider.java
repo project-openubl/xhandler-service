@@ -77,7 +77,7 @@ public class JpaDocumentEventProvider implements DocumentEventProvider {
     public DocumentEventModel addDocumentEvent(DocumentModel document, Integer code, String message, String actor, String correlationId) {
         return addDocumentEvent(io.github.projectopenubl.xhandler.utils.Ids.newId(), event -> {
             event.setAt(java.time.Instant.now());
-            event.setTenantId(document.getTenantId());
+            event.setDomainId(document.getDomainId());
             event.setDocumentId(document.getId());
             event.setStatus(document.getStatus());
             event.setCode(code);

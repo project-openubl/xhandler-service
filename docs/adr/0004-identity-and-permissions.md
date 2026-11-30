@@ -1,6 +1,6 @@
 ---
 name: identity-and-permissions
-description: Users live only in Keycloak (OIDC, one realm); searchpe's basic-auth user management is dropped; actions the user can't run are disabled with a tooltip, from searchpe's whoami permissions and the user's role in each xhandler tenant.
+description: Users live only in Keycloak (OIDC, one realm); searchpe's basic-auth user management is dropped; actions the user can't run are disabled with a tooltip, from searchpe's whoami permissions and the user's role in each xhandler domain.
 status: Accepted
 ---
 
@@ -12,7 +12,7 @@ Both backends trust one Keycloak realm. searchpe's old UI also managed its own b
 (a Users page: create, edit, delete, passwords) and a profile form that renamed them; with OIDC
 those users and forms have no meaning. Permissions differ per backend: searchpe grants `search`,
 `version:write` and `admin:app` (realm roles, reported by `whoami`); xhandler grants a role per
-tenant membership (owner, admin, operator, viewer).
+domain membership (owner, admin, operator, viewer).
 
 ## Rules
 
@@ -21,7 +21,7 @@ tenant membership (owner, admin, operator, viewer).
 - [ ] There is no user management in the UI: searchpe's Users page is gone, and name, email,
       password and two-factor settings change in Keycloak's account console, linked from
       **Mi perfil**.
-- [ ] **Mi perfil** shows who the user is, their searchpe permissions and their tenants with
+- [ ] **Mi perfil** shows who the user is, their searchpe permissions and their domains with
       their role.
 - [ ] Buttons and menu actions the user can't run stay visible, disabled, with a tooltip naming
       the permission or role they need. Small inline controls may be omitted instead.

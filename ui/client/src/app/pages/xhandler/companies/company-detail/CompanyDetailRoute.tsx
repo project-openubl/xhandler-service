@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { CompanyDetail } from "./CompanyDetail";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/empresas/$companyId",
+  "/_authenticated/dominios/$domain/empresas/$companyId",
 );
 
 export const CompanyDetailRoute: React.FC = () => {

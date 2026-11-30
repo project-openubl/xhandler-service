@@ -16,7 +16,7 @@ public class SeriesEntity extends PanacheEntityBase {
     @Id
     private UUID id;
 
-    private UUID tenantId;
+    private UUID domainId;
     private UUID companyId;
     private String sunatEnv;
     /** SUNAT catalog 01 code: 01 factura, 03 boleta, 07 nota de crédito, ... */
@@ -40,12 +40,12 @@ public class SeriesEntity extends PanacheEntityBase {
         this.id = id;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public UUID getCompanyId() {

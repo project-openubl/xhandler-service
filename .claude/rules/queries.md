@@ -10,8 +10,8 @@ live in.
 
 ## Files
 
-One module per domain and backend: `queries/xhandler/<family>.ts` (`tenants`, `companies`,
-`jobs`, `status`, …), `queries/xhandler-admin/<family>.ts` (the admin API: `tenants`, `pse`,
+One module per resource family and backend: `queries/xhandler/<family>.ts` (`domains`, `companies`,
+`jobs`, `status`, …), `queries/xhandler-admin/<family>.ts` (the admin API: `domains`, `pse`,
 …) and `queries/searchpe/<family>.ts` (`contribuyentes`, `versions`, `whoami`, `health`).
 Shared types and helpers live in `queries/utils/`; the `QueryClient` in `queries/config.ts`. A module never imports the other backend's modules, except to invalidate
 what its write changes.
@@ -24,7 +24,7 @@ Query functions call the generated SDK function with `throwOnError: true` and re
 queryFn: async () =>
   (
     await listJobs({
-      path: { tenantId },
+      path: { domain },
       query: params,
       throwOnError: true,
     })
@@ -43,11 +43,11 @@ inline-typed object**, even for a single field:
 
 ```ts
 export const jobsListQueryOptions = ({
-  tenantId,
+  domain,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   params: IJobListParams;
   options?: JobListOptions;
 }) => queryOptions<PageJobView, XhandlerAxiosError>({/* key, fn */});
@@ -59,31 +59,31 @@ export const useJobsListQuery = ({
   params: IJobListParams;
   options?: JobListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(jobsListQueryOptions({ tenantId, params, options }));
+  const domain = useSelectedDomain();
+  return useQuery(jobsListQueryOptions({ domain, params, options }));
 };
 ```
 
 - **`params`** — list/filter params, always required, typed from the generated data type
   (`type IJobListParams = ListParams<ListJobsData>`). `ListParams` makes
   `limit` required.
-- **`tenantId`** — passed explicitly to the pure `*QueryOptions`; the **hook** injects it with
-  `useSelectedTenantId()`, so callers never pass it. Route loaders pass it from their params.
+- **`domain`** (the domain's name, as in the paths) — passed explicitly to the pure
+  `*QueryOptions`; the **hook** injects it with `useSelectedDomain()`, so callers never pass it. Route loaders pass it from their params.
 - **ids** — a query for one resource takes the ids of its path (`companyId`, `numeroDocumento`),
   never a URL.
 - **`options`** — optional, typed
   `Omit<UseQueryOptions<T, TError>, "queryKey" | "queryFn">`, **spread first** so the factory's
   `queryKey`/`queryFn` win.
 
-Key factories (`jobKeys.listQuery(tenantId, params)`, `companyKeys.detail(tenantId, id)`) and
+Key factories (`jobKeys.listQuery(domain, params)`, `companyKeys.detail(domain, id)`) and
 `use*Mutation` call signatures **stay positional**.
 
 ## Keys
 
 - Each family exports a `*QueryKey` constant and a `*Keys` factory mirroring the REST path,
   identifying segments before params, so a prefix invalidates every variant:
-  `[...companyKeys.all(), tenantId, "list", params]`.
-- Tenant-scoped keys include the tenant, so switching tenants never shows another tenant's
+  `[...companyKeys.all(), domain, "list", params]`.
+- Domain-scoped keys include the domain, so switching domains never shows another domain's
   cache.
 
 ## One generic query per list endpoint
@@ -118,14 +118,14 @@ on a non-recoverable condition.
 Pass/fail rubric for `/eval`. Check changed `queries/` files.
 
 - [ ] The module sits in `queries/xhandler/`, `queries/xhandler-admin/` (the admin API) or
-      `queries/searchpe/` by backend, one per domain.
+      `queries/searchpe/` by backend, one per resource family.
 - [ ] Documented endpoints are called through the generated SDK with `throwOnError: true`;
       public pages pass `xhandlerPublicClient`; any raw call has a comment saying why.
 - [ ] Every `*QueryOptions` factory and `use*Query` / `use*Queries` hook takes **exactly one
       inline-typed object arg**; key factories and `use*Mutation` stay positional.
 - [ ] List `params` are required and derive from the generated data type via `ListParams`.
-- [ ] `tenantId` is explicit in `*QueryOptions` and injected by the hook via
-      `useSelectedTenantId()`; tenant-scoped keys include it.
+- [ ] `domain` is explicit in `*QueryOptions` and injected by the hook via
+      `useSelectedDomain()`; domain-scoped keys include it.
 - [ ] `options` is typed `Omit<UseQueryOptions<T, TError>, "queryKey" | "queryFn">` and spread
       first.
 - [ ] One generic query per list endpoint; polling/`enabled` through `options`.

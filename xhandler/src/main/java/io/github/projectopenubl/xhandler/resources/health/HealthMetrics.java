@@ -10,7 +10,7 @@ import java.util.List;
 
 /**
  * Gauges for the SLO alerts (DESIGN.md §18): documents that need a person (production, not held,
- * active tenants: exception in the last day, unknown for over an hour, past their SUNAT deadline),
+ * active domains: exception in the last day, unknown for over an hour, past their SUNAT deadline),
  * documents waiting for SUNAT and the backlog of ready jobs. The {@code ops.snapshot} job computes
  * them once every 30 seconds for the whole cluster; every pod's gauges read that small table on
  * scrape (NaN when the database doesn't answer or the snapshot is older than 5 minutes).

@@ -1,8 +1,8 @@
 package io.github.projectopenubl.xhandler.managers;
 
 import io.github.projectopenubl.xhandler.representations.idm.VoidRequestRepresentation;
-import io.github.projectopenubl.xhandler.models.TenantModel;
-import io.github.projectopenubl.xhandler.models.TenantProvider;
+import io.github.projectopenubl.xhandler.models.DomainModel;
+import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.DocumentEventProvider;
 import io.github.projectopenubl.xhandler.models.DocumentProvider;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
@@ -13,8 +13,8 @@ import io.github.projectopenubl.xhandler.utils.Deadlines;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
@@ -36,7 +36,7 @@ import java.util.UUID;
 @ApplicationScoped
 public class VoidingManager {
 
-    private final TenantProvider tenantProvider;
+    private final DomainProvider domainProvider;
 
     private final DocumentProvider documentProvider;
 
@@ -45,14 +45,14 @@ public class VoidingManager {
     private final CompanyProvider companyProvider;
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final SummaryManager summaries;
     private final AuditManager auditor;
     private final Event<DocumentStatusChanged> statusChanged;
 
-    public VoidingManager(TenantAccess access, SummaryManager summaries, AuditManager auditor,
-            Event<DocumentStatusChanged> statusChanged, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentProvider documentProvider, TenantProvider tenantProvider) {
-        this.tenantProvider = tenantProvider;
+    public VoidingManager(DomainAccess access, SummaryManager summaries, AuditManager auditor,
+            Event<DocumentStatusChanged> statusChanged, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentProvider documentProvider, DomainProvider domainProvider) {
+        this.domainProvider = domainProvider;
         this.documentProvider = documentProvider;
         this.documentEventProvider = documentEventProvider;
         this.companyProvider = companyProvider;
@@ -66,9 +66,9 @@ public class VoidingManager {
      * Cancels a void whose RA/RC/RR is stuck in exception (not in flight): the original goes back to
      * its previous status. A rejected voiding does this by itself.
      */
-    public DocumentModel cancelVoid(UUID tenantId, UUID documentId) {
+    public DocumentModel cancelVoid(UUID domainId, UUID documentId) {
         return QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+            DomainScope scope = access.enter(domainId, Role.OPERATOR);
             DocumentModel original = documentProvider.getDocumentForUpdate(documentId).orElse(null);
             if (original == null) {
                 throw ApiException.notFound();
@@ -90,26 +90,26 @@ public class VoidingManager {
     }
 
     /** Creates the RA/RC/RR and moves the original to voiding. Returns the voiding document. */
-    public DocumentModel voidDocument(UUID tenantId, UUID documentId, VoidRequestRepresentation request, String correlationId) {
-        return QuarkusTransaction.requiringNew().call(() -> voidInTransaction(tenantId, documentId, request, correlationId, false));
+    public DocumentModel voidDocument(UUID domainId, UUID documentId, VoidRequestRepresentation request, String correlationId) {
+        return QuarkusTransaction.requiringNew().call(() -> voidInTransaction(domainId, documentId, request, correlationId, false));
     }
 
     /** The same, for an already-authenticated adapter client (Nubefact-compatible API). */
-    public DocumentModel voidDocumentAsPlatform(UUID tenantId, UUID documentId, VoidRequestRepresentation request, String correlationId) {
-        return QuarkusTransaction.requiringNew().call(() -> voidInTransaction(tenantId, documentId, request, correlationId, true));
+    public DocumentModel voidDocumentAsPlatform(UUID domainId, UUID documentId, VoidRequestRepresentation request, String correlationId) {
+        return QuarkusTransaction.requiringNew().call(() -> voidInTransaction(domainId, documentId, request, correlationId, true));
     }
 
-    private DocumentModel voidInTransaction(UUID tenantId, UUID documentId, VoidRequestRepresentation request, String correlationId, boolean platform) {
-        TenantScope scope = platform ? access.enterAsPlatform(tenantId) : access.enter(tenantId, Role.OPERATOR);
+    private DocumentModel voidInTransaction(UUID domainId, UUID documentId, VoidRequestRepresentation request, String correlationId, boolean platform) {
+        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId, Role.OPERATOR);
         DocumentModel original = documentProvider.getDocument(documentId).orElse(null);
         if (original == null) {
             throw ApiException.notFound();
         }
         // Lock order (§10.8 rule 4): company → daily counter → documents
         CompanyModel company = companyProvider.getCompanyForShare(original.getCompanyId()).orElse(null);
-        TenantModel tenant = tenantProvider.getTenant(tenantId).orElse(null);
-        if (tenant != null && "exited".equals(tenant.getStatus())) {
-            throw ApiException.conflict("tenant_exited", "La organización dejó la plataforma: no puede anular comprobantes.");
+        DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
+        if (domain != null && "exited".equals(domain.getStatus())) {
+            throw ApiException.conflict("domain_exited", "El dominio dejó la plataforma: no puede anular comprobantes.");
         }
         check(original, request);
         String motivo = request.motivo().strip();

@@ -36,7 +36,7 @@ public class DirectConnections {
         Connection connection = DriverManager.getConnection(url, properties);
         connection.setAutoCommit(true);
         try (Statement statement = connection.createStatement()) {
-            // Same rights as pooled connections (TenantRlsInterceptor)
+            // Same rights as pooled connections (DomainRlsInterceptor)
             statement.execute("SET ROLE xhandler_app");
             // The server must notice a dead worker quickly too: its session holds the job locks,
             // and recovery can't take them until PostgreSQL closes it (§10.4)

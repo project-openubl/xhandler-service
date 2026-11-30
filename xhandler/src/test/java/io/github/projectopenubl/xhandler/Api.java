@@ -8,6 +8,7 @@ import io.restassured.specification.RequestSpecification;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ThreadLocalRandom;
 import org.eclipse.microprofile.config.ConfigProvider;
 
@@ -15,6 +16,8 @@ import org.eclipse.microprofile.config.ConfigProvider;
 public final class Api {
 
     private static final KeycloakTestClient KEYCLOAK = new KeycloakTestClient();
+
+    private static final Map<UUID, String> NAMES = new ConcurrentHashMap<>();
 
     private Api() {}
 
@@ -36,15 +39,46 @@ public final class Api {
         return given().auth().oauth2(token).contentType("application/json");
     }
 
-    /** The user's first tenant, created on first use. */
-    public static UUID tenantOf(String user) {
-        List<String> ids = as(user).get("/api/v1/tenants").then().statusCode(200).extract().path("id");
-        if (!ids.isEmpty()) {
-            return UUID.fromString(ids.get(0));
+    /** The user's first domain, created on first use. */
+    public static UUID domainOf(String user) {
+        List<Map<String, String>> domains = as(user).get("/api/v1/domains").then().statusCode(200).extract().path("$");
+        domains.forEach(d -> NAMES.put(UUID.fromString(d.get("id")), d.get("name")));
+        if (!domains.isEmpty()) {
+            return UUID.fromString(domains.get(0).get("id"));
         }
-        String id = as(user).body(Map.of("name", "Cuenta de " + user)).post("/api/v1/tenants")
+        return createDomain(user, "Dominio de " + user);
+    }
+
+    /** A new domain with a random name, owned by {@code user}. */
+    public static UUID createDomain(String user, String description) {
+        String name = randomDomainName();
+        String id = as(user).body(Map.of("name", name, "description", description)).post("/api/v1/domains")
                 .then().statusCode(201).extract().path("id");
-        return UUID.fromString(id);
+        UUID domainId = UUID.fromString(id);
+        NAMES.put(domainId, name);
+        return domainId;
+    }
+
+    /** A valid domain name no other run uses (the database outlives test runs). */
+    public static String randomDomainName() {
+        return "d-" + UUID.randomUUID();
+    }
+
+    /**
+     * The name (path segment) of a domain created or listed through these helpers. API paths name
+     * domains; the tests keep ids, which the database and row-level security use.
+     */
+    public static String nameOf(UUID domainId) {
+        String name = NAMES.get(domainId);
+        if (name == null) {
+            throw new IllegalStateException("unknown domain " + domainId + ": create it through Api");
+        }
+        return name;
+    }
+
+    /** Records the name of a domain a test created or renamed itself. */
+    public static void named(UUID domainId, String name) {
+        NAMES.put(domainId, name);
     }
 
     /** A random RUC that won't collide between tests (RUCs are unique on the platform). */
@@ -52,9 +86,9 @@ public final class Api {
         return "20" + String.format("%09d", ThreadLocalRandom.current().nextInt(1_000_000_000));
     }
 
-    public static UUID createCompany(String user, UUID tenantId, String ruc) {
+    public static UUID createCompany(String user, UUID domainId, String ruc) {
         Response response = as(user).body(Map.of("ruc", ruc, "razon_social", "Empresa " + ruc))
-                .post("/api/v1/tenants/" + tenantId + "/companies");
+                .post("/api/v1/domains/" + nameOf(domainId) + "/companies");
         response.then().statusCode(201);
         return UUID.fromString(response.path("id"));
     }

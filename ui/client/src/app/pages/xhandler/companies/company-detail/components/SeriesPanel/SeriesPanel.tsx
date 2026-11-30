@@ -18,8 +18,8 @@ import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { GatedButton } from "@app/components/GatedButton";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { TableEmptyState } from "@app/components/TableEmptyState";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useTenantRole } from "@app/hooks/useTenantRole";
 import {
   useSeriesListQuery,
   useSeriesUpdateMutation,
@@ -44,7 +44,7 @@ export const SeriesPanel: React.FC<ISeriesPanelProps> = ({
   companyId,
   sunatEnv,
 }) => {
-  const { disabledProps } = useTenantRole();
+  const { disabledProps } = useDomainRole();
   const { addNotification } = useNotifications();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<SeriesView | null>(null);

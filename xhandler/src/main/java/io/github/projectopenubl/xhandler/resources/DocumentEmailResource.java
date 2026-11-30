@@ -15,8 +15,8 @@ import io.github.projectopenubl.xhandler.models.JobModel;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.security.Actor;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.event.Observes;
 import io.github.projectopenubl.xhandler.models.EmailProvider;
 import jakarta.transaction.Transactional;
@@ -34,7 +34,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Emailing documents to buyers (DESIGN.md §11.6): on request (202 + job), or when SUNAT accepts. */
-@Path("/api/v1/tenants/{tenantId}/documents/{documentId}/email")
+@Path("/api/v1/domains/{domain}/documents/{documentId}/email")
 public class DocumentEmailResource {
 
     private final DocumentProvider documentProvider;
@@ -45,12 +45,12 @@ public class DocumentEmailResource {
 
     static final String EMAIL = "[^@\\s<>\"]+@[^@\\s<>\"]+\\.[A-Za-z]{2,}";
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final Jobs jobs;
     private final AuditManager auditor;
     private final EmailProvider emailProvider;
 
-    public DocumentEmailResource(TenantAccess access, Jobs jobs, AuditManager auditor, EmailProvider emailProvider,
+    public DocumentEmailResource(DomainAccess access, Jobs jobs, AuditManager auditor, EmailProvider emailProvider,
             CompanyProvider companyProvider, DocumentProvider documentProvider) {
         this.documentProvider = documentProvider;
         this.companyProvider = companyProvider;
@@ -65,8 +65,9 @@ public class DocumentEmailResource {
     @Operation(operationId = "emailDocument")
     @POST
     @Transactional
-    public Response send(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId, @Valid EmailRequestRepresentation request) {
-        TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+    public Response send(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId, @Valid EmailRequestRepresentation request) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.OPERATOR);
         DocumentModel doc = documentProvider.getDocument(documentId).orElse(null);
         if (doc == null) {
             throw ApiException.notFound();
@@ -108,7 +109,7 @@ public class DocumentEmailResource {
         if (company == null || !company.isEmailOnAccept()) {
             return;
         }
-        jobs.enqueue(new TenantScope(doc.getTenantId(), Actor.PLATFORM, Role.PLATFORM), DocumentEmailJob.NAME, 3,
+        jobs.enqueue(new DomainScope(doc.getDomainId(), Actor.PLATFORM, Role.PLATFORM), DocumentEmailJob.NAME, 3,
                 Map.of("document_id", doc.getId().toString(), "to_customer", true, "to", List.of(), "cc", List.of(), "include_cdr", false),
                 List.of(), change.correlationId());
     }

@@ -14,7 +14,7 @@ import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Sends email (DESIGN.md §11.6, §26.5): through the platform sender (SPF/DKIM/DMARC on the platform
- * domain), or through a tenant's own SMTP server. Never called inside a transaction.
+ * domain), or through a domain's own SMTP server. Never called inside a transaction.
  */
 @ApplicationScoped
 public class EmailSender {
@@ -25,7 +25,7 @@ public class EmailSender {
 
     public record Attachment(String name, String contentType, byte[] content) {}
 
-    /** A tenant's SMTP server (credential kind smtp). */
+    /** A domain's SMTP server (credential kind smtp). */
     public record Smtp(String host, int port, String username, String password, String from, boolean startTls) {}
 
     private final Mailer mailer;
@@ -55,7 +55,7 @@ public class EmailSender {
         mailer.send(mail);
     }
 
-    public void sendTenantSmtp(Smtp smtp, Message message) {
+    public void sendDomainSmtp(Smtp smtp, Message message) {
         MailConfig config = new MailConfig()
                 .setHostname(smtp.host())
                 .setPort(smtp.port())

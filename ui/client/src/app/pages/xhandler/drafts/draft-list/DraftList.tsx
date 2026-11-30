@@ -23,16 +23,16 @@ import { ClearFiltersButton } from "@app/components/ClearFiltersButton";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { SingleSelectFilter } from "@app/components/SingleSelectFilter";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   DRAFT_STATUSES,
   useDraftDeleteMutation,
@@ -58,12 +58,12 @@ const STATUS_OPTIONS = DRAFT_STATUSES.map((status) => ({
 const formatTime = (value: string | undefined): string =>
   value ? dayjs(value).format(RENDER_DATETIME_FORMAT) : "-";
 
-/** Manual issuing (DESIGN.md §11.10): the tenant's drafts, the newest first. */
+/** Manual issuing (DESIGN.md §11.10): the domain's drafts, the newest first. */
 export const DraftList: React.FC = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DraftView | null>(null);
 
@@ -102,8 +102,8 @@ export const DraftList: React.FC = () => {
   const open = (draft: DraftView) =>
     draft.id &&
     navigate({
-      to: "/organizaciones/$tenantId/borradores/$draftId",
-      params: { tenantId, draftId: draft.id },
+      to: "/dominios/$domain/borradores/$draftId",
+      params: { domain, draftId: draft.id },
     });
 
   const actionsFor = (draft: DraftView): IAction[] => [
@@ -138,8 +138,8 @@ export const DraftList: React.FC = () => {
       {
         cell: draft.id ? (
           <Link
-            to="/organizaciones/$tenantId/borradores/$draftId"
-            params={{ tenantId, draftId: draft.id }}
+            to="/dominios/$domain/borradores/$draftId"
+            params={{ domain, draftId: draft.id }}
           >
             {draftTypeLabel(draft)}
           </Link>
@@ -196,7 +196,7 @@ export const DraftList: React.FC = () => {
   return (
     <>
       <DocumentTitle title="Emisión manual" />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Content component={ContentVariants.h1}>Emisión manual</Content>
         <Content component={ContentVariants.p}>

@@ -9,7 +9,7 @@ import java.util.UUID;
 
 /**
  * Register reports (DESIGN.md §11.9) and the rows they're built from; every method joins the
- * caller's transaction, which entered the tenant.
+ * caller's transaction, which entered the domain.
  */
 public interface ReportProvider {
 
@@ -30,7 +30,7 @@ public interface ReportProvider {
     record PurchaseRow(LocalDate fecha, String tipo, String serie, long numero, String supplierRuc, String supplierName, String moneda,
             String amounts, BigDecimal total, String affectedSerieNumero, String affectedTipo, BigDecimal tipoCambio) {}
 
-    void addReport(UUID id, UUID tenantId, UUID companyId, String sunatEnv, String register, String format, String period, String requestedBy);
+    void addReport(UUID id, UUID domainId, UUID companyId, String sunatEnv, String register, String format, String period, String requestedBy);
 
     void setReportJob(UUID id, UUID jobId);
 

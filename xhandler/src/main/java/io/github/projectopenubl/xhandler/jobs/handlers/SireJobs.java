@@ -5,7 +5,7 @@ import io.github.projectopenubl.xhandler.managers.SireManager;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.managers.NotificationManager;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.SireProvider;
@@ -39,7 +39,7 @@ public final class SireJobs {
 
         @Override
         public Map<String, Object> run(JobContext context) {
-            sire.requestProposal(context.tenantId(), context.uuidArg("sire_period_id"));
+            sire.requestProposal(context.domainId(), context.uuidArg("sire_period_id"));
             return Map.of();
         }
     }
@@ -61,12 +61,12 @@ public final class SireJobs {
 
         @Override
         public Map<String, Object> run(JobContext context) {
-            sire.replace(context.tenantId(), context.uuidArg("sire_period_id"));
+            sire.replace(context.domainId(), context.uuidArg("sire_period_id"));
             return Map.of();
         }
     }
 
-    /** Follows SUNAT's tickets of every tenant (scheduled). */
+    /** Follows SUNAT's tickets of every domain (scheduled). */
     @ApplicationScoped
     public static class Poll implements JobHandler {
         private final SireManager sire;
@@ -84,12 +84,12 @@ public final class SireJobs {
 
         @Override
         public Map<String, Object> run(JobContext context) {
-            record Due(UUID tenant, UUID id) {}
+            record Due(UUID domain, UUID id) {}
             List<Due> due = QuarkusTransaction.requiringNew().call(() -> sireProvider.getPeriodsToPoll().stream()
-                    .map(r -> new Due(r.tenantId(), r.periodId())).toList());
+                    .map(r -> new Due(r.domainId(), r.periodId())).toList());
             for (Due d : due) {
                 try {
-                    sire.poll(d.tenant(), d.id());
+                    sire.poll(d.domain(), d.id());
                 } catch (RuntimeException e) {
                     // One period's failure doesn't stop the rest
                     LOG.warnf("SIRE poll of %s failed: %s", d.id(), e.toString());
@@ -106,10 +106,10 @@ public final class SireJobs {
     @ApplicationScoped
     public static class Deadlines implements JobHandler {
         private final SireProvider sireProvider;
-        private final TenantAccess access;
+        private final DomainAccess access;
         private final NotificationManager notifications;
 
-        public Deadlines(SireProvider sireProvider, TenantAccess access, NotificationManager notifications) {
+        public Deadlines(SireProvider sireProvider, DomainAccess access, NotificationManager notifications) {
             this.sireProvider = sireProvider;
             this.access = access;
             this.notifications = notifications;
@@ -122,19 +122,19 @@ public final class SireJobs {
 
         @Override
         public Map<String, Object> run(JobContext context) {
-            record Due(UUID tenant, UUID company, String ruc, String period, LocalDate dueDate) {}
+            record Due(UUID domain, UUID company, String ruc, String period, LocalDate dueDate) {}
             List<Due> due = QuarkusTransaction.requiringNew().call(() -> sireProvider.getDeadlinesDue().stream()
-                    .map(r -> new Due(r.tenantId(), r.companyId(), r.ruc(), r.period(), r.dueDate())).toList());
+                    .map(r -> new Due(r.domainId(), r.companyId(), r.ruc(), r.period(), r.dueDate())).toList());
             int notified = 0;
             for (Due d : due) {
                 boolean sent = QuarkusTransaction.requiringNew().call(() -> {
-                    access.enterAsPlatform(d.tenant());
+                    access.enterAsPlatform(d.domain());
                     String title = "SIRE: registro de ventas " + d.period() + " de " + d.ruc() + " vence el " + d.dueDate();
-                    int first = sireProvider.addDeadlineNotice(d.tenant(), d.company(), d.period());
+                    int first = sireProvider.addDeadlineNotice(d.domain(), d.company(), d.period());
                     if (first == 0) {
                         return false;
                     }
-                    notifications.publish(d.tenant(), "sire.deadline", title,
+                    notifications.publish(d.domain(), "sire.deadline", title,
                             "SUNAT aún no tiene aceptado el registro de ventas (RVIE) del periodo " + d.period()
                                     + ". Revise la propuesta y envíe el registro antes del vencimiento.", null);
                     return true;

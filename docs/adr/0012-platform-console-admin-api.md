@@ -8,7 +8,7 @@ status: Accepted
 
 ## Context
 
-Platform operations (PSE authorizations and the PSE pool, the SIRE calendar, holds per tenant,
+Platform operations (PSE authorizations and the PSE pool, the SIRE calendar, holds per domain,
 company and SUNAT endpoint, data-protection holds) live in the admin API, `/api/admin/v1`, which
 only the realm role `platform-admin` may call. DESIGN.md §15 and §26.2 keep it out of the public OpenAPI document
 and the SDKs, and operators called it with `curl` from the runbooks; the UI had no screen for
@@ -24,12 +24,12 @@ document and the SDKs are unchanged.
       navigation hides it from everyone else, and its pages show the unauthorized state when
       opened by someone without the role (ADR 0004). The rest of the app looks the same for
       platform admins.
-- [ ] Its pages carry what they act on in the address (`/plataforma/organizaciones/<tenant>`), like
-      tenant pages (ADR 0002).
-- [ ] It reads tenants as the platform sees them (name, status, holds, number of companies);
-      it never shows a tenant's documents. Listing a tenant's companies is audited, and the
+- [ ] Its pages carry what they act on in the address (`/plataforma/dominios/<name>`), like
+      domain pages (ADR 0002).
+- [ ] It reads domains as the platform sees them (name, status, holds, number of companies);
+      it never shows a domain's documents. Listing a domain's companies is audited, and the
       screen says so.
-- [ ] Destructive or wide actions (holding a tenant, a company or a SUNAT endpoint, key rotation,
+- [ ] Destructive or wide actions (holding a domain, a company or a SUNAT endpoint, key rotation,
       purging jobs) ask for confirmation naming what they affect.
 - [ ] Passwords the API shows once are shown once, with a copy
       button and a warning that they can't be seen again; secrets sent to the API (SOL

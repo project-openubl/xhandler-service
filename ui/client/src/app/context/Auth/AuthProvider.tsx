@@ -6,7 +6,7 @@ import {
 } from "react-oidc-context";
 
 import { currentPageState, oidcSignoutArgs, userManager } from "@app/oidc";
-import { useLastTenantStore } from "@app/stores/useLastTenantStore";
+import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { realmRolesOf } from "@app/utils/realmRoles";
 
 import { AuthContext, type IAuthContext } from "./AuthContext";
@@ -54,7 +54,7 @@ const OidcAuthBridge: React.FC<IOidcAuthBridgeProps> = ({ children }) => {
 
   // Keycloak sends the user back to the public "Sesión cerrada" page, which starts no login.
   const logout = useCallback(async () => {
-    useLastTenantStore.getState().reset();
+    useLastDomainStore.getState().reset();
     await auth.signoutRedirect(oidcSignoutArgs);
   }, [auth]);
 

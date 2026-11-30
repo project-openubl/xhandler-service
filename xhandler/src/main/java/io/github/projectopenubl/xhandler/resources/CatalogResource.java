@@ -9,7 +9,7 @@ import io.github.projectopenubl.xhandler.utils.Constraints;
 import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.models.CatalogProvider;
 import jakarta.persistence.PersistenceException;
 import jakarta.transaction.Transactional;
@@ -35,7 +35,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * kind has its required fields and natural key (a customer by its document, a product by its code,
  * a vehicle by its plate). Soft-deleted, sync-ready (§7.2).
  */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}/catalogs/{kind}")
+@Path("/api/v1/domains/{domain}/companies/{companyId}/catalogs/{kind}")
 public class CatalogResource {
 
     private final CompanyManager companyManager;
@@ -56,12 +56,12 @@ public class CatalogResource {
             "driver", List.of("tipo_documento_identidad", "numero_documento_identidad"),
             "address", List.of());
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final CatalogProvider catalogProvider;
     private final ObjectMapper json;
     private final io.github.projectopenubl.xhandler.managers.AuditManager auditor;
 
-    public CatalogResource(TenantAccess access, CatalogProvider catalogProvider, ObjectMapper json, io.github.projectopenubl.xhandler.managers.AuditManager auditor, CompanyManager companyManager) {
+    public CatalogResource(DomainAccess access, CatalogProvider catalogProvider, ObjectMapper json, io.github.projectopenubl.xhandler.managers.AuditManager auditor, CompanyManager companyManager) {
         this.companyManager = companyManager;
         this.auditor = auditor;
         this.access = access;
@@ -72,9 +72,10 @@ public class CatalogResource {
     @Operation(operationId = "listCatalogEntries")
     @GET
     @Transactional
-    public PageRepresentation<EntryRepresentation> list(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
+    public PageRepresentation<EntryRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             @QueryParam("q") String q, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        var scope = access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        var scope = access.enter(domainId, Role.VIEWER);
         check(kind);
         companyManager.getCompany(companyId);
         auditPersonalData(scope, kind, companyId, "list");
@@ -88,9 +89,10 @@ public class CatalogResource {
     @GET
     @Path("/{id}")
     @Transactional
-    public EntryRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
+    public EntryRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             @PathParam("id") UUID id) {
-        var scope = access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        var scope = access.enter(domainId, Role.VIEWER);
         check(kind);
         EntryRepresentation entry = find(companyId, kind, id);
         auditPersonalData(scope, kind, companyId, id.toString());
@@ -102,24 +104,26 @@ public class CatalogResource {
     @Operation(operationId = "createCatalogEntry")
     @POST
     @Transactional
-    public Response create(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
+    public Response create(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             ObjectNode data) {
-        access.enter(tenantId, Role.OPERATOR);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.OPERATOR);
         check(kind);
         var company = companyManager.getCompany(companyId);
-        return Response.status(201).entity(upsert(company.getTenantId(), companyId, kind, data, null)).build();
+        return Response.status(201).entity(upsert(company.getDomainId(), companyId, kind, data, null)).build();
     }
 
     @Operation(operationId = "updateCatalogEntry")
     @PUT
     @Path("/{id}")
     @Transactional
-    public EntryRepresentation update(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
+    public EntryRepresentation update(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             @PathParam("id") UUID id, ObjectNode data) {
-        access.enter(tenantId, Role.OPERATOR);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.OPERATOR);
         check(kind);
         find(companyId, kind, id);
-        return upsert(tenantId, companyId, kind, data, id);
+        return upsert(domainId, companyId, kind, data, id);
     }
 
     @APIResponse(responseCode = "204", description = "Registro eliminado.")
@@ -127,18 +131,19 @@ public class CatalogResource {
     @DELETE
     @Path("/{id}")
     @Transactional
-    public Response delete(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
+    public Response delete(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             @PathParam("id") UUID id) {
-        access.enter(tenantId, Role.OPERATOR);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.OPERATOR);
         check(kind);
         find(companyId, kind, id);
         catalogProvider.deleteEntry(id);
         return Response.noContent().build();
     }
 
-    /** Creates or updates an entry, with the tenant open. Used by the API and the RUC/DNI lookup cache. */
+    /** Creates or updates an entry, with the domain open. Used by the API and the RUC/DNI lookup cache. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public EntryRepresentation upsert(UUID tenantId, UUID companyId, String kind, ObjectNode data, UUID id) {
+    public EntryRepresentation upsert(UUID domainId, UUID companyId, String kind, ObjectNode data, UUID id) {
         if (data == null) {
             throw ApiException.invalid("invalid_request", "Envíe los datos del registro.", null);
         }
@@ -153,7 +158,7 @@ public class CatalogResource {
         UUID entryId = id != null ? id : Ids.newId();
         try {
             if (id == null) {
-                catalogProvider.addEntry(entryId, tenantId, companyId, kind, key, data.toString(),
+                catalogProvider.addEntry(entryId, domainId, companyId, kind, key, data.toString(),
                         data.hasNonNull("device_id") ? data.get("device_id").asString() : null);
             } else {
                 catalogProvider.updateEntry(id, key, data.toString());
@@ -168,7 +173,7 @@ public class CatalogResource {
         return find(companyId, kind, entryId);
     }
 
-    /** An entry by its natural key, if present (with the tenant open). */
+    /** An entry by its natural key, if present (with the domain open). */
     @Transactional(Transactional.TxType.MANDATORY)
     public java.util.Optional<EntryRepresentation> byKey(UUID companyId, String kind, String key) {
         return catalogProvider.getEntryByKey(companyId, kind, key).map(this::entry);
@@ -183,7 +188,7 @@ public class CatalogResource {
     }
 
     /** Customers and drivers are people's data: reads are audited (§3.4). */
-    private void auditPersonalData(io.github.projectopenubl.xhandler.security.TenantScope scope, String kind, UUID companyId, String what) {
+    private void auditPersonalData(io.github.projectopenubl.xhandler.security.DomainScope scope, String kind, UUID companyId, String what) {
         if ("customer".equals(kind) || "driver".equals(kind)) {
             auditor.record(scope, "catalog.read", kind, companyId, Map.of("entry", what));
         }

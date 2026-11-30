@@ -14,7 +14,7 @@ import {
   revokeAdapterToken,
   type TokenRequest,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
@@ -50,8 +50,8 @@ export const toAdapterTokenRow = (
 
 export const adapterTokenKeys = {
   all: () => [AdapterTokensQueryKey] as const,
-  list: (tenantId: string, companyId: string) =>
-    [...adapterTokenKeys.all(), tenantId, companyId, "list"] as const,
+  list: (domain: string, companyId: string) =>
+    [...adapterTokenKeys.all(), domain, companyId, "list"] as const,
 };
 
 type AdapterTokenListOptions = Omit<
@@ -61,21 +61,21 @@ type AdapterTokenListOptions = Omit<
 
 /** `GET …/adapter-tokens`: the company's tokens (never the secret), unpaged by the API. */
 export const adapterTokensListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   options?: AdapterTokenListOptions;
 }) =>
   queryOptions<AdapterTokenRecord[], XhandlerAxiosError>({
     ...options,
-    queryKey: adapterTokenKeys.list(tenantId, companyId),
+    queryKey: adapterTokenKeys.list(domain, companyId),
     queryFn: async () =>
       (
         await listAdapterTokens({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,
@@ -88,9 +88,9 @@ export const useAdapterTokensListQuery = ({
   companyId: string;
   options?: AdapterTokenListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery(
-    adapterTokensListQueryOptions({ tenantId, companyId, options }),
+    adapterTokensListQueryOptions({ domain, companyId, options }),
   );
 };
 
@@ -108,7 +108,7 @@ export const useNubefactTokenCreateMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<
     NubefactToken,
@@ -120,7 +120,7 @@ export const useNubefactTokenCreateMutation = (
     mutationFn: async ({ companyId, body, idempotencyKey }) =>
       (
         await createNubefactToken({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body,
           headers: { "Idempotency-Key": idempotencyKey },
           throwOnError: true,
@@ -128,7 +128,7 @@ export const useNubefactTokenCreateMutation = (
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: adapterTokenKeys.list(tenantId, variables.companyId),
+        queryKey: adapterTokenKeys.list(domain, variables.companyId),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -149,18 +149,18 @@ export const useAdapterTokenRevokeMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, IAdapterTokenRevokeVariables>({
     mutationFn: async ({ companyId, token }) => {
       await revokeAdapterToken({
-        path: { tenantId, companyId, tokenId: token.id },
+        path: { domain, companyId, tokenId: token.id },
         throwOnError: true,
       });
     },
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: adapterTokenKeys.list(tenantId, variables.companyId),
+        queryKey: adapterTokenKeys.list(domain, variables.companyId),
       });
       await options?.onSuccess?.(data, variables);
     },

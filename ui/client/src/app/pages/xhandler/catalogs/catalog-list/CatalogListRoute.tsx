@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { CatalogList } from "./CatalogList";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/empresas/$companyId_/catalogos",
+  "/_authenticated/dominios/$domain/empresas/$companyId_/catalogos",
 );
 
 export const CatalogListRoute: React.FC = () => {

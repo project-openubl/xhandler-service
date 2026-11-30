@@ -1,0 +1,83 @@
+package io.github.projectopenubl.xhandler.security;
+
+import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
+import jakarta.enterprise.context.ApplicationScoped;
+import io.github.projectopenubl.xhandler.models.MembershipProvider;
+import jakarta.transaction.Transactional;
+import java.util.UUID;
+
+/**
+ * Opens a domain for the current transaction: checks the caller's role, then sets {@code
+ * app.domain_id} so row-level security shows only that domain's rows (DESIGN.md §6, §10.8).
+ *
+ * <p>Call it first in every {@code @Transactional} method that touches domain data. Unknown domains
+ * and domains the caller doesn't belong to are both 404, so ids don't leak.
+ *
+ * <p>API paths name a domain by its {@code name} (as in pulpcore); {@link #idOf} resolves it to the
+ * id that row-level security and every table use.
+ */
+@ApplicationScoped
+public class DomainAccess {
+
+    private final MembershipProvider membership;
+    private final CurrentActor currentActor;
+
+    public DomainAccess(MembershipProvider membership, CurrentActor currentActor) {
+        this.membership = membership;
+        this.currentActor = currentActor;
+    }
+
+    /**
+     * The id of the live domain named {@code name}, through the SECURITY DEFINER {@code
+     * xhandler.domain_id_by_name}: 404 if there is none. Membership is checked by {@link #enter}.
+     */
+    @Transactional
+    public UUID idOf(String name) {
+        if (name == null || name.isEmpty()) {
+            throw ApiException.notFound();
+        }
+        return membership.getDomainIdByName(name).orElseThrow(ApiException::notFound);
+    }
+
+    /** {@link #enter(UUID, Role)} on the domain named {@code name} (a path parameter). */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public DomainScope enter(String name, Role minimum) {
+        return enter(idOf(name), minimum);
+    }
+
+    @Transactional(Transactional.TxType.MANDATORY)
+    public DomainScope enter(UUID domainId, Role minimum) {
+        Actor actor = currentActor.get();
+        Role role = roleOf(domainId, actor);
+        if (role == null) {
+            throw ApiException.notFound();
+        }
+        if (!role.allows(minimum)) {
+            throw ApiException.forbidden();
+        }
+        setDomain(domainId);
+        return new DomainScope(domainId, actor, role);
+    }
+
+    /**
+     * Opens a domain without a caller, for platform work (key rotation, schedules). Never reachable
+     * from a request without an explicit platform check.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public DomainScope enterAsPlatform(UUID domainId) {
+        setDomain(domainId);
+        return new DomainScope(domainId, Actor.PLATFORM, Role.PLATFORM);
+    }
+
+    private Role roleOf(UUID domainId, Actor actor) {
+        String role = membership.getMemberRole(domainId, actor.kind(), actor.subject()).orElse(null);
+        if (role != null) {
+            return Role.fromDb(role);
+        }
+        return null;
+    }
+
+    public void setDomain(UUID domainId) {
+        membership.setDomain(domainId);
+    }
+}

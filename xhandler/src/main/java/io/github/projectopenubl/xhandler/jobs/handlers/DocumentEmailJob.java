@@ -20,8 +20,8 @@ import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.pdf.DocumentPdf;
 import io.github.projectopenubl.xhandler.managers.CredentialManager;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
@@ -33,7 +33,7 @@ import tools.jackson.core.JacksonException;
 
 /**
  * Emails a document to its buyer (DESIGN.md §11.6): PDF, XML and optionally the CDR, with the
- * buyer's capability link. Sent through the tenant's SMTP when it has one, else the platform
+ * buyer's capability link. Sent through the domain's SMTP when it has one, else the platform
  * sender. Suppressed addresses (hard bounces, complaints) are skipped. Every delivery is logged,
  * and the first successful one marks the document delivered.
  */
@@ -50,7 +50,7 @@ public class DocumentEmailJob implements JobHandler {
 
     public static final String NAME = "document.email";
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final DocumentPdf pdf;
     private final FileStore files;
     private final AccessLinkManager links;
@@ -59,7 +59,7 @@ public class DocumentEmailJob implements JobHandler {
     private final EmailProvider emailProvider;
     private final io.github.projectopenubl.xhandler.clients.Egress egress;
 
-    public DocumentEmailJob(TenantAccess access, DocumentPdf pdf, FileStore files, AccessLinkManager links, CredentialManager credentials,
+    public DocumentEmailJob(DomainAccess access, DocumentPdf pdf, FileStore files, AccessLinkManager links, CredentialManager credentials,
             EmailSender sender, EmailProvider emailProvider, io.github.projectopenubl.xhandler.clients.Egress egress,
             CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentFileProvider documentFileProvider, DocumentProvider documentProvider) {
         this.documentProvider = documentProvider;
@@ -90,7 +90,7 @@ public class DocumentEmailJob implements JobHandler {
         boolean includeCdr = context.args().path("include_cdr").asBoolean(false);
         record Prepared(EmailSender.Message message, EmailSender.Smtp smtp, List<String> skipped) {}
         Prepared prepared = QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enterAsPlatform(context.tenantId());
+            DomainScope scope = access.enterAsPlatform(context.domainId());
             DocumentModel doc = documentProvider.getDocument(documentId).orElse(null);
             CompanyModel company = companyProvider.getCompany(doc.getCompanyId()).orElse(null);
             List<String> skipped = new ArrayList<>();
@@ -142,12 +142,12 @@ public class DocumentEmailJob implements JobHandler {
                 } catch (io.github.projectopenubl.xhandler.resources.exceptions.ApiException e) {
                     throw new SmtpRefused("El servidor SMTP apunta a una dirección no permitida.");
                 }
-                sender.sendTenantSmtp(prepared.smtp(), prepared.message());
+                sender.sendDomainSmtp(prepared.smtp(), prepared.message());
             } else {
                 sender.sendPlatform(prepared.message());
             }
         } catch (RuntimeException e) {
-            // Logged here; the tenant sees a generic reason (no oracle on its SMTP target)
+            // Logged here; the domain sees a generic reason (no oracle on its SMTP target)
             org.jboss.logging.Logger.getLogger(DocumentEmailJob.class).warnf("email for document %s failed: %s", documentId, e.getMessage());
             result = "failed";
             detail = e instanceof SmtpRefused refused ? refused.getMessage() : "No se pudo enviar el correo.";
@@ -155,10 +155,10 @@ public class DocumentEmailJob implements JobHandler {
         String finalResult = result;
         String finalDetail = detail;
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(context.tenantId());
+            access.enterAsPlatform(context.domainId());
             DocumentModel doc = documentProvider.getDocumentForUpdate(documentId).orElse(null);
             for (String recipient : prepared.message().to()) {
-                emailProvider.addEmailDelivery(Ids.newId(), doc.getTenantId(), doc.getId(), recipient, finalResult,
+                emailProvider.addEmailDelivery(Ids.newId(), doc.getDomainId(), doc.getId(), recipient, finalResult,
                         finalDetail == null ? null : finalDetail.substring(0, Math.min(500, finalDetail.length())));
             }
             if ("sent".equals(finalResult) && doc.getDeliveredAt() == null) {
@@ -223,7 +223,7 @@ public class DocumentEmailJob implements JobHandler {
         }).filter(a -> a.matches("[^@\\s<>\"]+@[^@\\s<>\"]+\\.[A-Za-z]{2,}"));
     }
 
-    /** As the company's own address when the tenant verified its domain, else the platform's sender. */
+    /** As the company's own address when the domain verified its domain, else the platform's sender. */
     private String sender(CompanyModel company) {
         if (company.getEmail() == null || !company.getEmail().contains("@")) {
             return null;
@@ -233,7 +233,7 @@ public class DocumentEmailJob implements JobHandler {
         return verified ? company.getRazonSocial().replaceAll("[\\r\\n\"<>]", "") + " <" + company.getEmail() + ">" : null;
     }
 
-    /** An SMTP target refused at send time (the message is safe to show the tenant). */
+    /** An SMTP target refused at send time (the message is safe to show the domain). */
     static class SmtpRefused extends RuntimeException {
         SmtpRefused(String message) {
             super(message);

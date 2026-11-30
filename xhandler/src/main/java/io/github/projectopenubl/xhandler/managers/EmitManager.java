@@ -6,8 +6,8 @@ import io.github.projectopenubl.xhandler.representations.idm.EmitRequestRepresen
 import io.github.projectopenubl.xhandler.models.PseProvider;
 import io.github.projectopenubl.xhandler.models.JobQueueProvider;
 import io.github.projectopenubl.xhandler.models.DocumentProvider;
-import io.github.projectopenubl.xhandler.models.TenantModel;
-import io.github.projectopenubl.xhandler.models.TenantProvider;
+import io.github.projectopenubl.xhandler.models.DomainModel;
+import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.DocumentFileProvider;
 import io.github.projectopenubl.xhandler.models.DocumentEventProvider;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
@@ -28,8 +28,8 @@ import io.github.projectopenubl.xhandler.keys.SignatureLog;
 import io.github.projectopenubl.xhandler.keys.SigningService;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.NumberingProvider;
@@ -65,7 +65,7 @@ public class EmitManager {
 
     private final DocumentProvider documentProvider;
 
-    private final TenantProvider tenantProvider;
+    private final DomainProvider domainProvider;
 
     private final DocumentFileProvider documentFileProvider;
 
@@ -85,7 +85,7 @@ public class EmitManager {
      */
     public record DraftIssue(String key, Runnable guard, java.util.function.Consumer<DocumentModel> issued) {}
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final NumberingManager numbering;
     private final Engine engine;
     private final SigningService signing;
@@ -103,7 +103,7 @@ public class EmitManager {
     private final String lockTimeout;
 
     public EmitManager(
-            TenantAccess access,
+            DomainAccess access,
             NumberingManager numbering,
             Engine engine,
             SigningService signing,
@@ -118,12 +118,12 @@ public class EmitManager {
             io.github.projectopenubl.xhandler.managers.ExchangeRateManager rates,
             @ConfigProperty(name = "xhandler.emit.permits", defaultValue = "32") int permits,
             @ConfigProperty(name = "xhandler.emit.permit-timeout", defaultValue = "5s") Duration permitTimeout,
-            @ConfigProperty(name = "xhandler.emit.lock-timeout", defaultValue = "10s") Duration lockTimeout, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentFileProvider documentFileProvider, TenantProvider tenantProvider, DocumentProvider documentProvider, JobQueueProvider jobQueueProvider, PseProvider pseProvider, ModelToRepresentation modelToRepresentation) {
+            @ConfigProperty(name = "xhandler.emit.lock-timeout", defaultValue = "10s") Duration lockTimeout, CompanyProvider companyProvider, DocumentEventProvider documentEventProvider, DocumentFileProvider documentFileProvider, DomainProvider domainProvider, DocumentProvider documentProvider, JobQueueProvider jobQueueProvider, PseProvider pseProvider, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.pseProvider = pseProvider;
         this.jobQueueProvider = jobQueueProvider;
         this.documentProvider = documentProvider;
-        this.tenantProvider = tenantProvider;
+        this.domainProvider = domainProvider;
         this.documentFileProvider = documentFileProvider;
         this.documentEventProvider = documentEventProvider;
         this.companyProvider = companyProvider;
@@ -145,31 +145,31 @@ public class EmitManager {
         this.lockTimeout = lockTimeout.toMillis() + "ms";
     }
 
-    public Emitted emit(UUID tenantId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, String correlationId) {
-        return emit(tenantId, companyId, idempotencyKey, request, correlationId, false, null, "api", null);
+    public Emitted emit(UUID domainId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, String correlationId) {
+        return emit(domainId, companyId, idempotencyKey, request, correlationId, false, null, "api", null);
     }
 
     /** Issues a draft (manual issuing, §11.10): see {@link DraftIssue}. */
-    public Emitted emitDraft(UUID tenantId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, String correlationId,
+    public Emitted emitDraft(UUID domainId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, String correlationId,
             DraftIssue draft) {
-        return emit(tenantId, companyId, idempotencyKey, request, correlationId, false, null, "api", draft);
+        return emit(domainId, companyId, idempotencyKey, request, correlationId, false, null, "api", draft);
     }
 
-    /** Emits as the platform (its own invoices, §14), not as a tenant member. */
-    public Emitted emitAsPlatform(UUID tenantId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, String correlationId) {
-        return emit(tenantId, companyId, idempotencyKey, request, correlationId, true, null, "api", null);
+    /** Emits as the platform (its own invoices, §14), not as a domain member. */
+    public Emitted emitAsPlatform(UUID domainId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, String correlationId) {
+        return emit(domainId, companyId, idempotencyKey, request, correlationId, true, null, "api", null);
     }
 
     /**
      * An adapter's document with the client's own number (the serie comes from the request, §5). The
-     * caller already authenticated: {@code platform} opens the tenant without a member (token-based adapters).
+     * caller already authenticated: {@code platform} opens the domain without a member (token-based adapters).
      */
-    public Emitted emitNumbered(UUID tenantId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, long numero, String correlationId,
+    public Emitted emitNumbered(UUID domainId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, long numero, String correlationId,
             boolean platform) {
-        return emit(tenantId, companyId, idempotencyKey, request, correlationId, platform, numero, "adapter", null);
+        return emit(domainId, companyId, idempotencyKey, request, correlationId, platform, numero, "adapter", null);
     }
 
-    private Emitted emit(UUID tenantId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, String correlationId,
+    private Emitted emit(UUID domainId, UUID companyId, String idempotencyKey, EmitRequestRepresentation request, String correlationId,
             boolean platform, Long numeroDado, String origin, DraftIssue draft) {
         if (request == null || request.document() == null || !request.document().hasNonNull("kind")
                 || !request.document().path("spec").isObject()) {
@@ -178,14 +178,14 @@ public class EmitManager {
         // Authorize before touching the idempotency table
         QuarkusTransaction.requiringNew().run(() -> {
             if (platform) {
-                access.enterAsPlatform(tenantId);
+                access.enterAsPlatform(domainId);
             } else {
-                access.enter(tenantId, Role.OPERATOR);
+                access.enter(domainId, Role.OPERATOR);
             }
         });
         UUID claim = null;
         if (idempotencyKey != null) {
-            IdempotencyManager.Begun begun = idempotency.begin(tenantId, idempotencyKey,
+            IdempotencyManager.Begun begun = idempotency.begin(domainId, idempotencyKey,
                     hash((draft == null ? "" : draft.key() + ":") + companyId, request));
             if (begun.replay() != null) {
                 return new Emitted(begun.replay().status(), begun.replay().body());
@@ -196,11 +196,11 @@ public class EmitManager {
         try {
             UUID documentId = Ids.newId();
             JsonNode body = admitted(() -> QuarkusTransaction.requiringNew()
-                    .call(() -> emitInTransaction(tenantId, companyId, documentId, idempotencyKey, owned, request, correlationId, platform,
+                    .call(() -> emitInTransaction(domainId, companyId, documentId, idempotencyKey, owned, request, correlationId, platform,
                             numeroDado, origin, draft)));
             return new Emitted(201, body);
         } catch (RuntimeException e) {
-            abandon(tenantId, idempotencyKey, owned);
+            abandon(domainId, idempotencyKey, owned);
             throw e;
         }
     }
@@ -239,10 +239,10 @@ public class EmitManager {
 
     /** The company may emit this document type now: active, and authorized when it emits as PSE (§3.2). */
     public void checkCompany(CompanyModel company, String tipo) {
-        TenantModel tenant = tenantProvider.getTenant(company.getTenantId()).orElse(null);
-        if (tenant != null && "exited".equals(tenant.getStatus())) {
+        DomainModel domain = domainProvider.getDomain(company.getDomainId()).orElse(null);
+        if (domain != null && "exited".equals(domain.getStatus())) {
             // Readable until its data is deleted, but it left: no new documents (§13)
-            throw ApiException.conflict("tenant_exited", "La organización dejó la plataforma: no puede emitir comprobantes.");
+            throw ApiException.conflict("domain_exited", "El dominio dejó la plataforma: no puede emitir comprobantes.");
         }
         if (!company.isActive()) {
             throw ApiException.conflict("company_inactive", "La empresa está desactivada.");
@@ -254,9 +254,9 @@ public class EmitManager {
         }
     }
 
-    private void abandon(UUID tenantId, String key, UUID claim) {
+    private void abandon(UUID domainId, String key, UUID claim) {
         if (key != null && claim != null) {
-            idempotency.abandon(tenantId, key, claim);
+            idempotency.abandon(domainId, key, claim);
         }
     }
 
@@ -270,10 +270,10 @@ public class EmitManager {
         return false;
     }
 
-    private JsonNode emitInTransaction(UUID tenantId, UUID companyId, UUID documentId, String idempotencyKey, UUID claim,
+    private JsonNode emitInTransaction(UUID domainId, UUID companyId, UUID documentId, String idempotencyKey, UUID claim,
             EmitRequestRepresentation request, String correlationId, boolean platform, Long numeroDado, String origin,
             DraftIssue draft) {
-        TenantScope scope = platform ? access.enterAsPlatform(tenantId) : access.enter(tenantId, Role.OPERATOR);
+        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId, Role.OPERATOR);
         // Waits on the series row (another emit holds it across engine, HSM and storage) are bounded
         boundLockWaits();
         // Lock order: company → draft → series → documents (§10.8 rule 4). FOR SHARE: an environment
@@ -300,7 +300,7 @@ public class EmitManager {
         spec.put("fecha_emision", fecha.toString());
         String serie = chooseSerie(request, spec, company, tipo);
         long numero = numeroDado != null
-                ? numbering.claim(tenantId, company.getId(), sunatEnv, tipo, serie, numeroDado)
+                ? numbering.claim(domainId, company.getId(), sunatEnv, tipo, serie, numeroDado)
                 : numbering.reserve(company.getId(), sunatEnv, tipo, serie);
         spec.put("serie_numero", serie + "-" + numero);
 
@@ -312,19 +312,19 @@ public class EmitManager {
             throw ApiException.invalid("invalid_document", "El documento no cumple las validaciones de SUNAT.", detail);
         }
         SigningService.Signed signed = signing.sign(company, sunatEnv, built.xml(), tipo);
-        signatureLog.record(tenantId, documentId, serie + "-" + numero, signed.signingKeyId(), signed.platformKeyId(), signed.digestValue(),
+        signatureLog.record(domainId, documentId, serie + "-" + numero, signed.signingKeyId(), signed.platformKeyId(), signed.digestValue(),
                 scope.actor().auditName());
         EngineModels.InspectResponse identity = engine.inspect(signed.xml());
         checkBoletaBuyer(tipo, spec, identity, fecha);
 
         byte[] xml = signed.xml().getBytes(StandardCharsets.UTF_8);
-        FileStore.Stored xmlFile = files.put(tenantId, xml);
-        FileStore.Stored input = files.put(tenantId, bytes(request.document()));
-        FileStore.Stored enriched = files.put(tenantId, bytes(built.enrichedJson()));
+        FileStore.Stored xmlFile = files.put(domainId, xml);
+        FileStore.Stored input = files.put(domainId, bytes(request.document()));
+        FileStore.Stored enriched = files.put(domainId, bytes(built.enrichedJson()));
 
         Instant now = Instant.now();
         DocumentModel doc = documentProvider.newDocument(documentId);
-        doc.setTenantId(tenantId);
+        doc.setDomainId(domainId);
         doc.setCompanyId(company.getId());
         doc.setSunatEnv(sunatEnv);
         doc.setKind(kind);
@@ -384,7 +384,7 @@ public class EmitManager {
         if (idempotencyKey != null) {
             // Stored without the buyer link: its token is never stored in clear (§12); a replay
             // gets everything else, and a new link can be created
-            idempotency.complete(tenantId, idempotencyKey, claim, 201, json.valueToTree(modelToRepresentation.toRepresentation(doc, null, qr)));
+            idempotency.complete(domainId, idempotencyKey, claim, 201, json.valueToTree(modelToRepresentation.toRepresentation(doc, null, qr)));
         }
         return body;
     }

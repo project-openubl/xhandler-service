@@ -23,7 +23,7 @@ import java.util.UUID;
 /**
  * The PDF of a document (DESIGN.md §11.6): rendered from its enriched JSON (totals and legends come
  * from xhandler-rust, never computed here), the company and its status. Rendered on demand, so the
- * "pendiente" banner always reflects the current status. Runs with the document's tenant open.
+ * "pendiente" banner always reflects the current status. Runs with the document's domain open.
  */
 @ApplicationScoped
 public class DocumentPdf {

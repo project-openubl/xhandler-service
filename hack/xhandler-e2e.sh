@@ -80,32 +80,34 @@ TOKEN=$(curl -fsS http://localhost:8180/realms/xhandler/protocol/openid-connect/
   -d grant_type=password -d client_id=xhandler-service -d client_secret=secret \
   -d username=alice -d password=alice | jq -r .access_token)
 api() { curl -fsS -H "authorization: Bearer $TOKEN" "$@"; }
-TENANT=$(api -X POST http://localhost:8080/api/v1/tenants -H 'content-type: application/json' \
-  -d '{"name":"Empresa de Prueba"}' | jq -r .id)
-COMPANY=$(api -X POST "http://localhost:8080/api/v1/tenants/$TENANT/companies" -H 'content-type: application/json' \
+# Domains are named in the API paths (DESIGN.md §6): a slug, unique on the platform
+DOMAIN="e2e-$(date +%s)-$RANDOM"
+api -X POST http://localhost:8080/api/v1/domains -H 'content-type: application/json' \
+  -d "{\"name\":\"$DOMAIN\",\"description\":\"Empresa de Prueba\"}" | jq -c '{name, description}'
+COMPANY=$(api -X POST "http://localhost:8080/api/v1/domains/$DOMAIN/companies" -H 'content-type: application/json' \
   -d "{\"ruc\":\"$RUC\",\"razon_social\":\"Empresa de Prueba S.A.C.\"}" | jq -r .id)
-api -X PUT "http://localhost:8080/api/v1/tenants/$TENANT/companies/$COMPANY/certificate" \
+api -X PUT "http://localhost:8080/api/v1/domains/$DOMAIN/companies/$COMPANY/certificate" \
   -F "file=@$PFX" -F password=password | jq -c '{ruc, ruc_matches}'
 
 echo "==> switch to SUNAT beta, with a series of our own"
 # SUNAT beta's demo RUC is shared by everyone: start numbering somewhere unused
-api -X POST "http://localhost:8080/api/v1/tenants/$TENANT/companies/$COMPANY/environment" -H 'content-type: application/json' \
+api -X POST "http://localhost:8080/api/v1/domains/$DOMAIN/companies/$COMPANY/environment" -H 'content-type: application/json' \
   -d '{"sunat_env":"beta"}' | jq -c '{sunat_env}'
 SERIE="F$(( RANDOM % 900 + 100 ))"
-api -X POST "http://localhost:8080/api/v1/tenants/$TENANT/companies/$COMPANY/series" -H 'content-type: application/json' \
+api -X POST "http://localhost:8080/api/v1/domains/$DOMAIN/companies/$COMPANY/series" -H 'content-type: application/json' \
   -d "{\"tipo_comprobante\":\"01\",\"serie\":\"$SERIE\",\"next_number\":$(( $(date +%s) % 99999999 ))}" | jq -c '{serie, next_number}'
 
 echo "==> emit: numbered, validated and signed through the vault; sent by a worker"
 jq --arg serie "$SERIE" '{document: (.spec |= (del(.serie_numero) | del(.proveedor))), serie: $serie}' \
   "$X/examples/invoice.json" >"$WORK/emit.json"
-api -X POST "http://localhost:8080/api/v1/tenants/$TENANT/companies/$COMPANY/documents" \
+api -X POST "http://localhost:8080/api/v1/domains/$DOMAIN/companies/$COMPANY/documents" \
   -H 'content-type: application/json' -H "Idempotency-Key: $(uuidgen 2>/dev/null || date +%s%N)" \
   --data @"$WORK/emit.json" | tee "$WORK/emitted.json" | jq -c '{serie_numero, status, digest_value}'
 DOCUMENT=$(jq -r .id "$WORK/emitted.json")
 
 STATUS=pending_send
 for _ in $(seq 1 90); do
-  STATUS=$(api "http://localhost:8080/api/v1/tenants/$TENANT/documents/$DOCUMENT" | tee "$WORK/document.json" | jq -r .status)
+  STATUS=$(api "http://localhost:8080/api/v1/domains/$DOMAIN/documents/$DOCUMENT" | tee "$WORK/document.json" | jq -r .status)
   case "$STATUS" in pending_send|in_progress|unknown) sleep 2 ;; *) break ;; esac
 done
 jq -c '{serie_numero, status, sunat_code, sunat_description}' "$WORK/document.json"

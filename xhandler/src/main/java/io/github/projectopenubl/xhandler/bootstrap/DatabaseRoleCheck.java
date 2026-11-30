@@ -12,10 +12,10 @@ import javax.sql.DataSource;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Tenant isolation relies on the app never holding owner or superuser rights: row-level security
+ * Domain isolation relies on the app never holding owner or superuser rights: row-level security
  * doesn't apply to the table owner, and superusers bypass it (DESIGN.md §6). In production the app
  * must log in as a non-owner role that is a member of {@code xhandler_app}; this refuses to start
- * otherwise. Dev and tests log in as a superuser and rely on {@link TenantRlsInterceptor}'s {@code
+ * otherwise. Dev and tests log in as a superuser and rely on {@link DomainRlsInterceptor}'s {@code
  * SET ROLE}.
  */
 @ApplicationScoped

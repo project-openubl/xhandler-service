@@ -8,7 +8,7 @@ test("lists a company's requested SIRE periods and filters them by register", as
   page,
 }) => {
   const companyPath = await firstCompanyPath(page);
-  test.skip(!companyPath, "the e2e user's organization has no company");
+  test.skip(!companyPath, "the e2e user's domain has no company");
 
   // Reached from the SIRE page; nothing is requested (that would call SUNAT or the fake).
   await page.goto(`${companyPath}/sire`);

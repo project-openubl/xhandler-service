@@ -10,7 +10,7 @@ import tools.jackson.databind.ObjectMapper;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.keys.SecretBox;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.WebhookQueueProvider;
@@ -55,13 +55,13 @@ public class WebhookDeliveryJob implements JobHandler {
     static final Duration RUN_DEADLINE = Duration.ofSeconds(60);
 
     private final WebhookQueueProvider webhookQueueProvider;
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final SecretBox box;
     private final Egress egress;
     private final ObjectMapper json;
     private final io.github.projectopenubl.xhandler.managers.AuditManager auditor;
 
-    public WebhookDeliveryJob(WebhookQueueProvider webhookQueueProvider, TenantAccess access, SecretBox box, Egress egress, ObjectMapper json,
+    public WebhookDeliveryJob(WebhookQueueProvider webhookQueueProvider, DomainAccess access, SecretBox box, Egress egress, ObjectMapper json,
             io.github.projectopenubl.xhandler.managers.AuditManager auditor, WebhookDeliveryProvider webhookDeliveryProvider, WebhookSubscriptionProvider webhookSubscriptionProvider) {
         this.webhookSubscriptionProvider = webhookSubscriptionProvider;
         this.webhookDeliveryProvider = webhookDeliveryProvider;
@@ -80,14 +80,14 @@ public class WebhookDeliveryJob implements JobHandler {
 
     @Override
     public Map<String, Object> run(JobContext context) throws Exception {
-        record Leased(UUID id, UUID tenantId, int attempts) {}
+        record Leased(UUID id, UUID domainId, int attempts) {}
         List<Leased> due = QuarkusTransaction.requiringNew().call(() -> webhookQueueProvider.leaseWebhookDeliveries(BATCH).stream()
-                .map(r -> new Leased(r.id(), r.tenantId(), r.attempts())).toList());
+                .map(r -> new Leased(r.id(), r.domainId(), r.attempts())).toList());
         int delivered = 0;
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
             List<Future<Boolean>> results = new ArrayList<>();
             for (Leased lease : due) {
-                results.add(pool.submit(() -> deliver(lease.id(), lease.tenantId(), lease.attempts())));
+                results.add(pool.submit(() -> deliver(lease.id(), lease.domainId(), lease.attempts())));
             }
             // Every delivery has its own hard deadline; this bounds the whole run on top
             long deadline = System.nanoTime() + RUN_DEADLINE.toNanos();
@@ -104,10 +104,10 @@ public class WebhookDeliveryJob implements JobHandler {
         return Map.of("leased", due.size(), "delivered", delivered);
     }
 
-    private boolean deliver(UUID id, UUID tenantId, int attempts) {
+    private boolean deliver(UUID id, UUID domainId, int attempts) {
         record Request(String url, byte[] body, byte[] secret, String eventId, String type) {}
         Request request = QuarkusTransaction.requiringNew().call(() -> {
-            io.github.projectopenubl.xhandler.security.TenantScope scope = access.enterAsPlatform(tenantId);
+            io.github.projectopenubl.xhandler.security.DomainScope scope = access.enterAsPlatform(domainId);
             WebhookDeliveryModel delivery = webhookDeliveryProvider.getWebhookDelivery(id).orElse(null);
             WebhookSubscriptionModel subscription = webhookSubscriptionProvider.getWebhookSubscription(delivery.getSubscriptionId()).orElse(null);
             if (subscription == null || subscription.getDeletedAt() != null || !subscription.isActive()) {
@@ -161,7 +161,7 @@ public class WebhookDeliveryJob implements JobHandler {
         Integer finalStatus = status;
         String finalError = error;
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             WebhookDeliveryModel delivery = webhookDeliveryProvider.getWebhookDeliveryForUpdate(id).orElse(null);
             if (delivery == null || delivery.getAttempts() != attempts || !"pending".equals(delivery.getStatus())) {
                 return;

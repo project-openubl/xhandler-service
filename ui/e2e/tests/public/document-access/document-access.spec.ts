@@ -1,5 +1,5 @@
 import { expect, test } from "@support/fixtures";
-import { readFixtures } from "@support/helpers/tenants";
+import { readFixtures } from "@support/helpers/domains";
 
 test("an invalid capability link explains itself without asking to log in", async ({
   page,

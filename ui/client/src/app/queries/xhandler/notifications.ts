@@ -21,7 +21,7 @@ import {
   setNotificationPreferences,
   updateNotificationSettings,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -47,7 +47,7 @@ export type INotificationListParams = ListParams<ListNotificationsData>;
 
 /**
  * Every known kind with its stored preference, or the default (email and in-app on) when the
- * tenant never set one: `GET …/notification-preferences` answers only the stored rows.
+ * domain never set one: `GET …/notification-preferences` answers only the stored rows.
  */
 export const withDefaultPreferences = (stored: Preference[]): Preference[] => {
   const byKind = new Map(stored.map((pref) => [pref.kind, pref]));
@@ -62,15 +62,15 @@ export const withDefaultPreferences = (stored: Preference[]): Preference[] => {
 
 export const notificationKeys = {
   all: () => [NotificationsQueryKey] as const,
-  list: (tenantId: string) =>
-    [...notificationKeys.all(), tenantId, "list"] as const,
-  preferences: (tenantId: string) =>
-    [...notificationKeys.all(), tenantId, "preferences"] as const,
-  settings: (tenantId: string) =>
-    [...notificationKeys.all(), tenantId, "settings"] as const,
+  list: (domain: string) =>
+    [...notificationKeys.all(), domain, "list"] as const,
+  preferences: (domain: string) =>
+    [...notificationKeys.all(), domain, "preferences"] as const,
+  settings: (domain: string) =>
+    [...notificationKeys.all(), domain, "settings"] as const,
 
-  listQuery: (tenantId: string, params: INotificationListParams) =>
-    [...notificationKeys.list(tenantId), params] as const,
+  listQuery: (domain: string, params: INotificationListParams) =>
+    [...notificationKeys.list(domain), params] as const,
 };
 
 type NotificationListOptions = Omit<
@@ -79,29 +79,29 @@ type NotificationListOptions = Omit<
 >;
 
 export const notificationsListQueryOptions = ({
-  tenantId,
+  domain,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   params: INotificationListParams;
   options?: NotificationListOptions;
 }) =>
   queryOptions<PageNotificationView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: notificationKeys.listQuery(tenantId, params),
+    queryKey: notificationKeys.listQuery(domain, params),
     queryFn: async () =>
       (
         await listNotifications({
-          path: { tenantId },
+          path: { domain },
           query: params,
           throwOnError: true,
         })
       ).data,
   });
 
-/** `GET …/notifications`: the tenant's in-app notifications, newest first. */
+/** `GET …/notifications`: the domain's in-app notifications, newest first. */
 export const useNotificationsListQuery = ({
   params,
   options,
@@ -109,26 +109,26 @@ export const useNotificationsListQuery = ({
   params: INotificationListParams;
   options?: NotificationListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(notificationsListQueryOptions({ tenantId, params, options }));
+  const domain = useSelectedDomain();
+  return useQuery(notificationsListQueryOptions({ domain, params, options }));
 };
 
 /** `POST …/notifications/{id}/read` (viewer). */
 export const useNotificationReadMutation = (
   options?: IMutationCallbacks<void, NotificationView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, NotificationView>({
     mutationFn: async (notification) => {
       await markNotificationRead({
-        path: { tenantId, id: notification.id ?? "" },
+        path: { domain, id: notification.id ?? "" },
         throwOnError: true,
       });
     },
     onSuccess: async (data, notification) => {
       await queryClient.invalidateQueries({
-        queryKey: notificationKeys.list(tenantId),
+        queryKey: notificationKeys.list(domain),
       });
       await options?.onSuccess?.(data, notification);
     },
@@ -140,18 +140,18 @@ export const useNotificationReadMutation = (
 export const useNotificationsReadAllMutation = (
   options?: IMutationCallbacks<void, void, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, void>({
     mutationFn: async () => {
       await markAllNotificationsRead({
-        path: { tenantId },
+        path: { domain },
         throwOnError: true,
       });
     },
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: notificationKeys.list(tenantId),
+        queryKey: notificationKeys.list(domain),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -160,16 +160,16 @@ export const useNotificationsReadAllMutation = (
 };
 
 export const notificationPreferencesQueryOptions = ({
-  tenantId,
+  domain,
 }: {
-  tenantId: string;
+  domain: string;
 }) =>
   queryOptions<Preference[], XhandlerAxiosError>({
-    queryKey: notificationKeys.preferences(tenantId),
+    queryKey: notificationKeys.preferences(domain),
     queryFn: async () =>
       (
         await getNotificationPreferences({
-          path: { tenantId },
+          path: { domain },
           throwOnError: true,
         })
       ).data,
@@ -177,10 +177,10 @@ export const notificationPreferencesQueryOptions = ({
 
 /** `GET …/notification-preferences`: the stored rows only (see `withDefaultPreferences`). */
 export const useNotificationPreferencesQuery = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
-    ...notificationPreferencesQueryOptions({ tenantId }),
-    enabled: !!tenantId,
+    ...notificationPreferencesQueryOptions({ domain }),
+    enabled: !!domain,
   });
 };
 
@@ -188,19 +188,19 @@ export const useNotificationPreferencesQuery = () => {
 export const useNotificationPreferencesMutation = (
   options?: IMutationCallbacks<Preference[], Preference[], XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<Preference[], XhandlerAxiosError, Preference[]>({
     mutationFn: async (body) =>
       (
         await setNotificationPreferences({
-          path: { tenantId },
+          path: { domain },
           body,
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, variables) => {
-      queryClient.setQueryData(notificationKeys.preferences(tenantId), data);
+      queryClient.setQueryData(notificationKeys.preferences(domain), data);
       await options?.onSuccess?.(data, variables);
     },
     onError: options?.onError,
@@ -208,31 +208,31 @@ export const useNotificationPreferencesMutation = (
 };
 
 export const notificationSettingsQueryOptions = ({
-  tenantId,
+  domain,
 }: {
-  tenantId: string;
+  domain: string;
 }) =>
   queryOptions<NotificationSettings, XhandlerAxiosError>({
-    queryKey: notificationKeys.settings(tenantId),
+    queryKey: notificationKeys.settings(domain),
     queryFn: async () =>
       (
         await getNotificationSettings({
-          path: { tenantId },
+          path: { domain },
           throwOnError: true,
         })
       ).data,
   });
 
-/** `GET …/notification-settings` (viewer): the tenant's notification address, if any. */
+/** `GET …/notification-settings` (viewer): the domain's notification address, if any. */
 export const useNotificationSettingsQuery = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
-    ...notificationSettingsQueryOptions({ tenantId }),
-    enabled: !!tenantId,
+    ...notificationSettingsQueryOptions({ domain }),
+    enabled: !!domain,
   });
 };
 
-/** `PUT …/notification-settings` (admin): the tenant's notification address; blank clears it. */
+/** `PUT …/notification-settings` (admin): the domain's notification address; blank clears it. */
 export const useNotificationSettingsMutation = (
   options?: IMutationCallbacks<
     NotificationSettings,
@@ -240,7 +240,7 @@ export const useNotificationSettingsMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<
     NotificationSettings,
@@ -250,13 +250,13 @@ export const useNotificationSettingsMutation = (
     mutationFn: async (body) =>
       (
         await updateNotificationSettings({
-          path: { tenantId },
+          path: { domain },
           body,
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, variables) => {
-      queryClient.setQueryData(notificationKeys.settings(tenantId), data);
+      queryClient.setQueryData(notificationKeys.settings(domain), data);
       await options?.onSuccess?.(data, variables);
     },
     onError: options?.onError,

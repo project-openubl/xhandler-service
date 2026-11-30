@@ -101,9 +101,9 @@ public class JpaPlatformSecretProvider implements PlatformSecretProvider {
     }
 
     @Override
-    public List<UUID> getAllTenantIds() {
+    public List<UUID> getAllDomainIds() {
         @SuppressWarnings("unchecked")
-        List<UUID> ids = em.createNativeQuery("SELECT id FROM xhandler.all_tenant_ids()").getResultList();
+        List<UUID> ids = em.createNativeQuery("SELECT id FROM xhandler.all_domain_ids()").getResultList();
         return ids;
     }
 

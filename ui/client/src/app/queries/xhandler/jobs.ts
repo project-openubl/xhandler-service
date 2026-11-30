@@ -16,7 +16,7 @@ import {
   type ListJobsData,
   type PageJobView,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -51,12 +51,12 @@ export const isJobCancelable = (state: string | undefined): boolean =>
 
 export const jobKeys = {
   all: () => [JobsQueryKey] as const,
-  list: (tenantId: string) => [...jobKeys.all(), tenantId, "list"] as const,
-  detail: (tenantId: string, jobId: string) =>
-    [...jobKeys.all(), tenantId, "detail", jobId] as const,
+  list: (domain: string) => [...jobKeys.all(), domain, "list"] as const,
+  detail: (domain: string, jobId: string) =>
+    [...jobKeys.all(), domain, "detail", jobId] as const,
 
-  listQuery: (tenantId: string, params: IJobListParams) =>
-    [...jobKeys.list(tenantId), params] as const,
+  listQuery: (domain: string, params: IJobListParams) =>
+    [...jobKeys.list(domain), params] as const,
 };
 
 type JobListOptions = Omit<
@@ -65,22 +65,22 @@ type JobListOptions = Omit<
 >;
 
 export const jobsListQueryOptions = ({
-  tenantId,
+  domain,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   params: IJobListParams;
   options?: JobListOptions;
 }) =>
   queryOptions<PageJobView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: jobKeys.listQuery(tenantId, params),
+    queryKey: jobKeys.listQuery(domain, params),
     queryFn: async () =>
       (
         await listJobs({
-          path: { tenantId },
+          path: { domain },
           query: params,
           throwOnError: true,
         })
@@ -94,8 +94,8 @@ export const useJobsListQuery = ({
   params: IJobListParams;
   options?: JobListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useQuery(jobsListQueryOptions({ tenantId, params, options }));
+  const domain = useSelectedDomain();
+  return useQuery(jobsListQueryOptions({ domain, params, options }));
 };
 
 type JobDetailOptions = Omit<
@@ -103,21 +103,21 @@ type JobDetailOptions = Omit<
   "queryKey" | "queryFn"
 >;
 
-/** `GET …/jobs/{id}`: one job, `404` when unknown or another tenant's. */
+/** `GET …/jobs/{id}`: one job, `404` when unknown or another domain's. */
 export const jobDetailQueryOptions = ({
-  tenantId,
+  domain,
   jobId,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   jobId: string;
   options?: JobDetailOptions;
 }) =>
   queryOptions<JobView, XhandlerAxiosError>({
     ...options,
-    queryKey: jobKeys.detail(tenantId, jobId),
+    queryKey: jobKeys.detail(domain, jobId),
     queryFn: async () =>
-      (await getJob({ path: { tenantId, jobId }, throwOnError: true })).data,
+      (await getJob({ path: { domain, jobId }, throwOnError: true })).data,
   });
 
 export const useSuspenseJobDetailQuery = ({
@@ -127,8 +127,8 @@ export const useSuspenseJobDetailQuery = ({
   jobId: string;
   options?: JobDetailOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
-  return useSuspenseQuery(jobDetailQueryOptions({ tenantId, jobId, options }));
+  const domain = useSelectedDomain();
+  return useSuspenseQuery(jobDetailQueryOptions({ domain, jobId, options }));
 };
 
 /** A job resource (`document:{id}`, DESIGN.md §10.2) as a document id, when it names one. */
@@ -139,20 +139,20 @@ export const documentIdOfResource = (resource: string): string | undefined =>
 export const useJobCancelMutation = (
   options?: IMutationCallbacks<JobView, JobView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<JobView, XhandlerAxiosError, JobView>({
     mutationFn: async (job) =>
       (
         await cancelJob({
-          path: { tenantId, jobId: job.id ?? "" },
+          path: { domain, jobId: job.id ?? "" },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, job) => {
-      await queryClient.invalidateQueries({ queryKey: jobKeys.list(tenantId) });
+      await queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
       void queryClient.invalidateQueries({
-        queryKey: jobKeys.detail(tenantId, job.id ?? ""),
+        queryKey: jobKeys.detail(domain, job.id ?? ""),
       });
       await options?.onSuccess?.(data, job);
     },

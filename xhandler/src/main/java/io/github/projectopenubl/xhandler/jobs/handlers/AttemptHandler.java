@@ -18,8 +18,8 @@ import io.github.projectopenubl.xhandler.xml.EngineModels;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -72,7 +72,7 @@ public class AttemptHandler implements JobHandler {
     /** What transaction 1 decided, as plain data (entities never leave their transaction). */
     record Plan(
             UUID documentId,
-            UUID tenantId,
+            UUID domainId,
             int attempt,
             Action action,
             RouteManager.Target target,
@@ -96,7 +96,7 @@ public class AttemptHandler implements JobHandler {
     /** A summary is only resolved line by line once its ticket is known lost or SUNAT had hours to process it. */
     static final Duration SUMMARY_PROCESSING = Duration.ofHours(6);
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final RouteManager routes;
     private final Engine engine;
     private final FileStore files;
@@ -106,7 +106,7 @@ public class AttemptHandler implements JobHandler {
     private final Duration lease;
 
     public AttemptHandler(
-            TenantAccess access,
+            DomainAccess access,
             RouteManager routes,
             Engine engine,
             FileStore files,
@@ -155,7 +155,7 @@ public class AttemptHandler implements JobHandler {
             // Store the CDR before transaction 2 (content-addressed: an orphan is harmless)
             FileStore.Stored cdr = null;
             if (outcome.cdrZip() != null) {
-                cdr = files.put(plan.tenantId(), Base64.getDecoder().decode(outcome.cdrZip()));
+                cdr = files.put(plan.domainId(), Base64.getDecoder().decode(outcome.cdrZip()));
             }
             FileStore.Stored storedCdr = cdr;
             boolean written = QuarkusTransaction.requiringNew().call(() ->
@@ -175,7 +175,7 @@ public class AttemptHandler implements JobHandler {
     private void markUnknown(JobContext context, Plan plan) {
         try {
             QuarkusTransaction.requiringNew().run(() -> {
-                access.enterAsPlatform(plan.tenantId());
+                access.enterAsPlatform(plan.domainId());
                 DocumentModel doc = documentProvider.getDocumentForUpdate(plan.documentId()).orElse(null);
                 if (doc == null || doc.getAttempts() != plan.attempt() || !DocumentModel.RETRYABLE.contains(doc.getStatus())) {
                     return;
@@ -197,7 +197,7 @@ public class AttemptHandler implements JobHandler {
     }
 
     private Object begin(JobContext context, UUID documentId) {
-        TenantScope scope = access.enterAsPlatform(context.tenantId());
+        DomainScope scope = access.enterAsPlatform(context.domainId());
         DocumentModel doc = documentProvider.getDocumentForUpdate(documentId).orElse(null);
         if (doc == null) {
             return "missing";
@@ -248,9 +248,9 @@ public class AttemptHandler implements JobHandler {
         }
         doc.setAttempts(doc.getAttempts() + 1);
         doc.setAttemptJobId(context.id());
-        // Throughput per PSE SOL user (the pool, §10.2); tenant credentials are not tagged (cardinality)
+        // Throughput per PSE SOL user (the pool, §10.2); domain credentials are not tagged (cardinality)
         metrics.counter("xhandler.sunat.attempts", "mode", doc.getEmissionMode(),
-                "credential", "pse".equals(doc.getEmissionMode()) && doc.getCredentialId() != null ? doc.getCredentialId().toString() : "tenant").increment();
+                "credential", "pse".equals(doc.getEmissionMode()) && doc.getCredentialId() != null ? doc.getCredentialId().toString() : "domain").increment();
         if (action != Action.VERIFY_TICKET) {
             doc.setSendStartedAt(now);
         }
@@ -263,7 +263,7 @@ public class AttemptHandler implements JobHandler {
                 ? summaryLines(company, doc, target)
                 : List.of();
         boolean ticketLost = doc.getLastOutcome() != null && doc.getLastOutcome().startsWith("TICKET_LOST");
-        return new Plan(doc.getId(), doc.getTenantId(), doc.getAttempts(), action, target, xml.getStorageKey(), doc.getTicket(),
+        return new Plan(doc.getId(), doc.getDomainId(), doc.getAttempts(), action, target, xml.getStorageKey(), doc.getTicket(),
                 new EngineModels.DocumentKey(company.getRuc(), doc.getTipoComprobante(), doc.getSerie(), doc.getNumero()), doc.isFacturaFamily(),
                 doc.isSummary(), doc.getSendStartedAt(), doc.getEndpoint(), lines, ticketLost, doc.getFirstSentAt());
     }
@@ -437,7 +437,7 @@ public class AttemptHandler implements JobHandler {
 
     private boolean finish(JobContext context, Plan plan, Outcome outcome, FileStore.Stored cdr, Instant callStartedAt,
             Map<UUID, String> lineStates) {
-        access.enterAsPlatform(plan.tenantId());
+        access.enterAsPlatform(plan.domainId());
         DocumentModel doc = documentProvider.getDocumentForUpdate(plan.documentId()).orElse(null);
         if (doc == null || doc.getAttempts() != plan.attempt()) {
             LOG.infof("stale attempt %d of document %s: a newer attempt started, nothing written", plan.attempt(), plan.documentId());

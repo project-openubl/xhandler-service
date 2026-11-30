@@ -1,17 +1,17 @@
 import { expect, test } from "@support/fixtures";
 
-test("lists an organization's companies and opens one", async ({
+test("lists a domain's companies and opens one", async ({
   page,
-  tenantsPage,
+  domainsPage,
   companiesPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
-  await companiesPage.goto(tenantId!);
+  await companiesPage.goto(domain!);
   await companiesPage.expectLoaded();
 
-  // The setup registered one when the organization had none.
+  // The setup registered one when the domain had none.
   const firstCompany = companiesPage.table.getByRole("link").first();
   await expect(firstCompany).toBeVisible();
   const ruc = await firstCompany.textContent();

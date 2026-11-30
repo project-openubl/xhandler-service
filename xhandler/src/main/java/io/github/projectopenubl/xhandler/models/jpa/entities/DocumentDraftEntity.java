@@ -23,7 +23,7 @@ public class DocumentDraftEntity extends PanacheEntityBase {
     @Id
     private UUID id;
 
-    private UUID tenantId;
+    private UUID domainId;
     private UUID companyId;
     /** xbuilder kind: Invoice, CreditNote, DebitNote… */
     private String kind;
@@ -58,12 +58,12 @@ public class DocumentDraftEntity extends PanacheEntityBase {
         this.id = id;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public UUID getCompanyId() {

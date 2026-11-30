@@ -92,8 +92,8 @@ public class JpaJobProvider implements JobProvider {
     }
 
     @Override
-    public String cancelTenantJob(UUID jobId) {
-        Object state = repository.getEntityManager().createNativeQuery("SELECT xhandler.cancel_tenant_job(:id)")
+    public String cancelDomainJob(UUID jobId) {
+        Object state = repository.getEntityManager().createNativeQuery("SELECT xhandler.cancel_domain_job(:id)")
                 .setParameter("id", jobId)
                 .getSingleResult();
         return state == null ? null : state.toString();

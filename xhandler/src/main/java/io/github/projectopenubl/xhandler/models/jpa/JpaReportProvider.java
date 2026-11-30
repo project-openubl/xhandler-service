@@ -23,12 +23,12 @@ public class JpaReportProvider implements ReportProvider {
     }
 
     @Override
-    public void addReport(UUID id, UUID tenantId, UUID companyId, String sunatEnv, String register, String format, String period,
+    public void addReport(UUID id, UUID domainId, UUID companyId, String sunatEnv, String register, String format, String period,
             String requestedBy) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.report (id, tenant_id, company_id, sunat_env, register, format, period, requested_by)
+                        INSERT INTO xhandler.report (id, domain_id, company_id, sunat_env, register, format, period, requested_by)
                         VALUES (:id, :t, :c, :env, :register, :format, :period, :by)""")
-                .setParameter("id", id).setParameter("t", tenantId).setParameter("c", companyId).setParameter("env", sunatEnv)
+                .setParameter("id", id).setParameter("t", domainId).setParameter("c", companyId).setParameter("env", sunatEnv)
                 .setParameter("register", register).setParameter("format", format).setParameter("period", period)
                 .setParameter("by", requestedBy).execute();
     }

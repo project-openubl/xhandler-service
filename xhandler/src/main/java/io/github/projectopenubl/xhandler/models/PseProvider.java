@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-/** PSE authorizations of companies (DESIGN.md §1.1, §3.2); every method joins the caller's transaction, which entered the tenant. */
+/** PSE authorizations of companies (DESIGN.md §1.1, §3.2); every method joins the caller's transaction, which entered the domain. */
 public interface PseProvider {
 
     record AuthorizationRow(UUID id, LocalDate authorizedAt, boolean evidence, String registeredBy, Instant approvedAt, Instant revokedAt) {}
@@ -19,7 +19,7 @@ public interface PseProvider {
     /** True when the company has an authorization not revoked and approved by a platform admin. */
     boolean hasApprovedAuthorization(UUID companyId);
 
-    void addAuthorization(UUID id, UUID tenantId, UUID companyId, LocalDate authorizedAt, String evidenceRef, String registeredBy);
+    void addAuthorization(UUID id, UUID domainId, UUID companyId, LocalDate authorizedAt, String evidenceRef, String registeredBy);
 
     /** Revokes the company's live authorizations; returns how many. */
     int revokeAuthorizations(UUID companyId, String revokedBy);

@@ -16,7 +16,7 @@ import {
   type RevokePseAuthorizationResponse,
   setEmissionMode,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
@@ -34,8 +34,8 @@ export const isEmissionMode = (value: string): value is EmissionModeValue =>
 
 export const pseKeys = {
   all: () => [PseQueryKey] as const,
-  authorizations: (tenantId: string, companyId: string) =>
-    [...pseKeys.all(), tenantId, companyId, "authorizations"] as const,
+  authorizations: (domain: string, companyId: string) =>
+    [...pseKeys.all(), domain, companyId, "authorizations"] as const,
 };
 
 /** The authorization in force: registered and not revoked (approval may still be pending). */
@@ -49,18 +49,18 @@ export const activeAuthorization = (
  * (a handful per company), so it is read whole.
  */
 export const pseAuthorizationsQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
 }) =>
   queryOptions<AuthorizationView[], XhandlerAxiosError>({
-    queryKey: pseKeys.authorizations(tenantId, companyId),
+    queryKey: pseKeys.authorizations(domain, companyId),
     queryFn: async () =>
       (
         await listPseAuthorizations({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,
@@ -71,26 +71,26 @@ export const usePseAuthorizationsQuery = ({
 }: {
   companyId: string;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery({
-    ...pseAuthorizationsQueryOptions({ tenantId, companyId }),
-    enabled: !!tenantId && !!companyId,
+    ...pseAuthorizationsQueryOptions({ domain, companyId }),
+    enabled: !!domain && !!companyId,
   });
 };
 
 /** Both writes change the company's emission mode or the authorizations it depends on. */
 const useInvalidatePse = (companyId: string) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return async () => {
     await queryClient.invalidateQueries({
-      queryKey: pseKeys.authorizations(tenantId, companyId),
+      queryKey: pseKeys.authorizations(domain, companyId),
     });
     await queryClient.invalidateQueries({
-      queryKey: companyKeys.detail(tenantId, companyId),
+      queryKey: companyKeys.detail(domain, companyId),
     });
     void queryClient.invalidateQueries({
-      queryKey: companyKeys.list(tenantId),
+      queryKey: companyKeys.list(domain),
     });
   };
 };
@@ -104,13 +104,13 @@ export const useAuthorizePseMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const invalidate = useInvalidatePse(companyId);
   return useMutation<AuthorizationView, XhandlerAxiosError, Authorization>({
     mutationFn: async (body) =>
       (
         await authorizePse({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body,
           throwOnError: true,
         })
@@ -132,13 +132,13 @@ export const useRevokePseMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const invalidate = useInvalidatePse(companyId);
   return useMutation<RevokePseAuthorizationResponse, XhandlerAxiosError, void>({
     mutationFn: async () =>
       (
         await revokePseAuthorization({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           throwOnError: true,
         })
       ).data,
@@ -155,20 +155,20 @@ export const useSetEmissionModeMutation = (
   companyId: string,
   options?: IMutationCallbacks<CompanyView, EmissionMode, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   const invalidate = useInvalidatePse(companyId);
   return useMutation<CompanyView, XhandlerAxiosError, EmissionMode>({
     mutationFn: async (body) =>
       (
         await setEmissionMode({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body,
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, body) => {
-      queryClient.setQueryData(companyKeys.detail(tenantId, companyId), data);
+      queryClient.setQueryData(companyKeys.detail(domain, companyId), data);
       await invalidate();
       await options?.onSuccess?.(data, body);
     },

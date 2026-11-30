@@ -1,7 +1,7 @@
 package io.github.projectopenubl.xhandler.keys;
 
 import io.github.projectopenubl.xhandler.utils.Ids;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.SignatureLogProvider;
@@ -16,22 +16,22 @@ import java.util.UUID;
 public class SignatureLog {
 
     private final SignatureLogProvider signatureLogProvider;
-    private final TenantAccess access;
+    private final DomainAccess access;
 
-    public SignatureLog(SignatureLogProvider signatureLogProvider, TenantAccess access) {
+    public SignatureLog(SignatureLogProvider signatureLogProvider, DomainAccess access) {
         this.signatureLogProvider = signatureLogProvider;
         this.access = access;
     }
 
-    public void record(UUID tenantId, UUID documentId, String serieNumero, UUID signingKeyId, String digestValue, String actor) {
-        record(tenantId, documentId, serieNumero, signingKeyId, null, digestValue, actor);
+    public void record(UUID domainId, UUID documentId, String serieNumero, UUID signingKeyId, String digestValue, String actor) {
+        record(domainId, documentId, serieNumero, signingKeyId, null, digestValue, actor);
     }
 
-    public void record(UUID tenantId, UUID documentId, String serieNumero, UUID signingKeyId, UUID platformKeyId, String digestValue,
+    public void record(UUID domainId, UUID documentId, String serieNumero, UUID signingKeyId, UUID platformKeyId, String digestValue,
             String actor) {
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enterAsPlatform(tenantId);
-            signatureLogProvider.addSignature(Ids.newId(), tenantId, documentId, serieNumero, signingKeyId, platformKeyId, digestValue, actor);
+            access.enterAsPlatform(domainId);
+            signatureLogProvider.addSignature(Ids.newId(), domainId, documentId, serieNumero, signingKeyId, platformKeyId, digestValue, actor);
         });
     }
 }

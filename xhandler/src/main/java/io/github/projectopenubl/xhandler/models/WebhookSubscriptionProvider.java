@@ -5,7 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Consumer;
 
-/** Storage of {@link WebhookSubscriptionModel}s; every method joins the caller's transaction, which entered the tenant. */
+/** Storage of {@link WebhookSubscriptionModel}s; every method joins the caller's transaction, which entered the domain. */
 public interface WebhookSubscriptionProvider {
 
     /** Creates a webhookSubscription with {@code id}: {@code init} sets its fields before it is persisted. */
@@ -32,7 +32,7 @@ public interface WebhookSubscriptionProvider {
     /** Writes pending changes now, so constraint violations surface here. */
     void flush();
 
-    List<WebhookSubscriptionModel> getActiveWebhookSubscriptions(UUID tenantId);
+    List<WebhookSubscriptionModel> getActiveWebhookSubscriptions(UUID domainId);
 
     List<WebhookSubscriptionModel> getWebhookSubscriptions();
 }

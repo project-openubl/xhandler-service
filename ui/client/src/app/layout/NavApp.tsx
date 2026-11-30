@@ -8,9 +8,9 @@ import { Nav, NavExpandable, NavItem, NavList } from "@patternfly/react-core";
 import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
 import { usePlatformRoles } from "@app/hooks/usePlatformRoles";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useMyTenantsQuery } from "@app/queries/xhandler/tenants";
-import { useLastTenantStore } from "@app/stores/useLastTenantStore";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
+import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
+import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 
 interface INavAppProps {
   onSelect: () => void;
@@ -18,7 +18,7 @@ interface INavAppProps {
 
 /** Top-level URL segment → sidebar group (ADR 0001, 0002). */
 const GROUP_OF_SEGMENT: Record<string, string> = {
-  organizaciones: "comprobantes",
+  dominios: "comprobantes",
   estado: "comprobantes",
   plataforma: "plataforma",
   padron: "padron",
@@ -42,66 +42,66 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   const auth = useAuth();
   const platformRoles = usePlatformRoles();
 
-  // Tenant pages carry the tenant in the URL; elsewhere the last one opened (if still a
+  // Domain pages carry the domain in the URL; elsewhere the last one opened (if still a
   // membership) or the only one.
-  const selectedTenantId = useSelectedTenantId();
-  const lastTenantId = useLastTenantStore((state) => state.lastTenantId);
+  const selectedDomain = useSelectedDomain();
+  const lastDomain = useLastDomainStore((state) => state.lastDomain);
   // Only with a session: a 404 page outside the private routes renders this shell without one.
-  const { data: tenants } = useMyTenantsQuery({
+  const { data: domains } = useMyDomainsQuery({
     options: { enabled: xhandler.isAvailable && auth.isAuthenticated() },
   });
-  const tenantId =
-    selectedTenantId ||
-    tenants?.find((tenant) => tenant.id === lastTenantId)?.id ||
-    (tenants?.length === 1 ? (tenants[0].id ?? "") : "");
+  const domain =
+    selectedDomain ||
+    domains?.find((item) => item.name === lastDomain)?.name ||
+    (domains?.length === 1 ? (domains[0].name ?? "") : "");
 
   // Company pages (U4) carry the company in the URL; their links show only there.
   const companyMatch = matchRoute({
-    to: "/organizaciones/$tenantId/empresas/$companyId",
+    to: "/dominios/$domain/empresas/$companyId",
     fuzzy: true,
   });
   const companyId = companyMatch ? companyMatch.companyId : "";
   const companyLinks = [
-    { to: "/organizaciones/$tenantId/empresas/$companyId/pse", label: "PSE" },
-    { to: "/organizaciones/$tenantId/empresas/$companyId/sire", label: "SIRE" },
+    { to: "/dominios/$domain/empresas/$companyId/pse", label: "PSE" },
+    { to: "/dominios/$domain/empresas/$companyId/sire", label: "SIRE" },
     {
-      to: "/organizaciones/$tenantId/empresas/$companyId/conformidad",
+      to: "/dominios/$domain/empresas/$companyId/conformidad",
       label: "Facturas negociables",
     },
     // Documents and data (U1b)
     {
-      to: "/organizaciones/$tenantId/empresas/$companyId/recepciones",
+      to: "/dominios/$domain/empresas/$companyId/recepciones",
       label: "Recepciones",
     },
     {
-      to: "/organizaciones/$tenantId/empresas/$companyId/catalogos",
+      to: "/dominios/$domain/empresas/$companyId/catalogos",
       label: "Catálogos",
     },
     {
-      to: "/organizaciones/$tenantId/empresas/$companyId/reportes",
+      to: "/dominios/$domain/empresas/$companyId/reportes",
       label: "Reportes",
     },
     {
-      to: "/organizaciones/$tenantId/empresas/$companyId/adaptadores",
+      to: "/dominios/$domain/empresas/$companyId/adaptadores",
       label: "Tokens de adaptadores",
     },
   ] as const;
-  // Tenant administration (U1a), after the tenant's companies and jobs.
-  const tenantLinks = [
-    { to: "/organizaciones/$tenantId/documentos", label: "Comprobantes" },
-    { to: "/organizaciones/$tenantId/borradores", label: "Emisión manual" },
-    { to: "/organizaciones/$tenantId/miembros", label: "Miembros" },
-    { to: "/organizaciones/$tenantId/webhooks", label: "Webhooks" },
-    { to: "/organizaciones/$tenantId/notificaciones", label: "Notificaciones" },
-    { to: "/organizaciones/$tenantId/configuracion", label: "Configuración" },
+  // Domain administration (U1a), after the domain's companies and jobs.
+  const domainLinks = [
+    { to: "/dominios/$domain/documentos", label: "Comprobantes" },
+    { to: "/dominios/$domain/borradores", label: "Emisión manual" },
+    { to: "/dominios/$domain/miembros", label: "Miembros" },
+    { to: "/dominios/$domain/webhooks", label: "Webhooks" },
+    { to: "/dominios/$domain/notificaciones", label: "Notificaciones" },
+    { to: "/dominios/$domain/configuracion", label: "Configuración" },
     // Documents and data (U1b)
-    { to: "/organizaciones/$tenantId/correo", label: "Correo" },
-    { to: "/organizaciones/$tenantId/exportaciones", label: "Exportaciones" },
+    { to: "/dominios/$domain/correo", label: "Correo" },
+    { to: "/dominios/$domain/exportaciones", label: "Exportaciones" },
   ] as const;
 
   // Platform console (ADR 0012): only for platform admins, while xhandler answers.
   const platformLinks = [
-    { to: "/plataforma/organizaciones", label: "Organizaciones" },
+    { to: "/plataforma/dominios", label: "Dominios" },
     { to: "/plataforma/envios", label: "Envío a SUNAT" },
     { to: "/plataforma/pse", label: "PSE" },
     { to: "/plataforma/sire", label: "SIRE" },
@@ -141,71 +141,65 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
           {xhandler.isAvailable ? (
             <>
               <NavItem
-                isActive={!!matchRoute({ to: "/organizaciones", fuzzy: false })}
+                isActive={!!matchRoute({ to: "/dominios", fuzzy: false })}
               >
-                <Link to="/organizaciones">Organizaciones</Link>
+                <Link to="/dominios">Dominios</Link>
               </NavItem>
-              {tenantId ? (
+              {domain ? (
                 <>
                   <NavItem
                     isActive={
                       !!matchRoute({
-                        to: "/organizaciones/$tenantId/empresas",
-                        params: { tenantId },
+                        to: "/dominios/$domain/empresas",
+                        params: { domain },
                         fuzzy: true,
                       })
                     }
                   >
-                    <Link
-                      to="/organizaciones/$tenantId/empresas"
-                      params={{ tenantId }}
-                    >
+                    <Link to="/dominios/$domain/empresas" params={{ domain }}>
                       Empresas
                     </Link>
                   </NavItem>
                   <NavItem
                     isActive={
                       !!matchRoute({
-                        to: "/organizaciones/$tenantId/trabajos",
-                        params: { tenantId },
+                        to: "/dominios/$domain/trabajos",
+                        params: { domain },
                         fuzzy: true,
                       })
                     }
                   >
-                    <Link
-                      to="/organizaciones/$tenantId/trabajos"
-                      params={{ tenantId }}
-                    >
+                    <Link to="/dominios/$domain/trabajos" params={{ domain }}>
                       Trabajos
                     </Link>
                   </NavItem>
-                  {tenantLinks.map(({ to, label }) => (
+                  {domainLinks.map(({ to, label }) => (
                     <NavItem
                       key={to}
                       isActive={
-                        !!matchRoute({ to, params: { tenantId }, fuzzy: true })
+                        !!matchRoute({ to, params: { domain }, fuzzy: true })
                       }
                     >
-                      <Link to={to} params={{ tenantId }}>
+                      <Link to={to} params={{ domain }}>
                         {label}
                       </Link>
                     </NavItem>
                   ))}
                 </>
               ) : null}
-              {tenantId && companyId
+              {domain && companyId
                 ? companyLinks.map(({ to, label }) => (
                     <NavItem
                       key={to}
                       isActive={
                         !!matchRoute({
                           to,
-                          params: { tenantId, companyId },
+                          params: { domain, companyId },
                           fuzzy: true,
                         })
                       }
                     >
-                      <Link to={to} params={{ tenantId, companyId }}>
+                      <Link to={to} params={{ domain, companyId }}>
                         {label}
                       </Link>
                     </NavItem>

@@ -18,18 +18,18 @@ Read `.rulesync/rules/toastr.md`, `component-boundaries.md`, `forms.md` and the 
 export const useJobCancelMutation = (
   options?: IMutationCallbacks<JobView, JobView, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<JobView, XhandlerAxiosError, JobView>({
     mutationFn: async (job) =>
       (
         await cancelJob({
-          path: { tenantId, jobId: job.id ?? "" },
+          path: { domain, jobId: job.id ?? "" },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, job) => {
-      await queryClient.invalidateQueries({ queryKey: jobKeys.list(tenantId) });
+      await queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
       await options?.onSuccess?.(data, job);
     },
     onError: options?.onError,
@@ -63,6 +63,6 @@ const cancelJob = useJobCancelMutation({
 />
 ```
 
-4. **Gate** the action with `disabledProps` from `useTenantRole()` / `useSearchpePermissions()`.
+4. **Gate** the action with `disabledProps` from `useDomainRole()` / `useSearchpePermissions()`.
 5. **Forms**: a modal or page form shows the failure in `FormSubmitError` instead of a toast.
 6. **Test** the gating and any helper in Vitest; the round-trip in the surface's e2e spec.

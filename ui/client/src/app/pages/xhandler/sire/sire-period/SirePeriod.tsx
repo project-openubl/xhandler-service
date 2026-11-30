@@ -39,18 +39,18 @@ import type { SirePeriodView } from "@app/client/xhandler";
 import { ApiErrorText } from "@app/components/ApiErrorText";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { SireStatusLabel } from "@app/components/SireStatusLabel";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import {
   type ISirePeriodPath,
@@ -110,9 +110,9 @@ const requestBlocker = (
  * SUNAT is called by jobs, so the period refreshes while one is running.
  */
 export const SirePeriod: React.FC<ISirePeriodProps> = ({ companyId }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
 
   const [selection, setSelection] = usePersistentState({
@@ -322,21 +322,21 @@ export const SirePeriod: React.FC<ISirePeriodProps> = ({ companyId }) => {
   return (
     <>
       <DocumentTitle title={`SIRE - ${title}`} />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones">Organizaciones</Link>
+            <Link to="/dominios">Dominios</Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>
@@ -347,8 +347,8 @@ export const SirePeriod: React.FC<ISirePeriodProps> = ({ companyId }) => {
         <Content component={ContentVariants.p}>
           Los registros de ventas y compras de {title} ante SUNAT, por periodo.{" "}
           <Link
-            to="/organizaciones/$tenantId/empresas/$companyId/sire/periodos"
-            params={{ tenantId, companyId }}
+            to="/dominios/$domain/empresas/$companyId/sire/periodos"
+            params={{ domain, companyId }}
           >
             Ver los periodos solicitados
           </Link>

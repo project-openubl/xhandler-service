@@ -24,6 +24,7 @@ import { ClearFiltersButton } from "@app/components/ClearFiltersButton";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import {
   JOB_STATE_PRESENTATION,
   JobStateLabel,
@@ -31,16 +32,15 @@ import {
 import { ListPagination } from "@app/components/ListPagination";
 import { SingleSelectFilter } from "@app/components/SingleSelectFilter";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   isJobCancelable,
   isTerminalJobState,
@@ -68,11 +68,11 @@ const jobErrorText = (job: JobView): string | undefined => {
   return typeof message === "string" ? message : undefined;
 };
 
-/** The tenant's background jobs, shaped like Pulp's tasks (ADR 0007). */
+/** The domain's background jobs, shaped like Pulp's tasks (ADR 0007). */
 export const JobList: React.FC = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const [cancelTarget, setCancelTarget] = useState<JobView | null>(null);
 
   const [pagination, setPagination] = usePersistentState({
@@ -151,8 +151,8 @@ export const JobList: React.FC = () => {
       {
         cell: job.id ? (
           <Link
-            to="/organizaciones/$tenantId/trabajos/$jobId"
-            params={{ tenantId, jobId: job.id }}
+            to="/dominios/$domain/trabajos/$jobId"
+            params={{ domain, jobId: job.id }}
           >
             {job.name ?? job.id}
           </Link>
@@ -210,11 +210,11 @@ export const JobList: React.FC = () => {
   return (
     <>
       <DocumentTitle title="Trabajos" />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Content component={ContentVariants.h1}>Trabajos</Content>
         <Content component={ContentVariants.p}>
-          Las tareas en segundo plano de esta organización y su estado.
+          Las tareas en segundo plano de este dominio y su estado.
         </Content>
       </PageSection>
       <PageSection>

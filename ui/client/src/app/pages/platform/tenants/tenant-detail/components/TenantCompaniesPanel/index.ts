@@ -1,1 +1,0 @@
-export { TenantCompaniesPanel } from "./TenantCompaniesPanel";

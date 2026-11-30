@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { JobDetail } from "./JobDetail";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/trabajos/$jobId",
+  "/_authenticated/dominios/$domain/trabajos/$jobId",
 );
 
 export const JobDetailRoute: React.FC = () => {

@@ -24,13 +24,13 @@ import { DataView, DataViewTable } from "@patternfly/react-data-view";
 
 import type { Preference } from "@app/client/xhandler";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
-import { useTenantRole } from "@app/hooks/useTenantRole";
 import {
   useNotificationPreferencesMutation,
   useNotificationPreferencesQuery,
@@ -42,9 +42,9 @@ import { notificationKindLabel } from "@app/utils/notificationKinds";
 
 import { preferencesSchema } from "./preferencesSchema";
 
-/** Which notification kinds reach the organization by email and in the console (admin). */
+/** Which notification kinds reach the domain by email and in the console (admin). */
 export const NotificationPreferences: React.FC = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { data, isLoading, error } = useNotificationPreferencesQuery();
 
   const body = (() => {
@@ -66,14 +66,11 @@ export const NotificationPreferences: React.FC = () => {
   return (
     <>
       <DocumentTitle title="Preferencias de notificación" />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link
-              to="/organizaciones/$tenantId/notificaciones"
-              params={{ tenantId }}
-            >
+            <Link to="/dominios/$domain/notificaciones" params={{ domain }}>
               Notificaciones
             </Link>
           </BreadcrumbItem>
@@ -84,7 +81,7 @@ export const NotificationPreferences: React.FC = () => {
         </Content>
         <Content component={ContentVariants.p}>
           Elige qué avisos llegan por correo al correo de notificaciones de la
-          organización y cuáles se muestran en la consola.
+          dominio y cuáles se muestran en la consola.
         </Content>
       </PageSection>
       <PageSection>
@@ -110,7 +107,7 @@ interface IPreferencesFormProps {
 const PreferencesForm: React.FC<IPreferencesFormProps> = ({ initial }) => {
   const formId = useId();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const isReadOnly = !can("admin");
   const { control, handleSubmit, formState, reset } = useForm({

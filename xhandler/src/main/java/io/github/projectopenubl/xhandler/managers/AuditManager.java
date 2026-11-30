@@ -1,6 +1,6 @@
 package io.github.projectopenubl.xhandler.managers;
 
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.Map;
 import org.jboss.logging.Logger;
@@ -17,11 +17,11 @@ public class AuditManager {
 
     private static final Logger LOG = Logger.getLogger("xhandler.audit");
 
-    public void record(TenantScope scope, String action, String objectType, Object objectId, Map<String, Object> details) {
-        String tenant = String.valueOf(scope.tenantId());
+    public void record(DomainScope scope, String action, String objectType, Object objectId, Map<String, Object> details) {
+        String domain = String.valueOf(scope.domainId());
         String actor = scope.actor().auditName();
         String object = objectId == null ? null : objectId.toString();
-        MDC.put("audit.tenant", tenant);
+        MDC.put("audit.domain", domain);
         MDC.put("audit.actor", actor);
         MDC.put("audit.action", action);
         MDC.put("audit.object_type", objectType);
@@ -29,10 +29,10 @@ public class AuditManager {
             MDC.put("audit.object_id", object);
         }
         try {
-            LOG.infof("tenant=%s actor=%s action=%s object=%s:%s details=%s", tenant, actor, action, objectType, object,
+            LOG.infof("domain=%s actor=%s action=%s object=%s:%s details=%s", domain, actor, action, objectType, object,
                     details == null ? Map.of() : details);
         } finally {
-            MDC.remove("audit.tenant");
+            MDC.remove("audit.domain");
             MDC.remove("audit.actor");
             MDC.remove("audit.action");
             MDC.remove("audit.object_type");
@@ -40,7 +40,7 @@ public class AuditManager {
         }
     }
 
-    public void record(TenantScope scope, String action, String objectType, Object objectId) {
+    public void record(DomainScope scope, String action, String objectType, Object objectId) {
         record(scope, action, objectType, objectId, null);
     }
 }

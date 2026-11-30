@@ -12,7 +12,7 @@ import java.util.List;
 
 /**
  * Documents in a resumen diario follow its outcome (DESIGN.md §9.2.4). Runs in the transaction that
- * wrote the RC's outcome, with its tenant open.
+ * wrote the RC's outcome, with its domain open.
  */
 @ApplicationScoped
 public class SummaryOutcomes {

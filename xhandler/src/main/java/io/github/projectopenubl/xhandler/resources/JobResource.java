@@ -9,7 +9,7 @@ import io.github.projectopenubl.xhandler.models.JobModel;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
-/** A tenant's jobs, shaped like Pulp's tasks so xhandler-ui can reuse pulp-ui-2's patterns (§10.1). */
-@Path("/api/v1/tenants/{tenantId}/jobs")
+/** A domain's jobs, shaped like Pulp's tasks so xhandler-ui can reuse pulp-ui-2's patterns (§10.1). */
+@Path("/api/v1/domains/{domain}/jobs")
 public class JobResource {
 
     private final ModelToRepresentation modelToRepresentation;
@@ -29,10 +29,10 @@ public class JobResource {
     private final JobProvider jobProvider;
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final Jobs jobs;
 
-    public JobResource(TenantAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation) {
+    public JobResource(DomainAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.jobProvider = jobProvider;
         this.access = access;
@@ -43,12 +43,13 @@ public class JobResource {
     @GET
     @Transactional
     public PageRepresentation<JobRepresentation> list(
-            @PathParam("tenantId") UUID tenantId,
+            @PathParam("domain") String domainName,
             @QueryParam("state") String state,
             @QueryParam("name") String name,
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
-        access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<JobModel> page = jobProvider.getJobs(state, name, from, size);
@@ -59,8 +60,9 @@ public class JobResource {
     @GET
     @Path("/{jobId}")
     @Transactional
-    public JobRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("jobId") UUID jobId) {
-        access.enter(tenantId, Role.VIEWER);
+    public JobRepresentation get(@PathParam("domain") String domainName, @PathParam("jobId") UUID jobId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         JobModel job = jobProvider.getJob(jobId).orElse(null);
         if (job == null) {
             throw ApiException.notFound();
@@ -72,8 +74,9 @@ public class JobResource {
     @POST
     @Path("/{jobId}/cancel")
     @Transactional
-    public JobRepresentation cancel(@PathParam("tenantId") UUID tenantId, @PathParam("jobId") UUID jobId) {
-        access.enter(tenantId, Role.OPERATOR);
+    public JobRepresentation cancel(@PathParam("domain") String domainName, @PathParam("jobId") UUID jobId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.OPERATOR);
         JobModel job = jobProvider.getJob(jobId).orElse(null);
         if (job == null) {
             throw ApiException.notFound();

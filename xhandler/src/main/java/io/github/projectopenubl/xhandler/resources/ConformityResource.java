@@ -8,8 +8,8 @@ import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.models.ConformityProvider;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
@@ -32,7 +32,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Factura negociable conformity (DESIGN.md §11.8): per document, per company, and an export for
  * factoring (no CAVALI integration). An objected factura gets a guided credit note type 13.
  */
-@Path("/api/v1/tenants/{tenantId}")
+@Path("/api/v1/domains/{domain}")
 public class ConformityResource {
 
     private final CompanyManager companyManager;
@@ -40,11 +40,11 @@ public class ConformityResource {
     private final DocumentProvider documentProvider;
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final ConformityProvider conformityProvider;
     private final AuditManager auditor;
 
-    public ConformityResource(TenantAccess access, ConformityProvider conformityProvider, AuditManager auditor, DocumentProvider documentProvider, CompanyManager companyManager) {
+    public ConformityResource(DomainAccess access, ConformityProvider conformityProvider, AuditManager auditor, DocumentProvider documentProvider, CompanyManager companyManager) {
         this.companyManager = companyManager;
         this.documentProvider = documentProvider;
         this.access = access;
@@ -56,8 +56,9 @@ public class ConformityResource {
     @GET
     @Path("/documents/{documentId}/conformity")
     @Transactional
-    public ConformityRepresentation document(@PathParam("tenantId") UUID tenantId, @PathParam("documentId") UUID documentId) {
-        access.enter(tenantId, Role.VIEWER);
+    public ConformityRepresentation document(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         ConformityProvider.ConformityRow r = conformityProvider.getDocumentConformity(documentId).orElseThrow(ApiException::notFound);
         Map<String, Object> creditNote = null;
         if ("objected".equals(r.state())) {
@@ -70,10 +71,11 @@ public class ConformityResource {
     @GET
     @Path("/companies/{companyId}/conformity")
     @Transactional
-    public PageRepresentation<ConformityRepresentation> list(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId,
+    public PageRepresentation<ConformityRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Schema(description = "pending, agreed, objected o silent_agreement; sin filtro, todas.") @QueryParam("state") String state,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        access.enter(tenantId, Role.VIEWER);
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -88,8 +90,9 @@ public class ConformityResource {
     @GET
     @Path("/companies/{companyId}/conformity/export")
     @Transactional
-    public Response export(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @QueryParam("state") String state) {
-        TenantScope scope = access.enter(tenantId, Role.VIEWER);
+    public Response export(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @QueryParam("state") String state) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.VIEWER);
         companyManager.getCompany(companyId);
         StringBuilder csv = new StringBuilder("﻿serie_numero,fecha_emision,adquirente_ruc,adquirente,moneda,total,conformidad,"
                 + "aceptada_sunat,vence_plazo,resuelta\r\n");

@@ -31,15 +31,15 @@ public class JpaMaintenanceProvider implements MaintenanceProvider {
     @Override
     public List<ExpiredDocument> getExpiredDocuments() {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT tenant_id, document_id FROM xhandler.expired_documents(500)").getResultList();
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, document_id FROM xhandler.expired_documents(500)").getResultList();
         return rows.stream().map(r -> new ExpiredDocument((UUID) r[0], (UUID) r[1])).toList();
     }
 
     @Override
-    public List<String> purgeDocuments(UUID tenantId, List<UUID> documentIds) {
+    public List<String> purgeDocuments(UUID domainId, List<UUID> documentIds) {
         @SuppressWarnings("unchecked")
         List<String> keys = em.createNativeQuery("SELECT * FROM xhandler.purge_documents(:t, cast(:ids AS uuid[]))")
-                .setParameter("t", tenantId).setParameter("ids", documentIds.toArray(UUID[]::new)).getResultList();
+                .setParameter("t", domainId).setParameter("ids", documentIds.toArray(UUID[]::new)).getResultList();
         return keys;
     }
 

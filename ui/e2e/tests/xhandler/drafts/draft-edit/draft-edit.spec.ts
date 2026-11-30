@@ -1,11 +1,11 @@
 import { expect, test } from "@support/fixtures";
 
-test("an unknown draft is a 404 page", async ({ page, tenantsPage }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+test("an unknown draft is a 404 page", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   await page.goto(
-    `/organizaciones/${tenantId}/borradores/00000000-0000-0000-0000-000000000000`,
+    `/dominios/${domain}/borradores/00000000-0000-0000-0000-000000000000`,
   );
   await expect(
     page.getByRole("heading", { name: "404: La página no existe" }),
@@ -14,12 +14,12 @@ test("an unknown draft is a 404 page", async ({ page, tenantsPage }) => {
 
 test("defaults a dollar draft to SUNAT's rate and looks up the buyer", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
-  await page.goto(`/organizaciones/${tenantId}/borradores`);
+  await page.goto(`/dominios/${domain}/borradores`);
   await page.getByRole("button", { name: "Nuevo borrador" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo borrador" });
   const company = dialog.getByRole("combobox", { name: "Empresa" });
@@ -27,7 +27,7 @@ test("defaults a dollar draft to SUNAT's rate and looks up the buyer", async ({
   test.skip(
     (await company.getByRole("option").first().textContent()) ===
       "No hay empresas",
-    "the organization has no company",
+    "the domain has no company",
   );
   await dialog
     .getByRole("combobox", { name: "Tipo de comprobante" })

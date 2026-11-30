@@ -18,9 +18,9 @@ import {
 
 import type { MemberView } from "@app/client/xhandler";
 import { FormSubmitError } from "@app/components/FormSubmitError";
+import { DOMAIN_ROLE_LABELS } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
-import { TENANT_ROLE_LABELS } from "@app/hooks/useTenantRole";
 import {
   ASSIGNABLE_MEMBER_ROLES,
   type AssignableMemberRole,
@@ -72,7 +72,7 @@ const ChangeMemberRoleForm: React.FC<{
     onSuccess: (data) =>
       addNotification({
         variant: "success",
-        title: `${data.subject ?? "El miembro"} ahora es ${TENANT_ROLE_LABELS[data.role as AssignableMemberRole] ?? data.role}`,
+        title: `${data.subject ?? "El miembro"} ahora es ${DOMAIN_ROLE_LABELS[data.role as AssignableMemberRole] ?? data.role}`,
       }),
     onError: (error) =>
       setSubmitError(
@@ -112,7 +112,7 @@ const ChangeMemberRoleForm: React.FC<{
                     <FormSelectOption
                       key={role}
                       value={role}
-                      label={TENANT_ROLE_LABELS[role]}
+                      label={DOMAIN_ROLE_LABELS[role]}
                     />
                   ))}
                 </FormSelect>

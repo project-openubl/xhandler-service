@@ -33,7 +33,7 @@ describe("proxy path rewrites", () => {
 
 describe("hasUnsafePathSegments", () => {
   it("accepts ordinary API paths, whatever their query says", () => {
-    expect(hasUnsafePathSegments("/api/xhandler/v1/tenants")).toBe(false);
+    expect(hasUnsafePathSegments("/api/xhandler/v1/domains")).toBe(false);
     expect(
       hasUnsafePathSegments("/api/searchpe/contribuyentes?filter=a%2Fb/../c"),
     ).toBe(false);
@@ -42,7 +42,7 @@ describe("hasUnsafePathSegments", () => {
 
   it.each([
     "/api/xhandler/../q/metrics",
-    "/api/xhandler/./v1/tenants",
+    "/api/xhandler/./v1/domains",
     "/api/xhandler/v1/..",
     "/api/xhandler/%2e%2e/q/metrics",
     "/api/xhandler/%2E./q/metrics",
@@ -73,10 +73,10 @@ describe("resolveApiProxyPath", () => {
   it("reaches xhandler's admin API through the same proxy (ADR 0012)", () => {
     expect(
       resolveApiProxyPath(
-        "/api/xhandler/admin/v1/tenants?q=acme",
+        "/api/xhandler/admin/v1/domains?q=acme",
         XHANDLER_API_ROUTE,
       ),
-    ).toBe("/api/admin/v1/tenants?q=acme");
+    ).toBe("/api/admin/v1/domains?q=acme");
   });
 
   it("allows searchpe's readiness check and nothing else outside /api/", () => {

@@ -3,19 +3,19 @@ import { DocumentsPage } from "@support/pom/documentDataPages";
 
 test("uploads an xbuilder JSON and opens the document it became", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const documents = new DocumentsPage(page);
-  await documents.goto(tenantId!);
+  await documents.goto(domain!);
   await documents.expectLoaded();
 
   await page.getByRole("button", { name: "Subir comprobante" }).click();
   const dialog = page.getByRole("dialog", { name: "Subir comprobante" });
   const company = dialog.getByLabel("Empresa");
-  // The setup gave the organization a company: wait for the picker to fill.
+  // The setup gave the domain a company: wait for the picker to fill.
   await expect(company.locator("option").first()).not.toHaveText(
     /Cargando empresas|No hay empresas/,
   );
@@ -56,13 +56,13 @@ test("uploads an xbuilder JSON and opens the document it became", async ({
 
 test("shows why the service refused an upload", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const documents = new DocumentsPage(page);
-  await documents.goto(tenantId!);
+  await documents.goto(domain!);
   await documents.expectLoaded();
   await page.getByRole("button", { name: "Subir comprobante" }).click();
   const dialog = page.getByRole("dialog", { name: "Subir comprobante" });

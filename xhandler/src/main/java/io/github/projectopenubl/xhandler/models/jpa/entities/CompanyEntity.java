@@ -9,7 +9,7 @@ import java.util.UUID;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
-/** An issuer (RUC) of a tenant. A RUC exists once on the platform per environment. */
+/** An issuer (RUC) of a domain. A RUC exists once on the platform per environment. */
 @Entity
 @Table(name = "company")
 public class CompanyEntity extends PanacheEntityBase {
@@ -17,7 +17,7 @@ public class CompanyEntity extends PanacheEntityBase {
     @Id
     private UUID id;
 
-    private UUID tenantId;
+    private UUID domainId;
     private String ruc;
     private String razonSocial;
     private String nombreComercial;
@@ -42,7 +42,7 @@ public class CompanyEntity extends PanacheEntityBase {
     private boolean emailOnAccept;
     private String emailSubject;
     private String emailBody;
-    /** RUC/DNI lookup provider (DESIGN.md §17): searchpe or a commercial one with a tenant token */
+    /** RUC/DNI lookup provider (DESIGN.md §17): searchpe or a commercial one with a domain token */
     private String lookupProvider;
     private boolean active = true;
     /** Holds SUNAT attempts for all its documents (DESIGN.md §24.1) */
@@ -66,12 +66,12 @@ public class CompanyEntity extends PanacheEntityBase {
         this.id = id;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public String getRuc() {

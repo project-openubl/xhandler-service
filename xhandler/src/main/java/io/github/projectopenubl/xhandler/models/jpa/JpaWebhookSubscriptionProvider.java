@@ -74,8 +74,8 @@ public class JpaWebhookSubscriptionProvider implements WebhookSubscriptionProvid
     }
 
     @Override
-    public List<WebhookSubscriptionModel> getActiveWebhookSubscriptions(UUID tenantId) {
-        return wrap(repository.list("tenantId = ?1 and active and deletedAt is null", tenantId));
+    public List<WebhookSubscriptionModel> getActiveWebhookSubscriptions(UUID domainId) {
+        return wrap(repository.list("domainId = ?1 and active and deletedAt is null", domainId));
     }
 
     @Override

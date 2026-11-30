@@ -1,9 +1,11 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import io.github.projectopenubl.xhandler.models.DocumentModel;
 
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.Reply;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.sendAnswer;
 import static io.restassured.RestAssured.given;
@@ -49,15 +51,15 @@ class DeliveryTest {
     @Inject
     MockMailbox mailbox;
 
-    UUID tenant;
+    UUID domain;
     UUID company;
     String base;
 
     @BeforeEach
     void setUp() {
-        tenant = tenantOf("alice");
-        company = companies.verified(tenant, "fake");
-        base = "/api/v1/tenants/" + tenant;
+        domain = domainOf("alice");
+        company = companies.verified(domain, "fake");
+        base = "/api/v1/domains/" + nameOf(domain);
         mailbox.clear();
     }
 
@@ -138,7 +140,7 @@ class DeliveryTest {
         assertTrue(mailbox.getMailsSentTo("compras@comprador.pe").isEmpty());
 
         String ruc = io.github.projectopenubl.xhandler.Api.randomRuc();
-        UUID production = companies.verified(tenant, "production", ruc);
+        UUID production = companies.verified(domain, "production", ruc);
         java.io.File pfx = io.github.projectopenubl.xhandler.keys.TestCertificates.generate(ruc);
         io.restassured.RestAssured.given().auth().oauth2(new io.quarkus.test.keycloak.client.KeycloakTestClient().getAccessToken("alice"))
                 .multiPart("file", pfx, "application/x-pkcs12").multiPart("password", io.github.projectopenubl.xhandler.keys.TestCertificates.PASSWORD)
@@ -153,7 +155,7 @@ class DeliveryTest {
     void suppressed_addresses_in_cc_are_dropped() {
         String id = emit(invoice(cliente())).then().statusCode(201).extract().path("id");
         String bounced = "rebote-" + UUID.randomUUID() + "@comprador.pe";
-        as("olga").body(Map.of("address", bounced)).post("/api/admin/v1/tenants/" + tenant + "/email-suppressions").then().statusCode(200);
+        as("olga").body(Map.of("address", bounced)).post("/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
         as("alice").body(Map.of("to", List.of("compras@comprador.pe"), "cc", List.of(bounced))).post(base + "/documents/" + id + "/email")
                 .then().statusCode(202);
         await().atMost(WAIT).until(() -> !mailbox.getMailsSentTo("compras@comprador.pe").isEmpty());
@@ -177,7 +179,7 @@ class DeliveryTest {
         String id = emit(invoice(cliente())).then().statusCode(201).extract().path("id");
         String address = "rebote-" + UUID.randomUUID() + "@comprador.pe";
         as("olga").body(Map.of("address", address, "reason", "hard_bounce"))
-                .post("/api/admin/v1/tenants/" + tenant + "/email-suppressions").then().statusCode(200);
+                .post("/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
         as("alice").body(Map.of("to", List.of(address))).post(base + "/documents/" + id + "/email").then().statusCode(422)
                 .body("kind", equalTo("email_suppressed"));
         as("alice").get(base + "/email-suppressions").then().statusCode(200).body("address", hasItem(address));
@@ -185,7 +187,7 @@ class DeliveryTest {
     }
 
     @Test
-    void tenants_are_notified_in_app_and_by_email() {
+    void domains_are_notified_in_app_and_by_email() {
         String notify = "avisos-" + UUID.randomUUID() + "@empresa.pe";
         as("alice").body(Map.of("notification_email", notify)).put(base + "/notification-settings").then().statusCode(200);
         EngineStub.on("/v1/send", body -> Reply.ok(sendAnswer("exception", 1034, "permanent_content", null)));
@@ -229,21 +231,21 @@ class DeliveryTest {
         as("alice").get(path).then().statusCode(200).body("nombre", equalTo("EMPRESA 20333333333 S.A.C.")).body("cached", equalTo(false));
         as("alice").get(path).then().statusCode(200).body("cached", equalTo(true));
         as("alice").get(base + "/companies/" + company + "/catalogs/customer?q=20333333333").then().body("items", hasSize(1));
-        assertTrue(EngineStub.requests().stream().anyMatch(r -> r.body().equals("Bearer tok")), "the tenant's token is sent");
+        assertTrue(EngineStub.requests().stream().anyMatch(r -> r.body().equals("Bearer tok")), "the domain's token is sent");
         as("alice").get(base + "/companies/" + company + "/lookup/dni/123").then().statusCode(422);
     }
 
     @Test
     void the_public_lookup_answers_only_the_status() {
-        UUID production = companies.verified(tenant, "production");
+        UUID production = companies.verified(domain, "production");
         String ruc = as("alice").get(base + "/companies/" + production).then().extract().path("ruc");
-        TestDocuments.Created doc = docs.pending(tenant, production, "t-" + UUID.randomUUID() + ":invoice", d -> {
+        TestDocuments.Created doc = docs.pending(domain, production, "t-" + UUID.randomUUID() + ":invoice", d -> {
             d.setSunatEnv("production");
             d.setStatus("accepted");
             d.setNextAttemptAt(null);
             d.setTotal(new BigDecimal("118.00"));
         });
-        DocumentModel stored = docs.get(tenant, doc.id());
+        DocumentModel stored = docs.get(domain, doc.id());
         Map<String, Object> request = new HashMap<>(Map.of("ruc", ruc, "tipo_comprobante", "01", "serie", "F001", "numero", stored.getNumero(),
                 "fecha_emision", stored.getFechaEmision().toString(), "total", "118.00"));
         given().contentType("application/json").body(request).post("/api/v1/public/lookup").then().statusCode(200)

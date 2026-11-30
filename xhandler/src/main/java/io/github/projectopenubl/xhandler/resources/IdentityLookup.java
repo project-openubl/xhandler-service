@@ -10,8 +10,8 @@ import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.managers.CredentialManager;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.clients.Egress;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.ws.rs.GET;
@@ -30,17 +30,17 @@ import tools.jackson.core.JacksonException;
 
 /**
  * RUC/DNI lookup behind one interface, {@code lookup(tipo, numero)} (DESIGN.md §17): the platform's
- * searchpe, or a commercial provider with the tenant's token (credential kind {@code lookup}:
+ * searchpe, or a commercial provider with the domain's token (credential kind {@code lookup}:
  * {@code url} with {@code {tipo}} and {@code {numero}} placeholders, and {@code token}). Results are
- * cached in the company's customer catalog. Provider URLs are tenant-supplied: egress rules apply.
+ * cached in the company's customer catalog. Provider URLs are user-supplied: egress rules apply.
  */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}/lookup/{tipo}/{numero}")
+@Path("/api/v1/domains/{domain}/companies/{companyId}/lookup/{tipo}/{numero}")
 public class IdentityLookup {
 
     private final CompanyManager companyManager;
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final CredentialManager credentials;
     private final CatalogResource catalogs;
     private final Egress egress;
@@ -51,7 +51,7 @@ public class IdentityLookup {
 
     static final java.time.Duration CACHE_TTL = java.time.Duration.ofDays(30);
 
-    public IdentityLookup(TenantAccess access, CredentialManager credentials, CatalogResource catalogs, Egress egress, ObjectMapper json,
+    public IdentityLookup(DomainAccess access, CredentialManager credentials, CatalogResource catalogs, Egress egress, ObjectMapper json,
             @ConfigProperty(name = "xhandler.lookup.searchpe-url") Optional<String> searchpeUrl,
             io.github.projectopenubl.xhandler.managers.AuditManager auditor, io.github.projectopenubl.xhandler.models.CatalogProvider catalogProvider,
             CompanyManager companyManager) {
@@ -68,8 +68,9 @@ public class IdentityLookup {
 
     @Operation(operationId = "lookupIdentity")
     @GET
-    public IdentityRepresentation lookup(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId, @PathParam("tipo") String tipo,
+    public IdentityRepresentation lookup(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("tipo") String tipo,
             @PathParam("numero") String numero) {
+        UUID domainId = access.idOf(domainName);
         String catalogTipo = switch (tipo) {
             case "ruc" -> {
                 if (!numero.matches("[12]\\d{10}")) {
@@ -85,11 +86,11 @@ public class IdentityLookup {
             }
             default -> throw ApiException.notFound();
         };
-        record Provider(String url, String token, boolean tenantSupplied) {}
+        record Provider(String url, String token, boolean userSupplied) {}
         Object cachedOrProvider = QuarkusTransaction.requiringNew().call(() -> {
-            TenantScope scope = access.enter(tenantId, Role.OPERATOR);
+            DomainScope scope = access.enter(domainId, Role.OPERATOR);
             CompanyModel company = companyManager.getCompany(companyId);
-            // Personal data: every lookup is audited (rate limits per tenant belong to the gateway)
+            // Personal data: every lookup is audited (rate limits per domain belong to the gateway)
             auditor.record(scope, "lookup.identity", "company", companyId, Map.of("tipo", tipo, "numero", numero));
             Optional<EntryRepresentation> cached = catalogs.byKey(companyId, "customer", catalogTipo + ":" + numero);
             if (cached.isPresent() && cached.get().data().has("lookup_at")
@@ -114,7 +115,7 @@ public class IdentityLookup {
         String urlTipo = ruc ? "ruc" : "dni";
         String urlNumero = String.format(ruc ? "%011d" : "%08d", Long.parseLong(numero));
         String url = provider.url().replace("{tipo}", urlTipo).replace("{numero}", urlNumero);
-        if (provider.tenantSupplied()) {
+        if (provider.userSupplied()) {
             egress.check(url);
         }
         JsonNode answer;
@@ -145,7 +146,7 @@ public class IdentityLookup {
         IdentityRepresentation identity = new IdentityRepresentation(tipo, numero, nombre, first(answer, "direccion", "domicilioFiscal"), first(answer, "estado", "estadoContribuyente"),
                 first(answer, "condicion", "condicionDomicilio"), false);
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enter(tenantId, Role.OPERATOR);
+            access.enter(domainId, Role.OPERATOR);
             Optional<EntryRepresentation> existing = catalogs.byKey(companyId, "customer", catalogTipo + ":" + numero);
             // Merge: fields the user entered (contact, email...) are kept; only the looked-up ones change
             ObjectNode data = existing.map(e -> (ObjectNode) e.data().deepCopy()).orElseGet(json::createObjectNode);
@@ -162,7 +163,7 @@ public class IdentityLookup {
                 data.put("condicion", identity.condicion());
             }
             data.put("lookup_at", java.time.Instant.now().toString());
-            catalogs.upsert(tenantId, companyId, "customer", data, existing.map(EntryRepresentation::id).orElse(null));
+            catalogs.upsert(domainId, companyId, "customer", data, existing.map(EntryRepresentation::id).orElse(null));
         });
         return identity;
     }

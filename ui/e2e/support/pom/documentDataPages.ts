@@ -1,29 +1,29 @@
 import { expect, type Page } from "@playwright/test";
 
 import { DataViewList } from "./DataViewList";
-import { CompaniesPage, TenantsPage } from "./pages";
+import { CompaniesPage, DomainsPage } from "./pages";
 
 /** Page objects of the documents and data screens (U1b). */
 
-/** The first company of the first organization as `{ tenantId, companyId }`, or undefined. */
+/** The first company of the first domain as `{ domain, companyId }`, or undefined. */
 export const firstCompany = async (
   page: Page,
-): Promise<{ tenantId: string; companyId: string } | undefined> => {
-  const tenantId = await new TenantsPage(page).firstTenantId();
-  if (!tenantId) return undefined;
+): Promise<{ domain: string; companyId: string } | undefined> => {
+  const domain = await new DomainsPage(page).firstDomain();
+  if (!domain) return undefined;
   const companies = new CompaniesPage(page);
-  await companies.goto(tenantId);
+  await companies.goto(domain);
   await companies.expectLoaded();
   // Count only once the table settled: while loading it has no link either.
   await expect(
-    companies.firstRowOrEmpty("Esta organización aún no tiene empresas"),
+    companies.firstRowOrEmpty("Este dominio aún no tiene empresas"),
   ).toBeVisible();
   const companyLink = companies.table.getByRole("link").first();
   if ((await companyLink.count()) === 0) return undefined;
   const match = (await companyLink.getAttribute("href"))?.match(
-    /\/organizaciones\/([^/]+)\/empresas\/([^/?]+)/,
+    /\/dominios\/([^/]+)\/empresas\/([^/?]+)/,
   );
-  return match ? { tenantId: match[1], companyId: match[2] } : undefined;
+  return match ? { domain: match[1], companyId: match[2] } : undefined;
 };
 
 export class DocumentsPage extends DataViewList {
@@ -31,8 +31,8 @@ export class DocumentsPage extends DataViewList {
     super(page, "Comprobantes", "Tabla de comprobantes");
   }
 
-  async goto(tenantId: string) {
-    await this.page.goto(`/organizaciones/${tenantId}/documentos`);
+  async goto(domain: string) {
+    await this.page.goto(`/dominios/${domain}/documentos`);
   }
 }
 
@@ -41,9 +41,9 @@ export class ReceptionsPage extends DataViewList {
     super(page, "Recepciones", "Tabla de recepciones");
   }
 
-  async goto({ tenantId, companyId }: { tenantId: string; companyId: string }) {
+  async goto({ domain, companyId }: { domain: string; companyId: string }) {
     await this.page.goto(
-      `/organizaciones/${tenantId}/empresas/${companyId}/recepciones`,
+      `/dominios/${domain}/empresas/${companyId}/recepciones`,
     );
   }
 }
@@ -53,10 +53,8 @@ export class ReportsPage extends DataViewList {
     super(page, "Reportes", "Tabla de reportes");
   }
 
-  async goto({ tenantId, companyId }: { tenantId: string; companyId: string }) {
-    await this.page.goto(
-      `/organizaciones/${tenantId}/empresas/${companyId}/reportes`,
-    );
+  async goto({ domain, companyId }: { domain: string; companyId: string }) {
+    await this.page.goto(`/dominios/${domain}/empresas/${companyId}/reportes`);
   }
 }
 
@@ -65,9 +63,9 @@ export class AdapterTokensPage extends DataViewList {
     super(page, "Tokens de adaptadores", "Tabla de tokens de adaptadores");
   }
 
-  async goto({ tenantId, companyId }: { tenantId: string; companyId: string }) {
+  async goto({ domain, companyId }: { domain: string; companyId: string }) {
     await this.page.goto(
-      `/organizaciones/${tenantId}/empresas/${companyId}/adaptadores`,
+      `/dominios/${domain}/empresas/${companyId}/adaptadores`,
     );
   }
 }
@@ -77,21 +75,21 @@ export class ExportsPage extends DataViewList {
     super(page, "Exportaciones", "Tabla de exportaciones");
   }
 
-  async goto(tenantId: string) {
-    await this.page.goto(`/organizaciones/${tenantId}/exportaciones`);
+  async goto(domain: string) {
+    await this.page.goto(`/dominios/${domain}/exportaciones`);
   }
 }
 
 export class EmailSettingsPage extends DataViewList {
   constructor(page: Page) {
-    super(page, "Correo", "Tabla de dominios remitentes");
+    super(page, "Correo", "Tabla de dominios de correo");
   }
 
   readonly suppressions = this.page.getByRole("grid", {
     name: "Tabla de direcciones suprimidas",
   });
 
-  async goto(tenantId: string) {
-    await this.page.goto(`/organizaciones/${tenantId}/correo`);
+  async goto(domain: string) {
+    await this.page.goto(`/dominios/${domain}/correo`);
   }
 }

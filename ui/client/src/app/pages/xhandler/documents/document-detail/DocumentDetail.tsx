@@ -43,9 +43,9 @@ import {
   RENDER_DATE_FORMAT,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   type DocumentFileKind,
   isDocumentSettling,
@@ -93,9 +93,9 @@ const FILE_LABELS: Record<DocumentFileKind, string> = {
 export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
   documentId,
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
   const [isKebabOpen, setIsKebabOpen] = useState(false);
   const [accessUrl, setAccessUrl] = useState<string | null>(null);
@@ -317,8 +317,8 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
       label: "Empresa",
       value: document.company_id ? (
         <Link
-          to="/organizaciones/$tenantId/empresas/$companyId"
-          params={{ tenantId, companyId: document.company_id }}
+          to="/dominios/$domain/empresas/$companyId"
+          params={{ domain, companyId: document.company_id }}
         >
           Ver empresa
         </Link>
@@ -340,8 +340,8 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
         label,
         value: (
           <Link
-            to="/organizaciones/$tenantId/documentos/$documentId"
-            params={{ tenantId, documentId: id }}
+            to="/dominios/$domain/documentos/$documentId"
+            params={{ domain, documentId: id }}
           >
             {label === "Documento que lo anula" && voidingDocument?.serie_numero
               ? voidingDocument.serie_numero
@@ -372,13 +372,10 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones">Organizaciones</Link>
+            <Link to="/dominios">Dominios</Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
-            <Link
-              to="/organizaciones/$tenantId/documentos"
-              params={{ tenantId }}
-            >
+            <Link to="/dominios/$domain/documentos" params={{ domain }}>
               Comprobantes
             </Link>
           </BreadcrumbItem>

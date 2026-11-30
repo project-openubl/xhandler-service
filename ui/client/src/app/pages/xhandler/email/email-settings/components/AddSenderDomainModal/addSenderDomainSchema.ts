@@ -7,10 +7,10 @@ export const addSenderDomainSchema = object({
   domain: string()
     .trim()
     .lowercase()
-    .required("Escribe el dominio.")
+    .required("Escribe el dominio de correo.")
     .matches(
       DOMAIN,
-      "Escribe un dominio como empresa.com.pe, sin @ ni https://.",
+      "Escribe un dominio de correo como empresa.com.pe, sin @ ni https://.",
     ),
 });
 

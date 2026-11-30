@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { PseAuthorization } from "./PseAuthorization";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/empresas/$companyId_/pse",
+  "/_authenticated/dominios/$domain/empresas/$companyId_/pse",
 );
 
 export const PseAuthorizationRoute: React.FC = () => {

@@ -19,14 +19,14 @@ import {
 
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useCompaniesListQuery } from "@app/queries/xhandler/companies";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 import {
@@ -35,11 +35,11 @@ import {
   toPageParams,
 } from "@app/utils/listState";
 
-/** A tenant's companies (RUCs), the level below the organization (ADR 0002). */
+/** A domain's companies (RUCs), the level below the domain (ADR 0002). */
 export const CompanyList: React.FC = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const navigate = useNavigate();
-  const { disabledProps } = useTenantRole();
+  const { disabledProps } = useDomainRole();
   const [pagination, setPagination] = usePersistentState({
     ...PAGINATION_LIST_STATE.pagination,
     storage: "url",
@@ -63,8 +63,8 @@ export const CompanyList: React.FC = () => {
       {
         cell: company.id ? (
           <Link
-            to="/organizaciones/$tenantId/empresas/$companyId"
-            params={{ tenantId, companyId: company.id }}
+            to="/dominios/$domain/empresas/$companyId"
+            params={{ domain, companyId: company.id }}
           >
             {company.ruc}
           </Link>
@@ -108,7 +108,7 @@ export const CompanyList: React.FC = () => {
     isEmpty: rows.length === 0,
     emptyState: (
       <TableEmptyState
-        title="Esta organización aún no tiene empresas"
+        title="Este dominio aún no tiene empresas"
         body="Registra una empresa con su RUC para empezar a emitir."
       />
     ),
@@ -117,7 +117,7 @@ export const CompanyList: React.FC = () => {
   return (
     <>
       <DocumentTitle title="Empresas" />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Flex
           justifyContent={{ default: "justifyContentSpaceBetween" }}
@@ -126,7 +126,7 @@ export const CompanyList: React.FC = () => {
           <FlexItem>
             <Content component={ContentVariants.h1}>Empresas</Content>
             <Content component={ContentVariants.p}>
-              Las empresas (RUC) que emiten comprobantes en esta organización.
+              Las empresas (RUC) que emiten comprobantes en este dominio.
             </Content>
           </FlexItem>
           <FlexItem>
@@ -134,8 +134,8 @@ export const CompanyList: React.FC = () => {
               variant="primary"
               onClick={() =>
                 navigate({
-                  to: "/organizaciones/$tenantId/empresas/nueva",
-                  params: { tenantId },
+                  to: "/dominios/$domain/empresas/nueva",
+                  params: { domain },
                 })
               }
               {...disabledProps("admin")}

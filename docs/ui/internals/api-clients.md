@@ -12,7 +12,7 @@ under `client/openapi/`:
 `xhandler-admin.json` is xhandler-service's admin document (`/api/admin/v1`, platform admins
 only, [ADR 0012](../../adr/0012-platform-console-admin-api.md)): a separate build output
 (`xhandler/target/openapi-admin/`), kept out of the public document and the SDKs. Its operations
-are named `admin…` (`adminListTenants`), and it goes through xhandler's proxy and session.
+are named `admin…` (`adminListDomains`), and it goes through xhandler's proxy and session.
 
 The specs are byte-identical copies of the Maven builds (`npm run openapi:refresh`); the
 generated folders are gitignored and rebuilt by `npm run generate` (`prepare` runs it on

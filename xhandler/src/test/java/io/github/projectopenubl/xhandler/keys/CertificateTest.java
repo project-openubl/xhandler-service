@@ -1,9 +1,11 @@
 package io.github.projectopenubl.xhandler.keys;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import static io.github.projectopenubl.xhandler.Api.as;
 import static io.github.projectopenubl.xhandler.Api.createCompany;
 import static io.github.projectopenubl.xhandler.Api.randomRuc;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.restassured.RestAssured.given;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.notNullValue;
@@ -42,31 +44,31 @@ class CertificateTest {
         EngineStub.reset();
     }
 
-    private static io.restassured.response.ValidatableResponse upload(UUID tenant, UUID company, File pfx, String password) {
+    private static io.restassured.response.ValidatableResponse upload(UUID domain, UUID company, File pfx, String password) {
         return given().auth().oauth2(new KeycloakTestClient().getAccessToken("alice"))
                 .multiPart("file", pfx, "application/x-pkcs12")
                 .multiPart("password", password)
-                .put("/api/v1/tenants/" + tenant + "/companies/" + company + "/certificate")
+                .put("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/certificate")
                 .then();
     }
 
     @Test
     void certificate_import_verifies_the_ruc_and_documents_are_signed_in_the_vault() throws Exception {
-        UUID tenant = tenantOf("alice");
+        UUID domain = domainOf("alice");
         String ruc = randomRuc();
-        UUID company = createCompany("alice", tenant, ruc);
+        UUID company = createCompany("alice", domain, ruc);
         File pfx = TestCertificates.generate(ruc);
 
-        upload(tenant, company, pfx, TestCertificates.PASSWORD).statusCode(200)
+        upload(domain, company, pfx, TestCertificates.PASSWORD).statusCode(200)
                 .body("ruc", equalTo(ruc))
                 .body("ruc_matches", equalTo(true))
                 .body("valid_until", notNullValue());
         // A matching RUC in a (possibly self-signed) certificate doesn't verify the company
-        as("alice").get("/api/v1/tenants/" + tenant + "/companies/" + company)
+        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/companies/" + company)
                 .then().body("ruc_verified_at", org.hamcrest.Matchers.nullValue());
 
         // Signing goes engine prepare -> vault -> engine finalize; the key never reaches the engine
-        as("alice").body(INVOICE).post("/api/v1/tenants/" + tenant + "/companies/" + company + "/documents")
+        as("alice").body(INVOICE).post("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/documents")
                 .then().statusCode(201).body("digest_value", equalTo("digest-123"));
 
         JsonNode finalize = new JsonMapper().readTree(EngineStub.lastBody("/v1/sign/finalize"));
@@ -80,33 +82,33 @@ class CertificateTest {
         assertTrue(EngineStub.requests().stream().noneMatch(r -> r.body().contains("PRIVATE")));
 
         // Uploading again replaces the active key
-        upload(tenant, company, pfx, TestCertificates.PASSWORD).statusCode(200);
+        upload(domain, company, pfx, TestCertificates.PASSWORD).statusCode(200);
     }
 
     @Test
     void sandbox_company_without_certificate_signs_with_the_demo_key() {
-        UUID tenant = tenantOf("alice");
-        UUID company = createCompany("alice", tenant, randomRuc());
+        UUID domain = domainOf("alice");
+        UUID company = createCompany("alice", domain, randomRuc());
 
-        as("alice").body(INVOICE).post("/api/v1/tenants/" + tenant + "/companies/" + company + "/documents")
+        as("alice").body(INVOICE).post("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/documents")
                 .then().statusCode(201).body("digest_value", org.hamcrest.Matchers.startsWith("digest-"));
         assertTrue(EngineStub.lastBody("/v1/sign").contains("\"demo_key\":true"));
     }
 
     @Test
     void expired_certificate_is_rejected() {
-        UUID tenant = tenantOf("alice");
-        UUID company = createCompany("alice", tenant, randomRuc());
-        upload(tenant, company, EXPIRED, "password").statusCode(422)
+        UUID domain = domainOf("alice");
+        UUID company = createCompany("alice", domain, randomRuc());
+        upload(domain, company, EXPIRED, "password").statusCode(422)
                 .body("kind", equalTo("invalid_certificate"))
                 .body("message", equalTo("El certificado digital está vencido."));
     }
 
     @Test
     void wrong_password_is_rejected() {
-        UUID tenant = tenantOf("alice");
-        UUID company = createCompany("alice", tenant, randomRuc());
-        upload(tenant, company, VALID, "not-the-password").statusCode(422).body("kind", equalTo("wrong_password"));
+        UUID domain = domainOf("alice");
+        UUID company = createCompany("alice", domain, randomRuc());
+        upload(domain, company, VALID, "not-the-password").statusCode(422).body("kind", equalTo("wrong_password"));
     }
 
     @Test

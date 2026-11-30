@@ -2,7 +2,7 @@ package io.github.projectopenubl.xhandler.jobs;
 
 import io.github.projectopenubl.xhandler.models.JobProvider;
 
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.Reply;
 import static io.github.projectopenubl.xhandler.xml.EngineStub.sendAnswer;
 import static org.awaitility.Awaitility.await;
@@ -59,14 +59,14 @@ class RecoveryTest {
     @Inject
     WorkerRuntime worker;
 
-    UUID tenant;
+    UUID domain;
     UUID company;
     String endpoint;
 
     @BeforeEach
     void setUp() {
-        tenant = tenantOf("alice");
-        company = companies.verified(tenant, "fake");
+        domain = domainOf("alice");
+        company = companies.verified(domain, "fake");
         endpoint = "t-" + UUID.randomUUID() + ":invoice";
     }
 
@@ -82,7 +82,7 @@ class RecoveryTest {
     void a_dead_workers_send_goes_through_unknown_and_is_resolved_once() {
         // The document's send started on a worker that then died
         UUID job = UUID.randomUUID();
-        TestDocuments.Created doc = docs.pending(tenant, company, endpoint, d -> {
+        TestDocuments.Created doc = docs.pending(domain, company, endpoint, d -> {
             d.setNextAttemptAt(Instant.now().plusSeconds(5));
             d.setSendStartedAt(Instant.now().minusSeconds(60));
             d.setAttempts(1);
@@ -95,13 +95,13 @@ class RecoveryTest {
         EngineStub.on("/v1/status-cdr", body ->
                 Reply.ok("{\"status\":\"accepted\",\"code\":\"0001\",\"description\":\"aceptado\",\"cdr_zip\":\"UEsDBA==\"}"));
         await().atMost(WAIT).until(() -> "failed".equals(jobState(job)));
-        await().atMost(WAIT).until(() -> "accepted".equals(docs.get(tenant, doc.id()).getStatus()));
+        await().atMost(WAIT).until(() -> "accepted".equals(docs.get(domain, doc.id()).getStatus()));
         assertEquals(0, EngineStub.requests("/v1/send", doc.marker()).size(), "never resent blindly");
     }
 
     @Test
     void a_paused_worker_keeps_its_job_and_no_second_attempt_runs() throws Exception {
-        TestDocuments.Created doc = docs.pending(tenant, company, endpoint, d -> d.setNextAttemptAt(Instant.now().plusSeconds(2)));
+        TestDocuments.Created doc = docs.pending(domain, company, endpoint, d -> d.setNextAttemptAt(Instant.now().plusSeconds(2)));
         // The paused worker's lock connection is still alive: it holds the job lock (taken before
         // the job is visible, so recovery never sees it unlocked)
         try (Connection paused = connections.open("paused-worker")) {
@@ -122,7 +122,7 @@ class RecoveryTest {
             // The connection is gone: recovery fails the job and the waiting attempt runs
             await().atMost(WAIT).until(() -> "failed".equals(jobState(job)));
         }
-        await().atMost(WAIT).until(() -> DocumentModel.ACCEPTED.contains(docs.get(tenant, doc.id()).getStatus()));
+        await().atMost(WAIT).until(() -> DocumentModel.ACCEPTED.contains(docs.get(domain, doc.id()).getStatus()));
         assertEquals(1, EngineStub.requests("/v1/send", doc.marker()).size());
     }
 
@@ -132,11 +132,11 @@ class RecoveryTest {
         await().atMost(WAIT).until(() -> !worker.claimingJobs());
         await().atMost(WAIT).until(() -> !worker.running());
 
-        TestDocuments.Created doc = docs.pending(tenant, company, endpoint, null);
-        assertEquals("pending_send", docs.get(tenant, doc.id()).getStatus());
+        TestDocuments.Created doc = docs.pending(domain, company, endpoint, null);
+        assertEquals("pending_send", docs.get(domain, doc.id()).getStatus());
 
         worker.start();
-        await().atMost(WAIT).until(() -> "accepted".equals(docs.get(tenant, doc.id()).getStatus()));
+        await().atMost(WAIT).until(() -> "accepted".equals(docs.get(domain, doc.id()).getStatus()));
     }
 
     @Test
@@ -149,7 +149,7 @@ class RecoveryTest {
         List<TestDocuments.Created> created = new ArrayList<>();
         for (int i = 0; i < 8; i++) {
             int hours = (i * 5) % 8; // deadlines out of creation order
-            TestDocuments.Created doc = docs.pending(tenant, company, endpoint,
+            TestDocuments.Created doc = docs.pending(domain, company, endpoint,
                     d -> d.setDeadlineAt(Instant.now().plus(Duration.ofHours(10 + hours))));
             markers.add(doc.marker());
             created.add(doc);
@@ -173,12 +173,12 @@ class RecoveryTest {
             return Reply.ok(sendAnswer("accepted", 0, null, null));
         });
         // All due at once, so the reconciler sees the whole backlog in its first pass
-        docs.dueNow(tenant, created.stream().map(TestDocuments.Created::id).toList());
+        docs.dueNow(domain, created.stream().map(TestDocuments.Created::id).toList());
         await().atMost(Duration.ofSeconds(90)).until(() -> created.stream()
-                .allMatch(d -> "accepted".equals(docs.get(tenant, d.id()).getStatus())));
+                .allMatch(d -> "accepted".equals(docs.get(domain, d.id()).getStatus())));
 
         List<String> byDeadline = created.stream()
-                .sorted(java.util.Comparator.comparing(d -> docs.get(tenant, d.id()).getDeadlineAt()))
+                .sorted(java.util.Comparator.comparing(d -> docs.get(domain, d.id()).getDeadlineAt()))
                 .map(TestDocuments.Created::marker)
                 .toList();
         assertEquals(byDeadline, order);
@@ -239,11 +239,11 @@ class RecoveryTest {
 
     long outstandingAttempts() {
         return QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(tenant);
+            access.enterAsPlatform(domain);
             return jobProvider.countActiveJobs(endpoint);
         });
     }
 
     @Inject
-    io.github.projectopenubl.xhandler.security.TenantAccess access;
+    io.github.projectopenubl.xhandler.security.DomainAccess access;
 }

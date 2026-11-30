@@ -97,7 +97,7 @@ return (
 ```
 
 - List and detail pages put the header in its own `<PageSection>` and render
-  `<DocumentTitle>`. Tenant pages render `<TenantContextSelector />` above the header.
+  `<DocumentTitle>`. Domain pages render `<DomainContextSelector />` above the header.
 - Confirmations use `ConfirmActionModal`, never a hand-rolled `Modal`; detail fields a
   `DescriptionList`.
 - No inline `style` or custom CSS where a PatternFly component, layout or token exists.
@@ -111,7 +111,7 @@ return (
 - **Empty states carry no actions**: title naming what is empty, only **Limpiar filtros** for
   filtered results. `EmptyStateActions` only in `RouteErrorFallback`.
 - **Disabled, not hidden** ([ADR 0004](../../../docs/adr/0004-identity-and-permissions.md)):
-  actions spread `disabledProps(…)` from `useSearchpePermissions()` or `useTenantRole()` (a
+  actions spread `disabledProps(…)` from `useSearchpePermissions()` or `useDomainRole()` (a
   `GatedButton`, or `isAriaDisabled` + `tooltipProps` on a row action) instead of rendering on
   `can(…)`. A page the user can't use at all renders `UnauthorizedState`.
 

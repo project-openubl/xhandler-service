@@ -13,8 +13,8 @@ import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
@@ -34,7 +34,7 @@ import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 /** A company's signing certificate (.pfx). The private key goes into the {@link KeyVault}. */
-@Path("/api/v1/tenants/{tenantId}/companies/{companyId}/certificate")
+@Path("/api/v1/domains/{domain}/companies/{companyId}/certificate")
 public class CertificateResource {
 
     private final ModelToRepresentation modelToRepresentation;
@@ -44,13 +44,13 @@ public class CertificateResource {
     private final SigningKeyProvider signingKeyProvider;
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final KeyVault vault;
     private final AuditManager auditor;
     private final jakarta.transaction.TransactionSynchronizationRegistry transactions;
 
     public CertificateResource(
-            TenantAccess access, KeyVault vault, AuditManager auditor, jakarta.transaction.TransactionSynchronizationRegistry transactions, SigningKeyProvider signingKeyProvider, CompanyManager companyManager, ModelToRepresentation modelToRepresentation) {
+            DomainAccess access, KeyVault vault, AuditManager auditor, jakarta.transaction.TransactionSynchronizationRegistry transactions, SigningKeyProvider signingKeyProvider, CompanyManager companyManager, ModelToRepresentation modelToRepresentation) {
         this.modelToRepresentation = modelToRepresentation;
         this.companyManager = companyManager;
         this.signingKeyProvider = signingKeyProvider;
@@ -66,11 +66,12 @@ public class CertificateResource {
     @Consumes(MediaType.MULTIPART_FORM_DATA)
     @Transactional
     public CertificateRepresentation upload(
-            @PathParam("tenantId") UUID tenantId,
+            @PathParam("domain") String domainName,
             @PathParam("companyId") UUID companyId,
             @RestForm("file") FileUpload file,
             @RestForm("password") String password) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         // Serializes concurrent uploads for the same company
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (file == null || password == null) {
@@ -93,7 +94,7 @@ public class CertificateResource {
         signingKeyProvider.flush();
 
         SigningKeyModel key = signingKeyProvider.newSigningKey(Ids.newId());
-        key.setTenantId(tenantId);
+        key.setDomainId(domainId);
         key.setCompanyId(company.getId());
         key.setKeyRef(vault.storePrivateKey(imported.privateKey(), imported.certificate()));
         // Keep the vault in step with the database: drop the new key if the transaction rolls
@@ -140,8 +141,9 @@ public class CertificateResource {
     @Operation(operationId = "getCertificate")
     @GET
     @Transactional
-    public CertificateRepresentation get(@PathParam("tenantId") UUID tenantId, @PathParam("companyId") UUID companyId) {
-        access.enter(tenantId, Role.VIEWER);
+    public CertificateRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         CompanyModel company = companyManager.getCompany(companyId);
         return signingKeyProvider.getActiveSigningKey(company.getId()).map(k -> modelToRepresentation.toRepresentation(k, company)).orElseThrow(ApiException::notFound);
     }

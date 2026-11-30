@@ -233,11 +233,11 @@ public class JpaDocumentProvider implements DocumentProvider {
     }
 
     @Override
-    public void addPortalDelivery(UUID id, UUID tenantId, UUID documentId) {
+    public void addPortalDelivery(UUID id, UUID domainId, UUID documentId) {
         repository.getEntityManager().createNativeStatement("""
-                        INSERT INTO xhandler.delivery (id, tenant_id, document_id, channel, result) VALUES (:id, :tenant, :document, 'portal', 'downloaded')""")
+                        INSERT INTO xhandler.delivery (id, domain_id, document_id, channel, result) VALUES (:id, :domain, :document, 'portal', 'downloaded')""")
                 .setParameter("id", id)
-                .setParameter("tenant", tenantId)
+                .setParameter("domain", domainId)
                 .setParameter("document", documentId)
                 .execute();
     }
@@ -256,7 +256,7 @@ public class JpaDocumentProvider implements DocumentProvider {
     public List<SummaryGroup> getBoletasNeedingSummary(LocalDate today) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = repository.getEntityManager().createNativeQuery(
-                        "SELECT tenant_id, company_id, sunat_env, fecha_emision FROM xhandler.boletas_needing_summary(:today)")
+                        "SELECT domain_id, company_id, sunat_env, fecha_emision FROM xhandler.boletas_needing_summary(:today)")
                 .setParameter("today", today)
                 .getResultList();
         return rows.stream().map(r -> new SummaryGroup((UUID) r[0], (UUID) r[1], (String) r[2], Times.toLocalDate(r[3]))).toList();
@@ -264,21 +264,21 @@ public class JpaDocumentProvider implements DocumentProvider {
 
 
     @Override
-    public List<TenantRow> getDocumentsAtRisk(java.time.Duration horizon) {
+    public List<DomainRow> getDocumentsAtRisk(java.time.Duration horizon) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = repository.getEntityManager().createNativeQuery(
-                        "SELECT tenant_id, document_id FROM xhandler.documents_at_risk(make_interval(secs => :secs))")
+                        "SELECT domain_id, document_id FROM xhandler.documents_at_risk(make_interval(secs => :secs))")
                 .setParameter("secs", (double) horizon.toSeconds())
                 .getResultList();
-        return rows.stream().map(r -> new TenantRow((UUID) r[0], (UUID) r[1])).toList();
+        return rows.stream().map(r -> new DomainRow((UUID) r[0], (UUID) r[1])).toList();
     }
 
     @Override
-    public List<TenantRow> getDocumentsWithoutAmounts() {
+    public List<DomainRow> getDocumentsWithoutAmounts() {
         @SuppressWarnings("unchecked")
         List<Object[]> docs = repository.getEntityManager()
-                .createNativeQuery("SELECT tenant_id, document_id FROM xhandler.documents_without_amounts(200)").getResultList();
-        return docs.stream().map(r -> new TenantRow((UUID) r[0], (UUID) r[1])).toList();
+                .createNativeQuery("SELECT domain_id, document_id FROM xhandler.documents_without_amounts(200)").getResultList();
+        return docs.stream().map(r -> new DomainRow((UUID) r[0], (UUID) r[1])).toList();
     }
 
 

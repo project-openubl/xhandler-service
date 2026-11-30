@@ -3,9 +3,9 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import type { DraftView } from "@app/client/xhandler";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import { useDocumentDetailQuery } from "@app/queries/xhandler/documents";
 import {
@@ -30,11 +30,11 @@ vi.mock(import("@tanstack/react-router"), () => ({
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(),
 }));
-vi.mock(import("@app/hooks/useSelectedTenantId"), () => ({
-  useSelectedTenantId: vi.fn(),
+vi.mock(import("@app/hooks/useSelectedDomain"), () => ({
+  useSelectedDomain: vi.fn(),
 }));
-vi.mock(import("@app/hooks/useTenantRole"), () => ({
-  useTenantRole: vi.fn(),
+vi.mock(import("@app/hooks/useDomainRole"), () => ({
+  useDomainRole: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/companies"), () => ({
   useSuspenseCompanyDetailQuery: vi.fn(),
@@ -92,8 +92,8 @@ const setUp = ({
     addNotification: vi.fn(),
   } as unknown as ReturnType<typeof useNotifications>);
   vi.mocked(getDraftConflictKind).mockReturnValue(undefined);
-  vi.mocked(useSelectedTenantId).mockReturnValue("t1");
-  vi.mocked(useTenantRole).mockReturnValue({
+  vi.mocked(useSelectedDomain).mockReturnValue("t1");
+  vi.mocked(useDomainRole).mockReturnValue({
     role: canWrite ? "operator" : "viewer",
     can: () => canWrite,
     disabledProps: () =>
@@ -103,7 +103,7 @@ const setUp = ({
             isAriaDisabled: true,
             tooltipProps: { content: "Necesitas el rol Operador" },
           },
-  } as unknown as ReturnType<typeof useTenantRole>);
+  } as unknown as ReturnType<typeof useDomainRole>);
   vi.mocked(useSuspenseDraftDetailQuery).mockReturnValue({
     data: draft,
   } as unknown as ReturnType<typeof useSuspenseDraftDetailQuery>);

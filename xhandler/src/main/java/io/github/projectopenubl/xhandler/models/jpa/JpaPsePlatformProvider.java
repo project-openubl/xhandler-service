@@ -24,16 +24,16 @@ public class JpaPsePlatformProvider implements PsePlatformProvider {
     public List<PendingAuthorization> getPendingAuthorizations() {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("""
-                        SELECT id, tenant_id, company_id, ruc, razon_social, authorized_at, evidence_ref IS NOT NULL, created_at
+                        SELECT id, domain_id, domain_name, company_id, ruc, razon_social, authorized_at, evidence_ref IS NOT NULL, created_at
                         FROM xhandler.pending_pse_authorizations()""").getResultList();
-        return rows.stream().map(r -> new PendingAuthorization((UUID) r[0], (UUID) r[1], (UUID) r[2], (String) r[3], (String) r[4],
-                String.valueOf(r[5]), (Boolean) r[6])).toList();
+        return rows.stream().map(r -> new PendingAuthorization((UUID) r[0], (UUID) r[1], (String) r[2], (UUID) r[3], (String) r[4],
+                (String) r[5], String.valueOf(r[6]), (Boolean) r[7])).toList();
     }
 
     @Override
     public Optional<String> getAuthorizationEvidenceRef(UUID id) {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT tenant_id, evidence_ref FROM xhandler.pse_authorization_evidence(:id)")
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, evidence_ref FROM xhandler.pse_authorization_evidence(:id)")
                 .setParameter("id", id).getResultList();
         if (rows.isEmpty() || rows.get(0)[1] == null) {
             return Optional.empty();
@@ -43,9 +43,9 @@ public class JpaPsePlatformProvider implements PsePlatformProvider {
 
     @Override
     public boolean approveAuthorization(UUID id, String by) {
-        List<?> tenant = em.createNativeQuery("SELECT xhandler.approve_pse_authorization(:id, :by)").setParameter("id", id).setParameter("by", by)
+        List<?> domain = em.createNativeQuery("SELECT xhandler.approve_pse_authorization(:id, :by)").setParameter("id", id).setParameter("by", by)
                 .getResultList();
-        return !(tenant.isEmpty() || tenant.get(0) == null);
+        return !(domain.isEmpty() || domain.get(0) == null);
     }
 
     @Override

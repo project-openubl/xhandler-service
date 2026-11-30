@@ -81,7 +81,7 @@ public class JpaDocumentFileProvider implements DocumentFileProvider {
     @Override
     public DocumentFileModel addDocumentFile(DocumentModel document, String kind, io.github.projectopenubl.xhandler.files.FileStore.Stored stored) {
         return addDocumentFile(io.github.projectopenubl.xhandler.utils.Ids.newId(), file -> {
-            file.setTenantId(document.getTenantId());
+            file.setDomainId(document.getDomainId());
             file.setDocumentId(document.getId());
             file.setKind(kind);
             file.setStorageKey(stored.key());

@@ -42,19 +42,19 @@ public class JpaEmailProvider implements EmailProvider {
     }
 
     @Override
-    public void suppressEmail(UUID tenantId, String address, String reason) {
+    public void suppressEmail(UUID domainId, String address, String reason) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.email_suppression (tenant_id, address, reason) VALUES (:t, :a, :r)
-                        ON CONFLICT (tenant_id, address) DO UPDATE SET reason = excluded.reason""")
-                .setParameter("t", tenantId).setParameter("a", normalize(address)).setParameter("r", reason).execute();
+                        INSERT INTO xhandler.email_suppression (domain_id, address, reason) VALUES (:t, :a, :r)
+                        ON CONFLICT (domain_id, address) DO UPDATE SET reason = excluded.reason""")
+                .setParameter("t", domainId).setParameter("a", normalize(address)).setParameter("r", reason).execute();
     }
 
     @Override
-    public void addSenderDomain(UUID id, UUID tenantId, String domain, String verificationToken) {
+    public void addSenderDomain(UUID id, UUID domainId, String domain, String verificationToken) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.sender_domain (id, tenant_id, domain, verification_token) VALUES (:id, :t, :d, :token)
-                        ON CONFLICT (tenant_id, domain) DO NOTHING""")
-                .setParameter("id", id).setParameter("t", tenantId).setParameter("d", domain)
+                        INSERT INTO xhandler.sender_domain (id, domain_id, domain, verification_token) VALUES (:id, :t, :d, :token)
+                        ON CONFLICT (domain_id, domain) DO NOTHING""")
+                .setParameter("id", id).setParameter("t", domainId).setParameter("d", domain)
                 .setParameter("token", verificationToken).execute();
     }
 
@@ -91,12 +91,12 @@ public class JpaEmailProvider implements EmailProvider {
     }
 
     @Override
-    public void addEmailDelivery(UUID id, UUID tenantId, UUID documentId, String recipient, String result, String detail) {
+    public void addEmailDelivery(UUID id, UUID domainId, UUID documentId, String recipient, String result, String detail) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.delivery (id, tenant_id, document_id, channel, recipient, result, detail)
-                        VALUES (:id, :tenant, :document, 'email', :recipient, :result, :detail)""")
+                        INSERT INTO xhandler.delivery (id, domain_id, document_id, channel, recipient, result, detail)
+                        VALUES (:id, :domain, :document, 'email', :recipient, :result, :detail)""")
                 .setParameter("id", id)
-                .setParameter("tenant", tenantId)
+                .setParameter("domain", domainId)
                 .setParameter("document", documentId)
                 .setParameter("recipient", recipient)
                 .setParameter("result", result)

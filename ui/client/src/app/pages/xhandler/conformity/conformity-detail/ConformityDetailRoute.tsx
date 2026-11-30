@@ -5,7 +5,7 @@ import { getRouteApi } from "@tanstack/react-router";
 import { ConformityDetail } from "./ConformityDetail";
 
 const routeApi = getRouteApi(
-  "/_authenticated/organizaciones/$tenantId/empresas/$companyId_/conformidad/$documentId",
+  "/_authenticated/dominios/$domain/empresas/$companyId_/conformidad/$documentId",
 );
 
 export const ConformityDetailRoute: React.FC = () => {

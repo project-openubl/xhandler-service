@@ -8,7 +8,7 @@ import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.utils.Deadlines;
 
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.event.Event;
 import jakarta.transaction.Transactional;
@@ -21,8 +21,8 @@ import java.util.UUID;
 
 /**
  * Manual control of SUNAT attempts (DESIGN.md §24.1 rule 8): hold, release and retry, per document
- * or in bulk. The same actions back the tenant API and the admin API. Every method runs with the
- * document's tenant open and changes rows under a row lock.
+ * or in bulk. The same actions back the domain API and the admin API. Every method runs with the
+ * document's domain open and changes rows under a row lock.
  */
 @ApplicationScoped
 public class DocumentControlManager {
@@ -61,7 +61,7 @@ public class DocumentControlManager {
 
     /** Stops automatic attempts until released (hold_reason = operator). */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DocumentModel hold(TenantScope scope, UUID documentId) {
+    public DocumentModel hold(DomainScope scope, UUID documentId) {
         DocumentModel doc = lock(documentId);
         if (doc.definitive()) {
             throw ApiException.conflict("document_final", "El documento ya tiene una respuesta definitiva.");
@@ -74,7 +74,7 @@ public class DocumentControlManager {
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
-    public DocumentModel release(TenantScope scope, UUID documentId) {
+    public DocumentModel release(DomainScope scope, UUID documentId) {
         DocumentModel doc = lock(documentId);
         if (doc.getHoldReason() == null) {
             return doc;
@@ -95,7 +95,7 @@ public class DocumentControlManager {
      * pending_send} and is resent with the same number and bytes, once the user fixed the cause.
      */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DocumentModel retry(TenantScope scope, UUID documentId) {
+    public DocumentModel retry(DomainScope scope, UUID documentId) {
         DocumentModel doc = lock(documentId);
         if (doc.getSummaryDocumentId() != null) {
             // In a resumen diario: only once that summary failed. It leaves the summary and goes
@@ -123,9 +123,9 @@ public class DocumentControlManager {
         return doc;
     }
 
-    /** Bulk retry in the open tenant by filter (§24.1). Returns how many documents were retried. */
+    /** Bulk retry in the open domain by filter (§24.1). Returns how many documents were retried. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public int retryWhere(TenantScope scope, UUID companyId, String status, LocalDate from, LocalDate to) {
+    public int retryWhere(DomainScope scope, UUID companyId, String status, LocalDate from, LocalDate to) {
         List<DocumentModel> docs = documentProvider.getDocumentsToRetryForUpdate(status == null ? RETRY_FROM : Set.of(status), companyId, from, to);
         int n = 0;
         for (DocumentModel doc : docs) {
@@ -134,7 +134,7 @@ public class DocumentControlManager {
                 n++;
             }
         }
-        auditor.record(scope, "document.bulk_retry", "tenant", scope.tenantId(),
+        auditor.record(scope, "document.bulk_retry", "domain", scope.domainId(),
                 Map.of("count", n, "status", String.valueOf(status), "company_id", String.valueOf(companyId)));
         if (n > 0) {
             notifyReconciler();
@@ -142,7 +142,7 @@ public class DocumentControlManager {
         return n;
     }
 
-    private void retryLocked(TenantScope scope, DocumentModel doc) {
+    private void retryLocked(DomainScope scope, DocumentModel doc) {
         String previous = doc.getStatus();
         Instant now = Instant.now();
         if ("exception".equals(doc.getStatus())) {

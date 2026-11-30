@@ -21,9 +21,10 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
   hand-built URL.
 - JSON is **snake_case** in both directions. The spec documents the snake_case names, so the
   generated types match the wire; don't convert names by hand.
-- Tenant data lives under `/tenants/{tenantId}/…`: the tenant comes from the URL through
-  `useSelectedTenantId()` ([queries](queries.md)). A `404` there can mean a foreign tenant: show
-  it as "no existe", never as "forbidden" ([ADR 0002](../../../docs/adr/0002-navigation-partner-tenant-company.md)).
+- Domain data lives under `/domains/{domain}/…`, where `{domain}` is the domain's unique name
+  (never its id): the name comes from the URL through `useSelectedDomain()`
+  ([queries](queries.md)). A `404` there can mean a foreign domain: show it as "no existe",
+  never as "forbidden" ([ADR 0002](../../../docs/adr/0002-navigation-domain-company.md)).
 - Pages answer `{ items, limit, offset }` with no total ([list-reads](list-reads.md)).
 - Only the documented filters exist (`state`, `name` for jobs; `status`, `serie`, … for
   documents); don't filter client-side what the API can't.
@@ -48,17 +49,17 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 
 ## Permissions
 
-- The user's role per tenant comes from `GET /tenants`; gate actions with
-  `useTenantRole().can(minimum)` / `disabledProps(minimum)`, whose order mirrors the service's
+- The user's role per domain comes from `GET /domains`; gate actions with
+  `useDomainRole().can(minimum)` / `disabledProps(minimum)`, whose order mirrors the service's
   `Role#allows` (owner > admin > operator > viewer). Use the same minimum
-  role the endpoint's `TenantAccess.enter` requires.
+  role the endpoint's `DomainAccess.enter` requires.
 
 ## Admin API (platform console)
 
 - The admin API (`/api/admin/v1`, `client/openapi/xhandler-admin.json`) is called only through
   `@app/client/xhandler-admin`, from `queries/xhandler-admin/` and `pages/platform/`
   ([ADR 0012](../../../docs/adr/0012-platform-console-admin-api.md)). Its operations start with
-  `admin`; it has no tenant from the URL hook: the tenant is an explicit argument.
+  `admin`; it has no domain from the URL hook: the domain is an explicit argument.
 - Only `platform-admin` may call it: show the Plataforma section and its pages through
   `usePlatformRoles().has("platform-admin")` (display only; the server decides and audits).
 - Wide or destructive actions confirm, naming what they affect; one-time passwords are shown
@@ -75,12 +76,12 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 Pass/fail rubric for `/eval`. Check changed xhandler queries, hooks and pages.
 
 - [ ] Calls go through `@app/client/xhandler` with snake_case types; no hand-built URLs.
-- [ ] Tenant-scoped calls take the tenant from `useSelectedTenantId()`; tenant 404s read as
+- [ ] Domain-scoped calls take the domain from `useSelectedDomain()`; domain 404s read as
       "no existe".
 - [ ] Errors become text via `getMutationErrorMessage`; logic branches on `kind`, not `message`.
 - [ ] Writes are typed from their declared statuses; creates send an `Idempotency-Key`.
 - [ ] Job state uses `isTerminalJobState` / `isJobCancelable`; cancel is the `POST …/cancel`.
-- [ ] Actions are gated with `useTenantRole` at the endpoint's minimum role.
+- [ ] Actions are gated with `useDomainRole` at the endpoint's minimum role.
 - [ ] Public pages use `xhandlerPublicClient` and public endpoints only.
 - [ ] Admin API calls go through `@app/client/xhandler-admin` from `queries/xhandler-admin/`;
       platform pages show the unauthorized state without `platform-admin`.

@@ -28,8 +28,8 @@ The service operates in two roles, and only these (ADR 0016):
 
 | Role | Who signs | Who submits | Legal basis |
 |---|---|---|---|
-| **Software** (SEE-Del contribuyente) | Tenant's own certificate | Tenant's SOL user, to SUNAT | RS 097-2012 |
-| **PSE** (Proveedor de Servicios Electrónicos) | Platform's PSE certificate | Platform's own SOL user; the tenant authorizes the platform in SOL | RS 199-2015, RS 108-2022 |
+| **Software** (SEE-Del contribuyente) | Domain's own certificate | Domain's SOL user, to SUNAT | RS 097-2012 |
+| **PSE** (Proveedor de Servicios Electrónicos) | Platform's PSE certificate | Platform's own SOL user; the domain authorizes the platform in SOL | RS 199-2015, RS 108-2022 |
 
 ### 1.2 Customers and accounts
 
@@ -38,8 +38,9 @@ The service operates in two roles, and only these (ADR 0016):
   - large enterprises;
   - developers and startups;
   - software vendors reselling the service.
-- Account hierarchy: **Tenant → Company (RUC)**.
-  - A tenant owns one or more companies.
+- Account hierarchy: **Domain → Company (RUC)**.
+  - A domain is the tenant: the isolated space of a customer, as in pulpcore's domains (§6).
+  - A domain owns one or more companies.
 
 ### 1.3 In v1
 
@@ -85,9 +86,9 @@ The service operates in two roles, and only these (ADR 0016):
 | Application stack | Java 25, Maven, Quarkus: Hibernate/Panache, Flyway, OIDC, Micrometer, OpenTelemetry, SmallRye OpenAPI, Scheduler, Qute, Mailer, Dev Services |
 | Fiscal core | xhandler-rust, run as a stateless Rust sidecar ("engine") reached over localhost. The fallback is Panama FFM behind the same Java interface. |
 | Rejected options | Go: viable, but it means rewriting xsender. A Rust web stack: too much plumbing. Chicory/wasm: no networking, so xsender would be duplicated. |
-| Tenancy | One shared schema; `tenant_id` on every table, enforced by Hibernate's discriminator plus Postgres row-level security |
+| Tenancy (domains) | One shared schema; `domain_id` on every table, enforced by Hibernate's discriminator plus Postgres row-level security |
 | Identity | Keycloak OIDC for people (roles, 2FA) and machine clients (OAuth2 client credentials); public self-service signup |
-| Keys | PKCS#11 HSM. The platform PSE key is an HSM object. Tenant keys are wrapped under an HSM master key and unwrapped only inside the HSM to sign. |
+| Keys | PKCS#11 HSM. The platform PSE key is an HSM object. Domain keys are wrapped under an HSM master key and unwrapped only inside the HSM to sign. |
 | Other secrets | Envelope encryption in Postgres; several master keys active at once; a rotation command |
 | Async work | A Postgres job system modeled on pulpcore's tasking (exclusive resources, FIFO per resource, heartbeats on the lock connection, LISTEN/NOTIFY). Retry state lives on the document; a singleton reconciler with leases is the only creator of SUNAT attempts (§24). No Kafka, no Redis. |
 | Files | S3-compatible storage, content-addressed by sha256 and immutable |
@@ -95,13 +96,13 @@ The service operates in two roles, and only these (ADR 0016):
 | Availability | Lose nothing (RPO = 0) and no noticeable downtime (seconds of automatic failover), delivered by the infrastructure layer (Kubernetes + cloud, a separate project). The application is built to be failover-safe (§25.1). ISO 27001 controls from day one. |
 | License and repository | Apache-2.0; the code lives in a private GitHub repository |
 | PDF | Qute HTML templates rendered with OpenHTMLtoPDF |
-| Email | Platform default sender, or the tenant's own SMTP |
+| Email | Platform default sender, or the domain's own SMTP |
 | Numbering | Assigned by the service at emit |
 | Emit | Build, number, validate and sign inside the request, reply `201 pending_send`, send asynchronously |
 | Boletas | Sent individually up to D+5. A boleta still unsent after D+5 moves automatically into a resumen diario (RC, estado 1) before D+7. RC is also used for voiding. |
 | Billing and limits | Outside the service (§14): a billing platform and the API gateway. |
 | UI | xhandler-ui (separate container) built on the pulp-ui-2 blueprint |
-| Retention | 10 years by default (configurable). Full export when a tenant leaves; deleted 2 years later unless the tenant buys an archive plan. |
+| Retention | 10 years by default (configurable). Full export when a domain leaves; deleted 2 years later unless the domain buys an archive plan. |
 | Operating company | A Peruvian legal entity in the general regime (required for PSE registration). It invoices its own subscriptions through xhandler-service. |
 
 ---
@@ -147,25 +148,25 @@ Other rules:
 - **Buyer portal.** Issuers must give buyers authenticated web access to their documents for 1 year (RS 097-2012 art. 25; RS 117-2017 art. 29). The cited text explicitly covers boletas (and their notes) reported by resumen diario, and the CRE/CPE cases in art. 29.2 and 33.4. The service offers the portal for every document type anyway, since vendors do the same. It is served by xhandler-ui through capability links (§12).
 - **Retention.** Issuers keep documents at least 5 years, up to the prescription period of 4, 6 or 10 years (Código Tributario arts. 87.7, 87.8, 43).
 - **SIRE** has replaced PLE for current periods (RS 112-2021, RS 040-2022, RS 000075-2026, RS 000125-2026).
-  - SIRE's API needs the tenant's client_id/secret plus a SOL user and password.
+  - SIRE's API needs the domain's client_id/secret plus a SOL user and password.
   - PLE remains only for adjusting old periods.
 
 ### 3.4 Non-tax law
 
 - **Personal data (Ley 29733, DS 016-2024-JUS).**
   - For invoice data, the service is the processor (encargado); for its own customers' data, it is the controller.
-  - Sub-processors need the tenant's authorization (in the contract).
+  - Sub-processors need the domain's authorization (in the contract).
   - Audit records of every personal-data access, change and export, kept at least 2 years (log lines on `xhandler.audit`, §16).
   - Access reviews every six months; weekly backups with restore tests.
-  - Breaches are reported to the tenant immediately. The controller notifies the ANPD within 48 hours for serious incidents.
-  - Data-subject requests are forwarded to the tenant within 3 days, outside the service (§16).
-  - After a contract ends, data is kept at most 2 years, or returned to the tenant.
+  - Breaches are reported to the domain immediately. The controller notifies the ANPD within 48 hours for serious incidents.
+  - Data-subject requests are forwarded to the domain within 3 days, outside the service (§16).
+  - After a contract ends, data is kept at most 2 years, or returned to the domain.
   - Hosting outside Peru must be communicated to the ANPD.
 - **Signatures (Ley 27269, DS 052-2008-PCM).**
-  - Holding a tenant's key and signing for them is not an accredited "firma remota".
+  - Holding a domain's key and signing for them is not an accredited "firma remota".
   - It is valid by contract, with an explicit authorization clause, HSM custody, and a log of every signature.
 - **Consumer protection.** A virtual Libro de Reclamaciones with a permanently visible link (Ley 32495). Complaints answered within 15 working days.
-- **Taxes on the SaaS.** A Peruvian operator charges IGV and issues a real comprobante for every subscription. The billing system issues them as an ordinary tenant of the public API (§14).
+- **Taxes on the SaaS.** A Peruvian operator charges IGV and issues a real comprobante for every subscription. The billing system issues them as an ordinary domain of the public API (§14).
 - **Data residency.** No rule found requires XML, CDR or servers to be in Peru.
 
 ---
@@ -174,7 +175,7 @@ Other rules:
 
 ```
  xhandler-ui (separate container)               API gateway: rate limits, bot
- buyer portal · tenant console ·                 protection (billing and plans
+ buyer portal · domain console ·                 protection (billing and plans
  manual issuing                                  live outside the service, §14)
             │ REST (generated client)            │
  ┌──────────▼────────── Kubernetes / OpenShift ──┴─────────────────┐
@@ -198,8 +199,8 @@ Other rules:
   - `models/` holds the domain: `*Model` interfaces and `*Provider` storage interfaces (one per entity, plus area providers such as `JobQueueProvider` for SQL without an entity);
   - `models/jpa/` implements them: `Jpa*Provider`, `*Adapter` (a model over an entity), `entities/*Entity`, `repositories/*Repository`. All SQL lives here, SECURITY DEFINER calls included;
   - `representations/idm/` are the API's records (`*Representation`; `@Schema(name)` keeps the OpenAPI names), built by `models/utils/ModelToRepresentation` and applied by `RepresentationToModel`;
-  - infrastructure: `jobs/` (runtime) and `jobs/handlers/`, `events/`, `security/` (tenancy, §6), `keys/`, `files/`, `xml/` (engine client), `mail/`, `pdf/`, `clients/`, `bootstrap/` (startup checks), `utils/`.
-  - Providers are `TxType.MANDATORY`: they join the transaction that entered the tenant (§6) and never open one, so no query runs without `app.tenant_id`.
+  - infrastructure: `jobs/` (runtime) and `jobs/handlers/`, `events/`, `security/` (domains, §6), `keys/`, `files/`, `xml/` (engine client), `mail/`, `pdf/`, `clients/`, `bootstrap/` (startup checks), `utils/`.
+  - Providers are `TxType.MANDATORY`: they join the transaction that entered the domain (§6) and never open one, so no query runs without `app.domain_id`.
 
 ### 4.1 Engine API (HTTP on localhost, versioned `/v1`)
 
@@ -221,7 +222,7 @@ Mirrors xhandler-mobile's Rust bridge so the two stay aligned (a shared facade c
 | `GET /v1/info` | Engine version and the pinned xhandler-rust revision (for `/api/v1/status`) |
 
 - Send results use the mobile `SunatStatus`: `Accepted | Rejected | Exception | InProgress | Unknown | NotDelivered`, plus `code` (SUNAT's numeric code), `code_class` (§9.2.3, codes 99–1999 only), `description`, `notes`, `cdr_zip` and `ticket`.
-- `environment` is `beta`, `production` or `fake`. The **SUNAT fake** (`engine/src/bin/sunat-fake.rs`) speaks SUNAT's SOAP and GRE REST, keeps an in-memory registry of what it received (so resends, 1033, consult and validity answers behave like SUNAT), and picks a scenario from a marker in the document (`xhandler-fake:reject`, `observe`, `exception`, `collision`, `timeout`, `drop`, `in_progress`, `credentials`; default accept). `POST /fake/mode` simulates an outage or slowness. It is the CI gate (§15.2) and the sandbox every tenant starts on (§26.2).
+- `environment` is `beta`, `production` or `fake`. The **SUNAT fake** (`engine/src/bin/sunat-fake.rs`) speaks SUNAT's SOAP and GRE REST, keeps an in-memory registry of what it received (so resends, 1033, consult and validity answers behave like SUNAT), and picks a scenario from a marker in the document (`xhandler-fake:reject`, `observe`, `exception`, `collision`, `timeout`, `drop`, `in_progress`, `credentials`; default accept). `POST /fake/mode` simulates an outage or slowness. It is the CI gate (§15.2) and the sandbox every domain starts on (§26.2).
   - `NotDelivered`: the request never reached SUNAT (connection refused, DNS, TLS, SUNAT's front-proxy rate limit), so it is safe to resend.
   - `Unknown`: no usable answer after the request may have reached SUNAT (timeout, HTTP error, unreadable SOAP or CDR), so ask before resending (§9.2.1).
   - Everything that can be checked before contacting SUNAT (document type, signature present, credentials, the demo key not used in production) is checked first and returns 422.
@@ -239,38 +240,43 @@ Mirrors xhandler-mobile's Rust bridge so the two stay aligned (a shared facade c
 | UBL XML upload | `POST …/documents/ubl` (`application/xml`, up to 5 MB). Validated. Signed if unsigned (software/PSE); XML signed by the issuer is accepted in software mode only (as PSE the platform signs everything it sends). Passes the same gates as any emit: company active, PSE authorization, issue-date window, bounded series waits. Stored and sent. |
 | SFS-style TXT | `POST …/documents/sfs` with the file name (`RUC-TT-SERIE-NUMERO`) and the .CAB/.NOT and .DET contents; converted to native JSON. Amounts the conversion can't carry (ISC, ICBPER, an IGV rate other than 18%) are refused, not dropped. |
 | Nubefact-compatible JSON | `POST /api/v1/public/nubefact/{company}` with `Authorization: Token token="…"` (tokens per company, stored hashed, revocable): `generar_comprobante`, `consultar_comprobante`, `generar_anulacion`, `consultar_anulacion`, answered in Nubefact's shape, so their customers can switch by changing the URL and token. Sending is asynchronous: clients poll `consultar_comprobante`. Idempotent per company, environment and number. Unsupported input (`sunat_transaction` other than 1, IGV other than 18%, discounts, ISC, ICBPER, anticipos, detracción, percepción, debit notes 4/5) is refused with 422. A token voids only documents it emitted; its id is the actor in their history; tokens of deleted companies stop working; `GET …/adapter-tokens` lists them. |
-| Supplier invoices (reception) | `POST …/receptions` (multipart: XML plus optional PDF/CDR). Checked with SUNAT's validity API and stored. Files are served as downloads (`Content-Disposition: attachment`, `nosniff`). The re-check job skips inactive tenants and receptions older than a year, and stamps every attempt so none starves the rest. |
+| Supplier invoices (reception) | `POST …/receptions` (multipart: XML plus optional PDF/CDR). Checked with SUNAT's validity API and stored. Files are served as downloads (`Content-Disposition: attachment`, `nosniff`). The re-check job skips inactive domains and receptions older than a year, and stamps every attempt so none starves the rest. |
 
 Adapter documents keep the client's own numbering: the series is created if needed and its counter moves past the number, so later service-numbered emits in it can't collide (the unique index is the backstop). A client number may jump at most 100,000 past the counter, deactivated series refuse numbers, and F/B/T series must match facturas/boletas/guías (digit-led contingency series excepted).
 
 ---
 
-## 6. Tenancy, identity, secrets
+## 6. Domains (tenancy), identity, secrets
 
-- **Tenants.**
-  - `tenant` and `company` are first-class rows.
-  - Every business table has `tenant_id`, and it is part of every tenant-scoped uniqueness rule.
+- **Domains.** The unit of tenancy is the *domain*, modeled after [pulpcore's domains](https://pulpproject.org/pulpcore/docs/admin/guides/domains-multi-tenancy/) (Spanish UI: "dominio").
+  - `domain` and `company` are first-class rows.
+  - A domain has a `uuid` id, which every table and row-level security use, and a **name**: a slug (`^[-a-zA-Z0-9_]+$`, at most 50 characters, case-sensitive) unique on the platform, as pulpcore's. The free text shown beside it (a company or team name) is the optional `description`.
+  - **The name is the path.** The API names the domain in the path, as pulpcore does: `/api/v1/domains/{domain}/…` and `/api/admin/v1/domains/{domain}/…`. Each request resolves the name to the id once (`DomainAccess.idOf`, the `SECURITY DEFINER` function `domain_id_by_name`) before row-level security is set; managers and providers work on the id.
+  - **Names can change.** `PUT /api/v1/domains/{domain}` renames a domain (admins and owners; audited as `domain.renamed`). The old name stops resolving at once (404) and is free for others; links and clients must use the new path. Pulpcore can't rename its default domain; xhandler has none.
+  - Create and rename refuse an invalid name (422 `invalid_request`) and a taken one (409 `name_taken`, "Ya existe un dominio con ese nombre"). A deleted domain's name is released (§13).
+  - Unknown domains and domains the caller can't access are both 404.
+  - Every business table has `domain_id`, and it is part of every domain-scoped uniqueness rule.
 - **One RUC, one verified company.** SUNAT numbering is unique per RUC, so a RUC is *claimed* once on the platform per environment: a global partial unique index on `company(ruc, sunat_env) WHERE active AND ruc_verified_at IS NOT NULL`.
   - Typing a RUC claims nothing. Unverified duplicates are allowed, so nobody can squat a RUC by registering it first.
-  - Verification proves ownership and claims the RUC: a successful SUNAT SOL login (`POST …/companies/{id}/verify`), limited to 5 failures per RUC per hour across tenants, so the platform is no password-guessing oracle against SUNAT. The company's SOL user, which must start with its RUC, asks SUNAT production's consult service about one of the company's own numbers. Any answer other than an authentication error (0101–0106, 0110–0113, 0154) proves the credentials work for that RUC. A matching RUC in an uploaded certificate is only informative, because anyone can create a self-signed certificate with any RUC. Checking the chain against the CAs SUNAT accepts may become a second proof later.
-  - Moving a company to another tenant is an explicit transfer, never a second registration.
+  - Verification proves ownership and claims the RUC: a successful SUNAT SOL login (`POST …/companies/{id}/verify`), limited to 5 failures per RUC per hour across domains, so the platform is no password-guessing oracle against SUNAT. The company's SOL user, which must start with its RUC, asks SUNAT production's consult service about one of the company's own numbers. Any answer other than an authentication error (0101–0106, 0110–0113, 0154) proves the credentials work for that RUC. A matching RUC in an uploaded certificate is only informative, because anyone can create a self-signed certificate with any RUC. Checking the chain against the CAs SUNAT accepts may become a second proof later.
+  - Moving a company to another domain is an explicit transfer, never a second registration.
 - **Row-level security mechanics.**
   - **The app never holds owner or superuser rights.** In production it logs in as a non-owner role that is a member of `xhandler_app` (NOSUPERUSER, NOBYPASSRLS); migrations run with separate owner credentials (`quarkus.flyway.username/password` or a migration job). `DatabaseRoleCheck` refuses to start otherwise. In dev and tests the login is a superuser, and the pool interceptor runs every connection as `xhandler_app` (`SET ROLE`).
-  - Every tenant table has `ENABLE ROW LEVEL SECURITY`, without `FORCE`: the owner is never the app, and the owner-run `SECURITY DEFINER` lookups must see all rows.
-  - The tenant is set with `set_config('app.tenant_id', …, true)` inside each transaction (`TenantAccess.enter`), never per session, so it can't leak across pooled connections. A missing setting matches no rows.
-  - Cross-tenant work goes only through narrow `SECURITY DEFINER` functions (`search_path` pinned, EXECUTE revoked from PUBLIC): membership lookups, signup checks, the tenant list for platform jobs; later the job unblocker, schedules and public capability-link lookups.
-  - Hibernate's tenant discriminator sits on top as a second layer.
-  - Tests deliberately try to cross tenants, including with the setting missing.
-- **Protected deletion.** A tenant or company that has documents cannot be deleted (legal retention); it can only be deactivated.
+  - Every domain table has `ENABLE ROW LEVEL SECURITY`, without `FORCE`: the owner is never the app, and the owner-run `SECURITY DEFINER` lookups must see all rows.
+  - The domain is set with `set_config('app.domain_id', …, true)` inside each transaction (`DomainAccess.enter`), never per session, so it can't leak across pooled connections. A missing setting matches no rows.
+  - Cross-domain work goes only through narrow `SECURITY DEFINER` functions (`search_path` pinned, EXECUTE revoked from PUBLIC): membership lookups, signup checks, the domain list for platform jobs; later the job unblocker, schedules and public capability-link lookups.
+  - Hibernate's domain discriminator sits on top as a second layer.
+  - Tests deliberately try to cross domains, including with the setting missing.
+- **Protected deletion.** A domain or company that has documents cannot be deleted (legal retention); it can only be deactivated.
 - **Identity.**
-  - Keycloak realm(s) with roles per tenant (owner, admin, operator, viewer) and optional per-company scoping.
+  - Keycloak realm(s) with roles per domain (owner, admin, operator, viewer) and optional per-company scoping.
   - Machine clients use OAuth2 client credentials. A token counts as a machine client only when `client_id` = `azp` and the username is `service-account-<azp>`; the API only accepts tokens whose audience includes `xhandler-service` (hack/keycloak/README.md).
   - 2FA for users; stronger authentication for platform operators.
-  - Self-service signup: any person with a verified email creates tenants and owns them; every new company starts on the SUNAT fake (§26.2). How many tenants a person may have is the business's rule, enforced outside the service (§14).
+  - Self-service signup: any person with a verified email creates domains and owns them; every new company starts on the SUNAT fake (§26.2). How many domains a person may have is the business's rule, enforced outside the service (§14).
 - **Keys.**
   - The HSM is reached through PKCS#11 (SunPKCS11 in Java).
   - The platform's PSE key is a separate, permanent HSM object.
-  - **Tenant keys are wrapped**, so thousands of tenants don't hit HSM object limits and costs:
+  - **Domain keys are wrapped**, so thousands of domains don't hit HSM object limits and costs:
     - at import, the private key is wrapped under an HSM master key and stored as ciphertext;
     - at signing time, it is unwrapped into a session-only object inside the HSM.
 
@@ -282,9 +288,9 @@ Adapter documents keep the client's own numbering: the series is created if need
   - `finalize` verifies the HSM signature against the certificate (R1), and import checks that the key matches the certificate.
 - **Secrets** (SOL, GRE and SIRE credentials, SMTP passwords, lookup tokens).
   - Each secret is encrypted with its own data key, which is wrapped by a master key. Master keys live in the HSM.
-  - Decryption tries every active master key, and the admin API's `keys/rotate` re-wraps data keys without downtime, row-locked against concurrent updates, including deleted tenants and replaced keys.
-  - The credential's identity (id, tenant, company, kind) is AES-GCM associated data, so a ciphertext only opens in its own row.
-- **Contract.** The tenant contract includes the data processing agreement, the sub-processor list, and the clause authorizing the platform to sign on the tenant's behalf (§3.4).
+  - Decryption tries every active master key, and the admin API's `keys/rotate` re-wraps data keys without downtime, row-locked against concurrent updates, including deleted domains and replaced keys.
+  - The credential's identity (id, domain, company, kind) is AES-GCM associated data, so a ciphertext only opens in its own row.
+- **Contract.** The domain contract includes the data processing agreement, the sub-processor list, and the clause authorizing the platform to sign on the domain's behalf (§3.4).
 
 ---
 
@@ -293,21 +299,21 @@ Adapter documents keep the client's own numbering: the series is created if need
 Every table has:
 
 - `id` (UUIDv7);
-- `tenant_id` (except platform tables);
+- `domain_id` (except platform tables);
 - `created_at` and `updated_at`.
 
 Editable configuration and catalog rows also have `deleted_at` (soft delete). Issued documents, their events, files and deliveries are never deleted: no `deleted_at`, and there are no partial unique indexes on deletion.
 
 ```
-tenant            id, name, status, retention_years, audit_hold
-company           id, tenant_id, ruc, razon_social, nombre_comercial, direccion(...), email,
+domain            id, name, status, retention_years, audit_hold
+company           id, domain_id, ruc, razon_social, nombre_comercial, direccion(...), email,
                   logo_ref, firmante_*, sunat_env (beta|production), emission_mode
                   (software|pse),
                   cuenta_detracciones, es_agente_percepcion, es_agente_retencion,
                   pdf_template_*, pdf_options (json), email_* settings, lookup_provider,
                   delivered_on_emit_default, ruc_verified_at, switching (bool), sending_paused, active,
                   libro_reclamaciones_url   -- the issuer's own, shown in the buyer portal (§12)
-                  UNIQUE(ruc, sunat_env) WHERE active          -- global, across tenants (§6)
+                  UNIQUE(ruc, sunat_env) WHERE active          -- global, across domains (§6)
 credential        id, owner_type (company|platform), owner_id?, kind (sol|gre|sire|validity|
                   smtp|lookup), secret (envelope-encrypted), pool (platform SOL pool)
 signing_key       id, owner (company|platform_pse), hsm_label | wrapped_key,
@@ -335,8 +341,8 @@ document_file     document_id, kind (xml_signed|cdr_zip|pdf|input), storage_key,
 document_event    document_id, at, status, code, message, actor, correlation_id   -- timeline/audit
 delivery          document_id, channel, recipient, at, result
 access_token      document_id, token_hash, created_at, expires_at   -- buyer capability links (§12)
-idempotency_key   tenant_id, key, request_hash, response (json), created_at,
-                  UNIQUE(tenant_id, key)                          -- §11.1
+idempotency_key   domain_id, key, request_hash, response (json), created_at,
+                  UNIQUE(domain_id, key)                          -- §11.1
 conformity        document_id, state (pending|agreed|objected|silent_agreed), due_at, details
 reception         id, company_id, supplier_ruc, tipo, serie, numero, validity_state, files
 sire_period       company_id, register (rvie|rce), period, state, proposal_ref, ticket, submitted_at
@@ -452,7 +458,7 @@ SUNAT's consult service (`billConsultService`: `getStatus`/`getStatusCdr`) exist
 | Factura and its notes | `getStatusCdr` → accepted (store the CDR) / rejected / "doesn't exist" → resend the same bytes | Resend the same bytes. Beta has no validity API, so a 1033 can't be checked: on the first attempt it is a number collision (beta's shared demo RUC is used by everyone), on a later attempt it is taken as our earlier send. Beta has no legal effect. |
 | Boleta and its notes (sent individually) | Resend the same bytes; 1033 → validity API (`estadoCp`) + digest check, then accepted **without a CDR** (boletas get no `getStatusCdr` coverage) | Same |
 | Summaries (RC/RA/RR) with a known ticket | Check the ticket | Same |
-| Summaries with a lost ticket | Only once the ticket is known lost (0126/0127) or SUNAT had 6 hours to process the summary (until then: ask again hourly). Check each line through the validity API (`validaCDPcriterios`); any line SUNAT can't answer for, or `not_found` before 6 hours, means "ask again later", never a decision. Lines SUNAT already has are done (accepted or voided); RC lines it lacks go back to the D+5 fallback, which puts them in a **new** RC with a new number; voidings it didn't register put the original back in its previous status and tell the tenant (the void is requested again). The summary ends in `exception` with `code_class = ticket_lost`. | No validity API: the summary needs attention |
+| Summaries with a lost ticket | Only once the ticket is known lost (0126/0127) or SUNAT had 6 hours to process the summary (until then: ask again hourly). Check each line through the validity API (`validaCDPcriterios`); any line SUNAT can't answer for, or `not_found` before 6 hours, means "ask again later", never a decision. Lines SUNAT already has are done (accepted or voided); RC lines it lacks go back to the D+5 fallback, which puts them in a **new** RC with a new number; voidings it didn't register put the original back in its previous status and tell the domain (the void is requested again). The summary ends in `exception` with `code_class = ticket_lost`. | No validity API: the summary needs attention |
 | GRE (REST) | Query by document through the GRE API; resend the same bytes if absent | (no GRE beta) |
 
 #### 9.2.3 SUNAT codes 99–1999 ("not processed")
@@ -470,7 +476,7 @@ SUNAT's consult service (`billConsultService`: `getStatus`/`getStatusCdr`) exist
 | **Already final** | 1032 | Already reported, voided or rejected | Resolve via §9.2.2; definitive |
 | **Route change** | 1079 | Boleta can only go in a resumen diario | Move it into the RC fallback (below) |
 | **Ticket lost** | 0126, 0127 | Ticket not ours or doesn't exist | Lost-ticket path (§9.2.2) |
-| **Permanent: credentials and authorization** | 0101–0106, 0110–0113, 0154, 1078, 1080, 1085, 1086 | Bad SOL user/password, inactive user, missing CPE profile, user must be secondary, PSE not authorized for the RUC, issuer not authorized for SEE-Del, wrong system (GRE), issuer without operating capacity (SSCO) | `exception`. Alert the tenant: fix credentials, authorization or route. The issuer is blocked from sending until it's fixed. |
+| **Permanent: credentials and authorization** | 0101–0106, 0110–0113, 0154, 1078, 1080, 1085, 1086 | Bad SOL user/password, inactive user, missing CPE profile, user must be secondary, PSE not authorized for the RUC, issuer not authorized for SEE-Del, wrong system (GRE), issuer without operating capacity (SSCO) | `exception`. Alert the domain: fix credentials, authorization or route. The issuer is blocked from sending until it's fixed. |
 | **Permanent: package or file** | 0151–0161, 0202–0204, 0250–0252, 0300–0306 | ZIP or XML name, empty, corrupt or missing file, too many files, unzip failure, wrong method, schema directory or file not found (e.g. a wrong UBLVersionID), unparseable or unprocessable XML | `exception`. Most likely our bug; alert the platform. These fail every time with the same bytes, so retrying would loop. |
 | **Permanent: document content** | 1001–1077, 1083 | Format and required-field errors in the XML | `exception`. Fix and resend with the same number. |
 | **Permanent: references** | 0403, 0404, 1039, 1040 | Affected document missing or rejected; invalid note target | `exception` |
@@ -512,7 +518,7 @@ Modeled on pulpcore's tasking (`pulpcore/tasking/worker.py`, `tasks.py`, `models
 ### 10.1 Tables
 
 ```
-job            id, seq bigserial (ordering), tenant_id, name,
+job            id, seq bigserial (ordering), domain_id, name,
                state (waiting|running|completed|failed|canceling|canceled),
                priority_class, run_at, unblocked_at?,
                reserved_resources text[] (exclusive), credential_id?,
@@ -687,9 +693,9 @@ These rules apply pulpcore's tasking discipline to a multi-threaded JVM. Every P
 
 ### 11.1 Emit (software and PSE)
 
-`POST /api/v1/tenants/{tenant}/companies/{company}/documents` with `{document: {kind, spec}, serie?, delivered?, labels?}` and an `Idempotency-Key` header. The service fills the issuer from the company and the number from the series (an explicit `serie`, the serie part of `spec.serie_numero`, or the default series; notes pick the F or B family of the document they affect). Summaries are never emitted by clients.
+`POST /api/v1/domains/{domain}/companies/{company}/documents` with `{document: {kind, spec}, serie?, delivered?, labels?}` and an `Idempotency-Key` header. The service fills the issuer from the company and the number from the series (an explicit `serie`, the serie part of `spec.serie_numero`, or the default series; notes pick the F or B family of the document they affect). Summaries are never emitted by clients.
 
-1. **Idempotency.** Insert `(tenant_id, key, request_hash)` into `idempotency_key`, in its own committed transaction so concurrent retries see it.
+1. **Idempotency.** Insert `(domain_id, key, request_hash)` into `idempotency_key`, in its own committed transaction so concurrent retries see it.
    - On conflict with the same hash and a stored response: return that response.
    - On conflict while the first request is still running: 409. A key left running by a crashed process is taken over after two minutes. Every claim has its own token: `complete` and `abandon` only touch their own claim, so a request that outlives a takeover rolls back instead of creating a duplicate, and can't free the new owner's key.
    - The request hash is over canonical JSON (keys sorted). The stored response omits the buyer link (its token is never stored); a replay gets everything else.
@@ -698,7 +704,7 @@ These rules apply pulpcore's tasking discipline to a multi-threaded JVM. Every P
 2. **One short transaction** (an emit permit from a bounded semaphore is taken first; pool acquisition has a timeout):
    1. reserve the number (§8);
    2. `engine build` with the real number, then `engine validate` (XSD + rules). On errors: roll back (no number is consumed, since numbers are consumed only on commit) and return 422 with SUNAT codes;
-   3. `sign/prepare`, then the HSM signs the digest (tenant key in software mode, platform PSE key in PSE mode), then `sign/finalize`. HSM calls run on a **bounded platform-thread executor** sized to the HSM session pool, because SunPKCS11 is JNI and would pin virtual threads;
+   3. `sign/prepare`, then the HSM signs the digest (domain key in software mode, platform PSE key in PSE mode), then `sign/finalize`. HSM calls run on a **bounded platform-thread executor** sized to the HSM session pool, because SunPKCS11 is JNI and would pin virtual threads;
    4. upload the signed XML to S3. It is content-addressed, so an orphan left by a rolled-back transaction is harmless and purged later. `input_json` and `enriched_json` are stored the same way (§25). The signature is written to `signature_log` in its own transaction: if the emit then rolls back, the entry's document id matches no document, which marks the signature discarded (§8);
    5. insert `document` (`pending_send`, `next_attempt_at = now()`), `document_file` and the stored idempotency response, then `NOTIFY xhandler_reconcile`;
    6. commit.
@@ -743,7 +749,7 @@ Emit never creates jobs. The reconciler sends the document (§24.2), usually wit
   - Formats: A4 and 80/58 mm tickets.
   - Contents: SUNAT QR (`RUC|TIPO|SERIE|NUMERO|IGV|TOTAL|FECHA|TIPO_DOC|NUM_DOC|HASH|`, with GRE using SUNAT's QR), the company's logo and color, and a "pendiente" banner until there is a definitive answer.
   - Templates are Qute code shipped with the service; companies customize them through options.
-- Email goes through the platform sender (Quarkus Mailer) or the tenant's SMTP (credential kind `smtp`: host re-checked at send time, ports 25/465/587/2525 only, failures reported to the tenant generically). The tenant's body template is sanitized (an allow-list of formatting tags, https/mailto links only) and subjects are one line. With a verified sender domain, mail goes out as the company's own address; with per-company subject/body templates (`{tipo}`, `{serie_numero}`, `{razon_social}`, `{link}`…). Attachments: PDF, XML and optionally the CDR. Each email carries the buyer's capability link (§12). Emails go out as jobs: on request (`POST …/documents/{id}/email`, 202) or when SUNAT accepts, if the company enables `email_on_accept` and the document carries the buyer's email (`cliente.contacto.email`).
+- Email goes through the platform sender (Quarkus Mailer) or the domain's SMTP (credential kind `smtp`: host re-checked at send time, ports 25/465/587/2525 only, failures reported to the domain generically). The domain's body template is sanitized (an allow-list of formatting tags, https/mailto links only) and subjects are one line. With a verified sender domain, mail goes out as the company's own address; with per-company subject/body templates (`{tipo}`, `{serie_numero}`, `{razon_social}`, `{link}`…). Attachments: PDF, XML and optionally the CDR. Each email carries the buyer's capability link (§12). Emails go out as jobs: on request (`POST …/documents/{id}/email`, 202) or when SUNAT accepts, if the company enables `email_on_accept` and the document carries the buyer's email (`cliente.contacto.email`).
 - `delivered_at` is set by the first successful delivery (`delivered_source = service`) or by the client's attestation (`client`, §9.3). It drives the voiding guard. Every delivery is logged.
 
 ### 11.7 SIRE
@@ -805,16 +811,16 @@ xhandler-ui issues documents by hand (§18) through drafts: `POST …/companies/
   - `ApiError` (`{ kind, message, detail }`) is a schema, referenced by the `4XX`/`5XX` responses of every `/api/` operation (`OpenApiDocumentFilter`); an OIDC `401` has no body;
   - an operation that returns a raw `Response` documents its real statuses and bodies with `@APIResponse` (`201`/`202` with the body's record, `204` without content, downloads as `string`/`binary` under their media types); bodies are records, not untyped maps;
   - operations require the `bearer` scheme except the public paths (`/api/v1/status`, `/api/v1/public/**`);
-  - lists answer `Page` (`items`, `limit`, `offset`; `?limit=&offset=`). There is no total count (it would cost as much as the page on large tenants): a page shorter than `limit` is the last.
+  - lists answer `Page` (`items`, `limit`, `offset`; `?limit=&offset=`). There is no total count (it would cost as much as the page on large domains): a page shorter than `limit` is the last.
 - `201` for emit; `202` + job link for long operations; `409` for guard violations; `422` with SUNAT codes for invalid documents.
 - `Idempotency-Key` on every create (documents, drafts, companies, series, members, webhooks), stored with a request hash and the response (§11.1). The key is checked after the caller's role; a replay never carries what is shown once (a webhook's secret, a document's buyer link).
 - Console endpoints (§18):
-  - **Members** (ADMIN): `PUT …/members/{id}` changes the role (admin, operator or viewer: owners come only from creating the tenant) and `DELETE …/members/{id}` removes one. Only an owner changes or removes an owner, and a tenant that has owners keeps at least one (`409 last_owner`); member changes lock the tenant row, so two owners demoting each other can't both succeed.
-  - **Tenant**: `PUT /tenants/{t}` renames it (ADMIN); `GET|PUT …/notification-settings` reads and sets the notification email (§26.6).
+  - **Members** (ADMIN): `PUT …/members/{id}` changes the role (admin, operator or viewer: owners come only from creating the domain) and `DELETE …/members/{id}` removes one. Only an owner changes or removes an owner, and a domain that has owners keeps at least one (`409 last_owner`); member changes lock the domain row, so two owners demoting each other can't both succeed.
+  - **Domain**: `PUT /domains/{domain}` renames it or changes its description (ADMIN; §6); `GET|PUT …/notification-settings` reads and sets the notification email (§26.6).
   - **Series**: `PUT …/companies/{c}/series/{id}` with `next_number` (forward only: a compare-and-set `next_number <= :new` on the row an emit holds locked, so no number is handed out twice, `409 series_number_used` otherwise) and `active` (a deactivated series refuses emits and client-numbered claims, §8).
   - **Reads**: `GET …/companies/{c}/sire?book=` (the company's SIRE periods in its current environment, paged, latest first), `GET …/receptions/{id}`, `GET …/webhooks/{id}`.
   - **Documents** filter by buyer: `customer_numero` (exact) and `customer_nombre` (case-insensitive prefix), both indexed.
-- Rate limits (per IP, per account, per tenant) are applied at the gateway; the service has none (§14).
+- Rate limits (per IP, per account, per domain) are applied at the gateway; the service has none (§14).
 - Free-form `labels` on documents (ERP ids), with filtering.
 - One identifier format across the API, webhooks and logs: `xh:<type>:<uuid>`.
 - Permissions are exposed per resource so the UI can hide or disable actions (pulp-ui-2 ADR 0008).
@@ -837,21 +843,21 @@ xhandler-ui issues documents by hand (§18) through drafts: `POST …/companies/
 
 ## 13. Storage and retention
 
-- Files are stored under `tenant/{tenant_id}/{sha256}` in S3-compatible storage and never modified. Postgres keeps the metadata.
-- Retention is `tenant.retention_years`, 10 by default, and files move to an archive tier with age.
-- Nothing is deleted while `tenant.audit_hold` is set, which flags a tax audit.
-- When a tenant leaves:
+- Files are stored under `domain/{domain_id}/{sha256}` in S3-compatible storage and never modified. Postgres keeps the metadata.
+- Retention is `domain.retention_years`, 10 by default, and files move to an archive tier with age.
+- Nothing is deleted while `domain.audit_hold` is set, which flags a tax audit.
+- When a domain leaves:
   1. Full export: XML, CDR, PDF and metadata, as ZIP + JSON.
-  2. Deletion 2 years later, with evidence, unless the tenant buys an archive plan.
+  2. Deletion 2 years later, with evidence, unless the domain buys an archive plan.
 
-This satisfies the processor's 2-year limit (DS 016-2024-JUS art. 31.2) while the tenant keeps the copies it is legally required to hold.
+This satisfies the processor's 2-year limit (DS 016-2024-JUS art. 31.2) while the domain keeps the copies it is legally required to hold.
 
 How it runs (P11):
 
-- Export: `POST /api/v1/tenants/{t}/exports` (ADMIN; one at a time, `409 export_in_progress` while one is being built) → a job writes parts of at most 300 documents (XML, CDR, PDF and a JSON each, named `env/RUC-TT-SERIE-NUMERO` like SUNAT, so two companies never collide), parts of receptions, and an index; memory stays bounded by one part. Parts are downloaded one by one (audited). An export whose job died shows as failed.
-- Exit: `POST /api/v1/tenants/{t}/exit` (OWNER, the organization's name typed, no document waiting for SUNAT, and a finished export from the last 30 days newer than every document). The tenant becomes `exited`: its members can still read it (exports) but can't emit or void, nothing of it is sent to SUNAT, and `delete_after` is 2 years ahead (none with the archive plan; dropping the plan afterwards sets it). Platform admins can cancel an exit before then, set the archive plan, and set `audit_hold` (`/api/admin/v1/data-protection/tenants/{t}/…`).
-- Deletion: the daily `tenants.exit-deletion` job deletes every file under the tenant's storage prefix (referenced or not), then every row of every table with a `tenant_id` (a SECURITY DEFINER function, in as many passes as foreign keys need), keeps the tenant row without personal data (`name` replaced, notification address removed) and writes `tenant_deletion` (counts per table and files deleted) as evidence, which the app role can't change. Keycloak users and the billing customer are closed by the platform's offboarding (outside the service).
-- Retention: the daily `retention.purge` job deletes documents whose issue year (in Lima) is more than `retention_years` behind (at least 5; a database constraint) with their events, files, links, deliveries, signature log entries and conformity rows, never documents still open and never under `audit_hold`; a file another record of the tenant still uses (a reception, a report) is kept. Moving old files to an archive tier is an object-storage lifecycle rule.
+- Export: `POST /api/v1/domains/{domain}/exports` (ADMIN; one at a time, `409 export_in_progress` while one is being built) → a job writes parts of at most 300 documents (XML, CDR, PDF and a JSON each, named `env/RUC-TT-SERIE-NUMERO` like SUNAT, so two companies never collide), parts of receptions, and an index; memory stays bounded by one part. Parts are downloaded one by one (audited). An export whose job died shows as failed.
+- Exit: `POST /api/v1/domains/{domain}/exit` (OWNER, the domain's name typed, no document waiting for SUNAT, and a finished export from the last 30 days newer than every document). The domain becomes `exited`: its members can still read it (exports) but can't emit or void, nothing of it is sent to SUNAT, and `delete_after` is 2 years ahead (none with the archive plan; dropping the plan afterwards sets it). Platform admins can cancel an exit before then, set the archive plan, and set `audit_hold` (`/api/admin/v1/data-protection/domains/{domain}/…`).
+- Deletion: the daily `domains.exit-deletion` job deletes every file under the domain's storage prefix (referenced or not), then every row of every table with a `domain_id` (a SECURITY DEFINER function, in as many passes as foreign keys need), keeps the domain row without personal data (`name` replaced, notification address removed) and writes `domain_deletion` (counts per table and files deleted) as evidence, which the app role can't change. Keycloak users and the billing customer are closed by the platform's offboarding (outside the service).
+- Retention: the daily `retention.purge` job deletes documents whose issue year (in Lima) is more than `retention_years` behind (at least 5; a database constraint) with their events, files, links, deliveries, signature log entries and conformity rows, never documents still open and never under `audit_hold`; a file another record of the domain still uses (a reception, a report) is kept. Moving old files to an archive tier is an object-storage lifecycle rule.
 
 ---
 
@@ -859,10 +865,10 @@ How it runs (P11):
 
 The service does SUNAT work. Billing, plans, quotas and usage rate limits are owned by external systems, so the service keeps no plan, entitlement, quota, usage counter or billing address, and answers no `402`.
 
-- **Rate limits** (per IP, per account, per tenant) and **bot protection** (CAPTCHA on the public endpoints, §12) are the API gateway's (§26.4). The gateway sees the tenant in the path and the account in the token.
-- **Plans and quotas** belong to the billing platform. To enforce a quota it can suspend a tenant or limit it at the gateway; the service only knows a tenant's `status`.
-- **Usage** is read from the service's own records: the documents API (per tenant, with filters by date, environment and status), webhooks (`document.accepted`, …) and the admin API. Nothing is pushed to a billing system.
-- **The platform's own invoices** are comprobantes like any other: the billing system emits them through the public API, as a tenant of the platform with its own issuing company.
+- **Rate limits** (per IP, per account, per domain) and **bot protection** (CAPTCHA on the public endpoints, §12) are the API gateway's (§26.4). The gateway sees the domain in the path and the account in the token.
+- **Plans and quotas** belong to the billing platform. To enforce a quota it can suspend a domain or limit it at the gateway; the service only knows a domain's `status`.
+- **Usage** is read from the service's own records: the documents API (per domain, with filters by date, environment and status), webhooks (`document.accepted`, …) and the admin API. Nothing is pushed to a billing system.
+- **The platform's own invoices** are comprobantes like any other: the billing system emits them through the public API, as a domain of the platform with its own issuing company.
 - What the service does keep are SUNAT and correctness guards, not usage limits: emit permits (§10.8), the failed-SOL-verification limit per RUC (§6, §26.8), payload sizes and page sizes.
 
 ---
@@ -882,15 +888,15 @@ The service does SUNAT work. Billing, plans, quotas and usage rate limits are ow
 - **Traces**: OpenTelemetry across Quarkus and the engine. The app samples every trace and exports OTLP over gRPC (`:4317`) unless the deployment sets the endpoint and protocol (the operator: one OTLP/HTTP endpoint for app and engine); OpenTelemetry metrics and logs stay off, metrics go through Micrometer/Prometheus. These are pinned in `application.properties`, since Quarkus 4 changed the defaults.
 - **Health and status**: `/q/health` (liveness/readiness) for Kubernetes. `/api/v1/status` reports versions (service, engine, xhandler-rust revision), online workers, database, storage and HSM health, queue depth, and SUNAT availability per environment (`sunat`: each SUNAT service's breaker state and pause, §24.2; `available` when every service seen answers).
 - **Engine performance budget** (per document, typical invoice, one core): build + validate (XSD + rules) + sign-prepare under 5 ms at p99, excluding the HSM signature. It is tracked with `criterion` benchmarks. CI gates on **instruction counts** (`iai-callgrind`), which are stable on shared runners, failing on a regression above 10%. Wall-clock benchmarks run nightly on dedicated hardware.
-- **Admin API** (`/api/admin/v1`, Keycloak realm role `platform-admin`, e.g. the `xhandler-admin` service account): platform operations over HTTP, so operators need no database credentials and every action on tenant data is audited (`xhandler.audit` log lines, §16). There is no dedicated CLI: the runbooks call it with `curl` through a small `api` shell helper (`docs/runbooks/README.md`), and the UI's **Plataforma** section calls it for platform admins (ADR 0012). It has its **own OpenAPI document**, never the public one: every admin resource carries the SmallRye profile `admin` (`x-smallrye-profile-admin`), the public document excludes that profile and the named document `admin` includes only it; it is stored at build time in `target/openapi-admin/openapi.json` (the UI generates its admin client from it) and served at `/q/openapi-admin` to platform admins only. Admin operationIds start with `admin` (operationIds are unique across both documents) and bodies are typed records (`representations/idm/admin/`). Operations:
+- **Admin API** (`/api/admin/v1`, Keycloak realm role `platform-admin`, e.g. the `xhandler-admin` service account): platform operations over HTTP, so operators need no database credentials and every action on domain data is audited (`xhandler.audit` log lines, §16). There is no dedicated CLI: the runbooks call it with `curl` through a small `api` shell helper (`docs/runbooks/README.md`), and the UI's **Plataforma** section calls it for platform admins (ADR 0012). It has its **own OpenAPI document**, never the public one: every admin resource carries the SmallRye profile `admin` (`x-smallrye-profile-admin`), the public document excludes that profile and the named document `admin` includes only it; it is stored at build time in `target/openapi-admin/openapi.json` (the UI generates its admin client from it) and served at `/q/openapi-admin` to platform admins only. Admin operationIds start with `admin` (operationIds are unique across both documents) and bodies are typed records (`representations/idm/admin/`). Operations:
   - `POST keys/rotate` (re-wrap every secret and key with the current master key);
-  - `POST documents/{id}/retry`, `POST tenants/{id}/retry` (one document, or in bulk by filter);
-  - `POST …/hold` / `…/release` (document, company, tenant, endpoint);
+  - `POST documents/{id}/retry`, `POST domains/{id}/retry` (one document, or in bulk by filter);
+  - `POST …/hold` / `…/release` (document, company, domain, endpoint);
   - `GET endpoints`, `PUT endpoints/{id}` (breaker, cap and hold per SUNAT endpoint);
   - `POST jobs/{id}/cancel`, `POST jobs/purge`;
   - `POST repair/{task}` (`partitions`: create missing partitions now; `requeue-stuck`: make due any non-definitive document no automatic attempt would pick up);
   - `GET migrations`;
-  - reads for the console: `GET tenants?q=&limit=&offset=` and `GET tenants/{id}` (every tenant's account metadata: name, status, holds, company count; through the `admin_tenants` SECURITY DEFINER function), `GET tenants/{id}/companies` (audited as `tenant.companies_listed`), `GET pse/certificate`.
+  - reads for the console: `GET domains?q=&limit=&offset=` and `GET domains/{domain}` (every domain's account metadata: name, status, holds, company count; through the `admin_domains` SECURITY DEFINER function), `GET domains/{domain}/companies` (audited as `domain.companies_listed`), `GET pse/certificate`.
   Resetting a Keycloak user's password is done in Keycloak itself (admin console or `kcadm.sh`).
 - **Runbooks**: a stuck queue, SUNAT outage, HSM outage, a certificate expiring, a breach.
 
@@ -910,7 +916,7 @@ The service does SUNAT work. Billing, plans, quotas and usage rate limits are ow
 - **A SUNAT fake** (SOAP + REST) is the CI gate. It can return any code, delays, timeouts and 1033, and it can drop a response after accepting the document. SUNAT beta is flaky and lenient, so beta e2e runs nightly, not as a gate.
 - **Golden files**: built XML per document type (as in xhandler-rust), adapter inputs/outputs, CDRs.
 - **Chaos tests**: kill workers mid-SUNAT-call, kill the lock connection, and pause workers past the heartbeat window. Assert no duplicate sends and that recovery goes through `unknown`.
-- **Tenant isolation tests**: deliberately cross tenants, including with the tenant setting missing.
+- **Domain isolation tests**: deliberately cross domains, including with the domain setting missing.
 - Engine benchmarks (`criterion`): build, XSD validation, rules and sign-prepare per document type, gated in CI (§15).
 
 ---
@@ -919,7 +925,7 @@ The service does SUNAT work. Billing, plans, quotas and usage rate limits are ow
 
 - ISO 27001 controls: access control, logging, change management, secure development (OWASP), penetration tests, supplier management, backups.
 - Private keys only ever in clear text inside the HSM; every signature logged; secrets envelope-encrypted with rotation.
-- **SSRF.** Every outbound connection to a tenant-supplied host (webhook URLs, SMTP hosts, lookup URLs) goes through an egress proxy:
+- **SSRF.** Every outbound connection to a user-supplied host (webhook URLs, SMTP hosts, lookup URLs) goes through an egress proxy:
   - private, loopback, link-local and metadata ranges are denied, so it can't reach the engine on localhost, cloud metadata, or Keycloak admin. The engine's outbound calls (SUNAT) go through it too (`HTTPS_PROXY`), and the engine itself refuses non-https and internal literal addresses in overridden URLs in production;
   - DNS is resolved and pinned before connecting;
   - only allowed ports are open.
@@ -930,11 +936,11 @@ The service does SUNAT work. Billing, plans, quotas and usage rate limits are ow
 - Audit records of changes and of every read of personal data or secrets are **log lines**, not a table, as Pulp does with its access log: `AuditManager` writes one line per event on the `xhandler.audit` logger (tenant, actor, action, object, details; also as `audit.*` MDC attributes, so JSON logs carry them next to the trace id). The log pipeline keeps them at least 2 years and is where they are searched; the service has no audit table, API or page. `document_event` stays the per-document trail (§10). Access reviews every six months.
 - Data minimization: personal data that is no tax record isn't kept indefinitely. Soft-deleted drafts (the buyer in their `spec`) are purged 30 days after deletion (§11.10).
 - Weekly backups with restore tests; Postgres point-in-time recovery; disaster-recovery drills.
-- Data-subject requests (access, rectification, cancellation, opposition) are out of the service's scope: the service does SUNAT SEE-Del Contribuyente and PSE work only. The operator forwards a request that reaches the platform to the tenant within 3 days, outside the service (`docs/runbooks/data-protection.md`); the tenant, as controller, answers it with its own tools (documents and exports).
-- Breach runbook: notify tenants immediately, and support the controller's 48-hour notice to the ANPD and CNSD.
-- Sub-processor list published; the data processing agreement and signing-authorization clause in the tenant contract.
+- Data-subject requests (access, rectification, cancellation, opposition) are out of the service's scope: the service does SUNAT SEE-Del Contribuyente and PSE work only. The operator forwards a request that reaches the platform to the domain within 3 days, outside the service (`docs/runbooks/data-protection.md`); the domain, as controller, answers it with its own tools (documents and exports).
+- Breach runbook: notify domains immediately, and support the controller's 48-hour notice to the ANPD and CNSD.
+- Sub-processor list published; the data processing agreement and signing-authorization clause in the domain contract.
 - Libro de Reclamaciones link in xhandler-ui: the platform's own, and on the buyer portal the issuer's (`company.libro_reclamaciones_url`, §12).
-- Tenant isolation tests and dependency scanning in CI.
+- Domain isolation tests and dependency scanning in CI.
 
 ---
 
@@ -942,7 +948,7 @@ The service does SUNAT work. Billing, plans, quotas and usage rate limits are ow
 
 - Optional CRUD for customers, products, vehicles, drivers and addresses (`…/companies/{id}/catalogs/{kind}`). Reads of customers and drivers are audited (personal data). They live in one table typed by kind: each kind has its required fields and natural key (a customer by its identity document, a product by its code, a vehicle by its plate), validated by the app. Soft-deleted and sync-ready (§7.2).
 - A document may reference catalog entries or carry everything inline.
-- RUC/DNI lookup behind one interface, `lookup(tipo, numero)` (`…/lookup/{ruc|dni}/{numero}`): a commercial provider (credential kind `lookup`: URL template and the tenant's token, checked as a tenant-supplied host) or the platform's `searchpe` (`xhandler.lookup.searchpe-url`). Results are merged into the customer catalog (fields the user entered are kept) and cached 30 days. Every lookup is audited and limited per tenant per hour.
+- RUC/DNI lookup behind one interface, `lookup(tipo, numero)` (`…/lookup/{ruc|dni}/{numero}`): a commercial provider (credential kind `lookup`: URL template and the domain's token, checked as a user-supplied host) or the platform's `searchpe` (`xhandler.lookup.searchpe-url`). Results are merged into the customer catalog (fields the user entered are kept) and cached 30 days. Every lookup is audited and limited per domain per hour.
 
 ---
 
@@ -971,7 +977,7 @@ xhandler-ui (`ui/` at the root of this monorepo, separate container) is the only
 v1 screens:
 
 - buyer portal (capability links, 1-year access). It is a **public route outside the OIDC login flow**: no session, and the generated client calls only the public endpoints (§12). A U0 ADR defines how public and authenticated routes coexist;
-- tenant admin console (companies, certificates, series, API clients, webhooks, browsing and resending documents);
+- domain admin console (companies, certificates, series, API clients, webhooks, browsing and resending documents);
 - manual issuing;
 - SIRE and conformity screens.
 
@@ -997,7 +1003,7 @@ v1 screens:
 ```
 xhandler/                        the service, inside the monorepo (see AGENTS.md)
 ├── pom.xml                      Quarkus application (Java 25; api + worker roles)
-├── src/main/java/…              tenancy, identity, documents, numbering, jobs, sunat,
+├── src/main/java/…              domains, identity, documents, numbering, jobs, sunat,
 │                                reception, delivery, sire, conformity, catalogs,
 │                                reports, webhooks, admin
 ├── engine/                      Rust sidecar (Cargo; depends on xhandler-rust pinned by rev)
@@ -1012,7 +1018,7 @@ xhandler/                        the service, inside the monorepo (see AGENTS.md
 
 ## 21. Roadmap
 
-Four tracks run in parallel. In this repo, each phase is committed straight to `main`; work in xhandler-rust goes in one single PR. xhandler-ui lives in this monorepo (`ui/`) and is committed to `main` like the service. Every phase is followed by a senior-engineer review. Phases are internal milestones; the public v1 launches at GA with the software and PSE roles. The OSE role (P10, M3, R4, C3) was built and then removed until the PSE system is complete (§1.4); it is kept in branch `archive/ose`. Pilot tenants at M1 and M2 can still run in production before GA.
+Four tracks run in parallel. In this repo, each phase is committed straight to `main`; work in xhandler-rust goes in one single PR. xhandler-ui lives in this monorepo (`ui/`) and is committed to `main` like the service. Every phase is followed by a senior-engineer review. Phases are internal milestones; the public v1 launches at GA with the software and PSE roles. The OSE role (P10, M3, R4, C3) was built and then removed until the PSE system is complete (§1.4); it is kept in branch `archive/ose`. Pilot domains at M1 and M2 can still run in production before GA.
 
 ```
 Service      P0 ─ P1 ─ P2 ─ P3 ─ P4 ─ P5 ─ P6 ─ P7 ─ P8 ─ P9 ─ P10 ─ P11 (GA)
@@ -1028,14 +1034,14 @@ Infrastructure I1 (dev/staging) ─── I2 (production HA: sync replication, m
 | Phase | Goal | Deliverables | Exit criteria |
 |---|---|---|---|
 | **P0** Walking skeleton | Prove the architecture | Repo with `AGENTS.md`/`CLAUDE.md` conventions (§26.9); Maven parent + `app` module (Quarkus 3.40, Java 25); `engine/` Rust sidecar (axum, xhandler-rust pinned by rev) with `/v1/build`, `/v1/sign` (single-step with SUNAT's beta demo key or a PKCS#12, until R1), `/v1/send`, `/health` and a `--health` exec probe; dev-only `POST /api/v1/dev/documents` (build → sign → send to beta); Dev Services PostgreSQL + Flyway baseline; health, metrics, OpenAPI; OpenTelemetry across both containers (W3C trace context); `hack/compose.yaml` (PostgreSQL, Grafana LGTM) and `hack/e2e.sh`; container images; Kustomize base (one pod = app + engine); CI (app, engine, images, manifests) and a nightly SUNAT-beta e2e. Keycloak, MinIO and SoftHSM move to P1, where they're first used. Publishing and signing images and the dev/staging GitOps environments belong to the infrastructure track (I1). | Done: `hack/e2e.sh` gets an invoice accepted by SUNAT beta through the engine, and one trace spans `xhandler-service` → `xhandler-engine` → `sunat.send` |
-| **P1** Platform core | Multi-tenant foundations | Done:<br>- Tenant, member (people and machine clients) and company.<br>- PostgreSQL row-level security: the app runs as the non-owner `xhandler_app` role on every pooled connection, the tenant is set per transaction, and cross-tenant lookups go through `SECURITY DEFINER` functions.<br>- Keycloak OIDC with Dev Services and a dev realm; self-service signup (verified email; the one-free-tenant rule was later removed, §14).<br>- An append-only audit log (later replaced by `xhandler.audit` log lines, §16).<br>- `KeyVault`: PKCS#11 (HSM) for production, a software vault refused in production; envelope-encrypted credentials with master-key rotation (`KeyRotation`).<br>- Certificate import (PKCS#12 parsed in Java, RUC read from the subject; expired, wrong-password and non-RSA keystores refused). A matching RUC is the first ownership proof; the SOL login proof comes in P3.<br>- Two-step signing through the vault (engine prepare → vault → engine finalize; R1).<br>- Default series; Spanish API errors `{kind, message, detail}`; pagination.<br>- Engine logs carry `trace_id`; `hack/xhandler-e2e.sh` covers the API flow.<br><br>Not in P1: MinIO moves to P3 (files); the PKCS#11 vault is untested until SoftHSM is installed locally; the rotation command goes in the P2 admin CLI. | Done: cross-tenant tests fail closed; private keys never reach the engine (the e2e signs through the vault and SUNAT beta accepts); rotation re-wraps without downtime |
-| **P2** Job system | Pulp-style tasking + SUNAT resilience | Done:<br>- `job`, `job_schedule`, `worker`; the no-loop state machine; the unblocker as one SQL pass (FIFO per resource, credential slots); claim with `pg_try_advisory_lock(seq)` on the pod's lock connection before the compare-and-set; heartbeat on the lock connection; recovery under `WORKER_CLEANUP` moves interrupted sends to `unknown`; LISTEN/NOTIFY wake-ups; schedules; purge.<br>- `document` (partitioned by issue year) with its retry state, `document_event` (monthly), `document_file`; the reconciler as one SQL function (leases, deadline order, per-endpoint caps, holds per document, company, tenant and endpoint); breakers from the last 30 s of `sunat_call`; the fenced three-step attempt (§10.4) with per-type ambiguity resolution and the 1033 digest check; `needs_attention` after 10 identical outcomes or 24 h.<br>- Content-addressed storage (`FileStore`: S3 with SigV4, or a directory in dev/tests).<br>- `/api/v1/status`, tenant jobs API (Pulp-task shaped), admin API and `xhandler-admin`.<br>- The engine's consult, ticket, validity, validation, inspect and CDR endpoints, and the SUNAT fake (§4.1, §19).<br><br>Every cross-tenant step is a `SECURITY DEFINER` function. | Done: property test of the unblocker (no overlap, FIFO, slots, no starvation); chaos tests: dead worker → `unknown` → resolved without resending; paused worker keeps its lock and no second attempt runs; lost lock connection stops claims; a stale attempt writes nothing; outage opens the breaker, and the backlog drains through one probe in deadline order |
+| **P1** Platform core | Multi-tenant (domain) foundations | Done:<br>- Domain, member (people and machine clients) and company.<br>- PostgreSQL row-level security: the app runs as the non-owner `xhandler_app` role on every pooled connection, the domain is set per transaction, and cross-domain lookups go through `SECURITY DEFINER` functions.<br>- Keycloak OIDC with Dev Services and a dev realm; self-service signup (verified email; the one-free-domain rule was later removed, §14).<br>- An append-only audit log (later replaced by `xhandler.audit` log lines, §16).<br>- `KeyVault`: PKCS#11 (HSM) for production, a software vault refused in production; envelope-encrypted credentials with master-key rotation (`KeyRotation`).<br>- Certificate import (PKCS#12 parsed in Java, RUC read from the subject; expired, wrong-password and non-RSA keystores refused). A matching RUC is the first ownership proof; the SOL login proof comes in P3.<br>- Two-step signing through the vault (engine prepare → vault → engine finalize; R1).<br>- Default series; Spanish API errors `{kind, message, detail}`; pagination.<br>- Engine logs carry `trace_id`; `hack/xhandler-e2e.sh` covers the API flow.<br><br>Not in P1: MinIO moves to P3 (files); the PKCS#11 vault is untested until SoftHSM is installed locally; the rotation command goes in the P2 admin CLI. | Done: cross-domain tests fail closed; private keys never reach the engine (the e2e signs through the vault and SUNAT beta accepts); rotation re-wraps without downtime |
+| **P2** Job system | Pulp-style tasking + SUNAT resilience | Done:<br>- `job`, `job_schedule`, `worker`; the no-loop state machine; the unblocker as one SQL pass (FIFO per resource, credential slots); claim with `pg_try_advisory_lock(seq)` on the pod's lock connection before the compare-and-set; heartbeat on the lock connection; recovery under `WORKER_CLEANUP` moves interrupted sends to `unknown`; LISTEN/NOTIFY wake-ups; schedules; purge.<br>- `document` (partitioned by issue year) with its retry state, `document_event` (monthly), `document_file`; the reconciler as one SQL function (leases, deadline order, per-endpoint caps, holds per document, company, domain and endpoint); breakers from the last 30 s of `sunat_call`; the fenced three-step attempt (§10.4) with per-type ambiguity resolution and the 1033 digest check; `needs_attention` after 10 identical outcomes or 24 h.<br>- Content-addressed storage (`FileStore`: S3 with SigV4, or a directory in dev/tests).<br>- `/api/v1/status`, domain jobs API (Pulp-task shaped), admin API and `xhandler-admin`.<br>- The engine's consult, ticket, validity, validation, inspect and CDR endpoints, and the SUNAT fake (§4.1, §19).<br><br>Every cross-domain step is a `SECURITY DEFINER` function. | Done: property test of the unblocker (no overlap, FIFO, slots, no starvation); chaos tests: dead worker → `unknown` → resolved without resending; paused worker keeps its lock and no second attempt runs; lost lock connection stops claims; a stale attempt writes nothing; outage opens the breaker, and the backlog drains through one probe in deadline order |
 | **P3** Emit and send (software mode) | Real factura/boleta | Done:<br>- `POST …/documents` with `Idempotency-Key`, the emit permit, and one transaction that numbers, builds, validates (`/v1/validate`), signs through the HSM executor and stores; `signature_log`; buyer capability links and public endpoints; the documents API (list with filters and labels, timeline, files, retry/hold/release, delivered attestation).<br>- Webhooks (outbox, signed CloudEvents, retries, delivery log, redelivery, test events) with the egress guard.<br>- The boleta D+5 → resumen diario fallback (also on 1079) and the RC outcome propagated to its boletas; deadline alerts (`document.delayed`, America/Lima); usage events on acceptance (outbox for P6).<br>- Every company starts on the SUNAT fake; the environment switch; RUC verification by SOL login.<br>- `hack/xhandler-e2e.sh` emits through the API and checks the attempt's trace.<br><br>Not in P3: PDFs and email (P5); the per-line lost-ticket path for summaries (P4). | Done: emit → accepted through the job system; idempotent and concurrent retries give one document; concurrent emits on one series give consecutive numbers with no gaps; an invalid document consumes no number; a boleta answered 1079 goes by RC and follows it; signed webhooks verify |
 | **P4** All documents | Complete the set | Done: notes (series follow the affected document; the 2027 one-reference rule in the engine); percepción/retención; GRE through the REST API with its own credentials (SOL user + API client); voiding by RA, RC estado 3 and RR with the delivered guard, the 2027 windows and rollback when the voiding is rejected; the lost-ticket path for summaries; SUNAT/SBS exchange rates and the S/ 700 check in foreign currency; the production switch gate (P3). | Done: every document type emits and is accepted against the fake; voiding accepted and rejected; GRE sent with their own credentials |
-| **P5** Delivery and catalogs | Reach buyers | Done: Qute PDFs rendered with OpenHTMLtoPDF (A4, 80/58 mm tickets, SUNAT QR, company logo, Spanish, "pendiente" banner), email (platform sender or tenant SMTP, templates, attachments, on request or on acceptance, suppression list, sender-domain verification), the delivery log, tenant notifications (documents in exception or at risk, rejected after delivery, expiring certificates, SUNAT outages), buyer portal APIs (capability links, PDF, lookup by data; its CAPTCHA and per-RUC limits later moved to the gateway, §14), catalogs, RUC/DNI lookup with cache. SPF/DKIM/DMARC records belong to the platform's mail provider setup (infrastructure). | Done: a buyer fetches XML/CDR/PDF through the link; emails carry PDF, XML and CDR and are logged; notifications arrive in-app and by email |
-| **M1** | **Software-mode beta** | Pilot tenants | |
-| **P6** Billing, partners and developers | Monetization and DX | Done: plans and cached entitlements with quotas at emit (fail closed to the free plan after 24 h without Lago); usage outbox delivered to Lago; entitlement sync; partner API (tenants, usage, branding) with partner members acting on their tenants; self-invoicing from Lago's webhook; free-tier limits (no tenant SMTP; webhooks need a verified RUC); public API reference; SDK generation (TypeScript, Java); quickstarts; the sandbox (P3) and webhook tools (P3); `/api/v1/status` as the status page source. The Lago deployment itself belongs to the infrastructure track. Later removed from the service (§14): plans, entitlements, quotas, the usage outbox, the Lago sync, self-invoicing, the free-tier limits and the partners' usage report; partners themselves were removed later too (§1.2: the hierarchy is Tenant → Company). | Done: a partner onboards a tenant through the API |
-| **P7** PSE mode | Sign for tenants | Done: the platform's PSE certificate imported into the vault (`platform_key`, separate from tenant keys); a pool of platform SOL users (`platform_credential`, sealed, reads logged) that PSE documents are spread over, each a credential slot; PSE authorization tracking per company (registered by the tenant with evidence — a PDF or image of the SOL screen, RUC verified — and counted only once a platform admin approves it; PSE mode needs an approved authorization; revocation waits until no PSE document is pending, is notified, and goes back to software mode); GRE are never signed as PSE; signatures log the platform key used; key rotation re-wraps platform keys and credentials; platform certificates expiring within 30 days alert; the emission mode recorded on each document; the engine's validation gate before signing (as for every document, P3); the rejected-CDR rate per half-year (Lima calendar; per comprobante by creation, summaries and GRE excluded) against the 10%/5% limits — 5% when the PSE registration date is not configured — (report job, metric read from the database, admin API, logged breach); attempts counted per pool member. Platform documents in PSE mode in test environments sign with the PSE key when there is one, else the demo key. | Done: PSE-signed documents accepted against the fake with the platform's certificate and SOL user; rejected rate reported; per-credential attempt counts measured |
+| **P5** Delivery and catalogs | Reach buyers | Done: Qute PDFs rendered with OpenHTMLtoPDF (A4, 80/58 mm tickets, SUNAT QR, company logo, Spanish, "pendiente" banner), email (platform sender or customer SMTP, templates, attachments, on request or on acceptance, suppression list, sender-domain verification), the delivery log, domain notifications (documents in exception or at risk, rejected after delivery, expiring certificates, SUNAT outages), buyer portal APIs (capability links, PDF, lookup by data; its CAPTCHA and per-RUC limits later moved to the gateway, §14), catalogs, RUC/DNI lookup with cache. SPF/DKIM/DMARC records belong to the platform's mail provider setup (infrastructure). | Done: a buyer fetches XML/CDR/PDF through the link; emails carry PDF, XML and CDR and are logged; notifications arrive in-app and by email |
+| **M1** | **Software-mode beta** | Pilot domains | |
+| **P6** Billing, partners and developers | Monetization and DX | Done: plans and cached entitlements with quotas at emit (fail closed to the free plan after 24 h without Lago); usage outbox delivered to Lago; entitlement sync; partner API (domains, usage, branding) with partner members acting on their domains; self-invoicing from Lago's webhook; free-tier limits (no customer SMTP; webhooks need a verified RUC); public API reference; SDK generation (TypeScript, Java); quickstarts; the sandbox (P3) and webhook tools (P3); `/api/v1/status` as the status page source. The Lago deployment itself belongs to the infrastructure track. Later removed from the service (§14): plans, entitlements, quotas, the usage outbox, the Lago sync, self-invoicing, the free-tier limits and the partners' usage report; partners themselves were removed later too (§1.2: the hierarchy is Domain → Company). | Done: a partner onboards a domain through the API |
+| **P7** PSE mode | Sign for domains | Done: the platform's PSE certificate imported into the vault (`platform_key`, separate from domain keys); a pool of platform SOL users (`platform_credential`, sealed, reads logged) that PSE documents are spread over, each a credential slot; PSE authorization tracking per company (registered by the domain with evidence — a PDF or image of the SOL screen, RUC verified — and counted only once a platform admin approves it; PSE mode needs an approved authorization; revocation waits until no PSE document is pending, is notified, and goes back to software mode); GRE are never signed as PSE; signatures log the platform key used; key rotation re-wraps platform keys and credentials; platform certificates expiring within 30 days alert; the emission mode recorded on each document; the engine's validation gate before signing (as for every document, P3); the rejected-CDR rate per half-year (Lima calendar; per comprobante by creation, summaries and GRE excluded) against the 10%/5% limits — 5% when the PSE registration date is not configured — (report job, metric read from the database, admin API, logged breach); attempts counted per pool member. Platform documents in PSE mode in test environments sign with the PSE key when there is one, else the demo key. | Done: PSE-signed documents accepted against the fake with the platform's certificate and SOL user; rejected rate reported; per-credential attempt counts measured |
 | **M2** | **PSE ready** | Feeds C2 | |
 | **P8** Adapters and reception | More inputs | Done: UBL XML upload (validated, signed if unsigned, client numbering), SFS TXT (.CAB/.NOT + .DET), the Nubefact-compatible API with per-company tokens, supplier reception with validity checks (now and by a job) and file downloads. | Done: golden-file tests per adapter; uploads, SFS and Nubefact documents accepted against the fake; receptions validated and stored |
 | **P9** Tax compliance | SIRE, negociable, reports | Done: SIRE automation (proposal, reconciliation, replacement with SHA-256, tickets, deadline calendar and alerts), conformity tracking (8-day window, polling, webhooks, reminders, guided credit note 13, factoring export), CSV/Excel/SIRE/legacy PLE reports from one row generator, amounts by tax stored per document and reception. Engine: SIRE and conformity clients (R2) and the fake's SIRE and conformity APIs. | SIRE round trip against the fake (SIRE has no beta; production round trip pending C-track credentials); conformity tracked end to end against the stub |
@@ -1056,8 +1062,8 @@ Infrastructure I1 (dev/staging) ─── I2 (production HA: sync replication, m
 
 | Phase | Deliverable |
 |---|---|
-| U0 | Bootstrap on the pulp-ui-2 blueprint: structure, tooling, rules, skills, ADR process; first ADRs (navigation tenant → company, app shell, job reporting); OIDC + generated client + CI running against the service |
-| U1 | Tenant admin console |
+| U0 | Bootstrap on the pulp-ui-2 blueprint: structure, tooling, rules, skills, ADR process; first ADRs (navigation domain → company, app shell, job reporting); OIDC + generated client + CI running against the service |
+| U1 | Domain admin console |
 | U2 | Buyer portal, Libro de Reclamaciones link, manual issuing |
 | U3 | Partner console (dropped with partners, §1.2) |
 | U4 | SIRE and conformity screens |
@@ -1126,9 +1132,9 @@ SUNAT will fail: outages, slowness, timeouts after accepting a document, garbage
    - The reconciler (§24.2) is the **only** component that creates attempts.
    - Retries therefore survive anything that loses a job: a worker crash, a job that fails because of a bug, a purge, a lost `NOTIFY`, a bad deploy, restoring the job table from backup.
 3. **Never give up automatically.**
-   - Retries continue until a definitive answer, a permanent error (§9.2), or an explicit hold by an operator or tenant.
+   - Retries continue until a definitive answer, a permanent error (§9.2), or an explicit hold by an operator or domain.
    - Repeated identical failures are flagged `needs_attention` but still retried every 6 hours (§9.2.4).
-   - A document past its legal deadline is still sent, flagged as late; the tenant is alerted well before.
+   - A document past its legal deadline is still sent, flagged as late; the domain is alerted well before.
 4. **Same bytes, always**, except the documented lost-ticket summary case (§9.2.2).
 5. **Ambiguity is resolved by asking, not by resending blindly**, using the per-document-type table in §9.2.2.
 6. **Retries cost SUNAT nothing while it is down.**
@@ -1138,11 +1144,11 @@ SUNAT will fail: outages, slowness, timeouts after accepting a document, garbage
 8. **Manual control.**
    - `POST /documents/{id}/retry` clears the hold and sets `next_attempt_at = now()`.
    - Bulk retry by filter (company, status, date range).
-   - Hold or release per document, company, tenant or endpoint.
+   - Hold or release per document, company, domain or endpoint.
    - The same actions exist in the admin API (§15).
 9. **Visibility.**
    - Metrics: backlog size and oldest pending age per endpoint, deadlines at risk, breaker state, drain rate, documents in `needs_attention`.
-   - A `document.delayed` webhook and tenant notifications (§26.6).
+   - A `document.delayed` webhook and domain notifications (§26.6).
    - A SUNAT health panel in xhandler-ui; on-call paging (§26.4).
 
 ### 24.2 Reconciler
@@ -1172,7 +1178,7 @@ SUNAT will fail: outages, slowness, timeouts after accepting a document, garbage
   - If the worker dies, recovery fails its job, the lease expires and the next pass retries the document. Documents that follow a summary carry no retry state and are skipped.
 - **Index.** A partial index on `(deadline_at) WHERE status IN ('pending_send','in_progress','unknown')`, filtered on `next_attempt_at`. It stays tiny in steady state and holds only the backlog during outages.
 - Voiding originals (`voiding`) are not reconciled; their RA/RC/RR document carries the retry state. Boletas moved into an RC have `next_attempt_at` cleared (§9.2.4).
-- **Deferred to post-v1, if metrics ask for them:** adaptive concurrency (AIMD) and tenant fairness. Facturas have a 3-day deadline, so minutes of unfairness during a drain are harmless.
+- **Deferred to post-v1, if metrics ask for them:** adaptive concurrency (AIMD) and domain fairness. Facturas have a 3-day deadline, so minutes of unfairness during a drain are harmless.
 
 ### 24.3 Testing
 
@@ -1198,7 +1204,7 @@ Target: **thousands of documents per minute**. Design figures: 5,000/minute sust
 |---|---|
 | Intake | Stateless api pods scale horizontally; emit is local (engine + HSM + database + S3), bounded by an emit semaphore and HSM sessions |
 | Engine | 5 ms p99 per document on one core (§15) for one build + validate + sign-prepare/finalize, excluding the HSM signature and localhost HTTP round trips. Scales with pods. |
-| HSM | About 85 signatures/second sustained, about 850/second in bursts. Size the HSM cluster for bursts. Keep each tenant key unwrapped as a session object, cached per HSM session (LRU). |
+| HSM | About 85 signatures/second sustained, about 850/second in bursts. Size the HSM cluster for bursts. Keep each domain key unwrapped as a session object, cached per HSM session (LRU). |
 | Postgres rows | About 7.2M `document` rows/day, about 2.6B/year, kept 10 years. **`document` is partitioned by issue year** (`LIST (issue_year)`; the uniqueness rule includes that key; series counters are monotonic, so a number can't repeat across years). `document_event` is partitioned by month. `ensure_partitions()` creates the coming partitions daily, and default partitions catch anything outside them. Partitions are reached only through their parent, whose row-level security applies; the app role has no rights on them. `job` is not partitioned: it is purged and stays small. `delivery` becomes monthly partitions through an expand/contract migration when their volume asks for it (§15.1). Large JSON (`input_json`, `enriched_json`) lives in S3, not in rows. |
 | Postgres writes | About 15–20 rows per document: roughly 1.5k writes/second sustained, over 7k/second during intake bursts. Size and benchmark the primary for that. `NOTIFY`s are coalesced to one per transaction. |
 | SUNAT drain | Roughly 85 documents/second at ~1–2 s latency needs about 100–200 calls in flight across credentials. PSE needs a large enough pool of platform SOL users. |
@@ -1214,7 +1220,7 @@ P11 load tests run at these figures, including an outage followed by a drain.
 **Targets: lose nothing (RPO = 0) and no downtime (RTO ≈ 0).**
 
 - **Who provides them.** The infrastructure layer delivers these targets: Kubernetes plus the cloud provider (e.g. AWS), designed and operated separately from the application.
-- **What "no downtime" means in practice.** Literal zero downtime isn't physically achievable. The target is automatic failover in seconds that no tenant notices: in-flight requests may be retried, but none are lost.
+- **What "no downtime" means in practice.** Literal zero downtime isn't physically achievable. The target is automatic failover in seconds that no domain notices: in-flight requests may be retried, but none are lost.
 - **What the application guarantees.** It is built so that any infrastructure failover is safe.
 
 **Infrastructure layer (separate project):**
@@ -1223,7 +1229,7 @@ P11 load tests run at these figures, including an outage followed by a drain.
 |---|---|
 | Postgres | **Synchronous replication** to at least one standby in another zone (CloudNativePG synchronous standbys, or Aurora/RDS Multi-AZ with synchronous commit). A commit is acknowledged only once it is on two zones, which gives RPO = 0. Automatic failover; point-in-time recovery to object storage; a cross-region replica for regional disasters. |
 | Object storage | Multi-zone by default (S3); cross-region replication for files (XML, CDR, JSON). Content-addressed, so replication is idempotent. |
-| HSM | A clustered HSM across zones, with key material replicated within the cluster. Tenant keys are wrapped and stored in Postgres (§6), so they are covered by its replication. |
+| HSM | A clustered HSM across zones, with key material replicated within the cluster. Domain keys are wrapped and stored in Postgres (§6), so they are covered by its replication. |
 | Kubernetes | api, worker and engine pods spread across at least three zones (topology spread constraints, PodDisruptionBudgets); rolling deploys; no single-replica components. |
 | Keycloak, gateway, egress proxy | Each with several replicas across zones, and its own database replicated the same way. |
 | Region failover | Documented and drilled (P11). Promoting the cross-region replica is a deliberate operator decision, because the remote region is asynchronous. |
@@ -1247,15 +1253,15 @@ P11 load tests run at these figures, including an outage followed by a drain.
 
 ### 26.1 Support access
 
-- Platform operators can't see tenant data. They work through the admin API (§15), which shows identifiers and states, not content; the tenant shares what a support case needs (a document's serie and number, its SUNAT answer).
-- There are no support sessions (operators browsing a tenant read-only after its approval): they were removed to keep the service to SUNAT SEE-Del Contribuyente and PSE work.
+- Platform operators can't see domain data. They work through the admin API (§15), which shows identifiers and states, not content; the domain shares what a support case needs (a document's serie and number, its SUNAT answer).
+- There are no support sessions (operators browsing a domain read-only after its approval): they were removed to keep the service to SUNAT SEE-Del Contribuyente and PSE work.
 
 ### 26.2 Developer experience
 
 - A public API reference generated from the OpenAPI spec (`/q/openapi`, `/q/swagger-ui`, public). The admin API is left out of it and of the SDKs; its own document (`/q/openapi-admin`, platform admins only, §15) feeds only the UI's platform console.
 - SDKs generated for **TypeScript and Java** in v1 (`sdk/generate.sh`, CI workflow `sdk.yml`); other languages later, from the same OpenAPI spec. Publishing them to npm and Maven Central is part of the release process.
 - Quickstarts in Spanish: `docs/quickstarts/`.
-- **Sandbox**: every new tenant starts on the **SUNAT fake**, with deterministic answers (accepted, rejected, 1033, outage). SUNAT beta is opt-in and uses the tenant's own SOL user. The shared demo credential would give every tenant a single slot (N = 1), about one document per second for the whole platform.
+- **Sandbox**: every new domain starts on the **SUNAT fake**, with deterministic answers (accepted, rejected, 1033, outage). SUNAT beta is opt-in and uses the domain's own SOL user. The shared demo credential would give every domain a single slot (N = 1), about one document per second for the whole platform.
 - Quickstarts per integration style: ERP, POS, the Nubefact adapter.
 - Webhook tools: a test-event sender, delivery logs and redelivery.
 - A public status page for platform and SUNAT health.
@@ -1284,13 +1290,13 @@ P11 load tests run at these figures, including an outage followed by a drain.
 ### 26.5 Email deliverability
 
 - The platform sender domain has SPF, DKIM and DMARC.
-- Tenants with their own domain verify it through DNS records (DKIM/SPF) before sending as that domain.
-- Bounces and complaints are processed: the provider's reports reach the admin API, the address is suppressed per tenant (`email_suppression`), and the tenant sees and can remove suppressions.
-- A tenant proves its own domain with a DNS TXT record (`_xhandler.<domain>`, `xhandler-verification=<token>`).
+- Domains with their own domain verify it through DNS records (DKIM/SPF) before sending as that domain.
+- Bounces and complaints are processed: the provider's reports reach the admin API, the address is suppressed per domain (`email_suppression`), and the domain sees and can remove suppressions.
+- A domain proves its own domain with a DNS TXT record (`_xhandler.<domain>`, `xhandler-verification=<token>`).
 
-### 26.6 Tenant notifications
+### 26.6 Domain notifications
 
-Email (to the tenant's notification address) and in-app (`…/notifications`), separate from webhooks, configurable per tenant and kind (`…/notification-preferences`). Written in the event's transaction; emails go out as jobs:
+Email (to the domain's notification address) and in-app (`…/notifications`), separate from webhooks, configurable per domain and kind (`…/notification-preferences`). Written in the event's transaction; emails go out as jobs:
 
 - documents in `exception`;
 - documents delayed or at risk of missing a deadline;
@@ -1308,8 +1314,8 @@ A daily job imports the SBS/SUNAT exchange rate (purchase and sale) from SUNAT's
 ### 26.8 Signup and abuse controls
 
 - Signup needs a verified email. Until a company's RUC is verified (§6), it can't send to SUNAT production nor email test documents.
-- The service guards SUNAT, not usage: at most 5 failed SOL verifications per RUC per hour across tenants (§6), so the platform is no password-guessing oracle. Nothing outside the service can see that count.
-- Everything else is outside the service (§14): signup and API rate limits per IP, account and tenant at the gateway, bot protection on the public endpoints, how many tenants a person may have, and abuse signals (many tenants from one source) flagged for review.
+- The service guards SUNAT, not usage: at most 5 failed SOL verifications per RUC per hour across domains (§6), so the platform is no password-guessing oracle. Nothing outside the service can see that count.
+- Everything else is outside the service (§14): signup and API rate limits per IP, account and domain at the gateway, bot protection on the public endpoints, how many domains a person may have, and abuse signals (many domains from one source) flagged for review.
 
 ### 26.9 Repo conventions
 
@@ -1327,7 +1333,7 @@ A daily job imports the SBS/SUNAT exchange rate (purchase and sale) from SUNAT's
 | pulpcore | Here |
 |---|---|
 | `BaseModel` (UUIDv7 `pulp_id`, created/updated) | UUIDv7 ids and timestamps on every table |
-| `Domain`: multi-tenancy in every uniqueness rule, encrypted settings, protected deletion | `tenant` (plus company), the same rules |
+| `Domain`: multi-tenancy in every uniqueness rule, encrypted settings, protected deletion; named by a slug in the path | `domain` (plus company), the same rules, the same name rule and path |
 | Tasking: Postgres as the only source of truth, no-loop state machine, exclusive/shared resources, FIFO, heartbeats, abandoned-task cleanup, LISTEN/NOTIFY, `TaskSchedule`, purge | §10 |
 | `pulpcore-api` / `pulpcore-worker` from one codebase | `api` / `worker` roles of one image |
 | Correlation id in logs and on tasks; OTel metrics, including unblocked-waiting tasks | §15 |

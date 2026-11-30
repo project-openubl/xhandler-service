@@ -240,7 +240,7 @@ export const useAdminApprovePseAuthorizationMutation = (
   });
 };
 
-/** `GET …/pse/authorizations/{id}/evidence`: saves the evidence the tenant uploaded. */
+/** `GET …/pse/authorizations/{id}/evidence`: saves the evidence the domain uploaded. */
 export const useAdminDownloadPseEvidenceMutation = (
   options?: IMutationCallbacks<
     void,

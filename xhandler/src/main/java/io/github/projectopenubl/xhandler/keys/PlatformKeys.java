@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * The platform's own keys (DESIGN.md §6): the PSE signing key. Separate,
- * permanent vault objects (an HSM in production), never mixed with tenant keys. Replacing one keeps
+ * permanent vault objects (an HSM in production), never mixed with domain keys. Replacing one keeps
  * the old reference for retention, marked replaced.
  */
 @ApplicationScoped

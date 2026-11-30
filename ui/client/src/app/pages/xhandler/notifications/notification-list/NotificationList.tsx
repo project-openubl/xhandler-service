@@ -25,13 +25,13 @@ import { ActionsColumn } from "@patternfly/react-table";
 import type { NotificationView } from "@app/client/xhandler";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { TenantContextSelector } from "@app/components/TenantContextSelector";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   useNotificationReadMutation,
   useNotificationsListQuery,
@@ -44,9 +44,9 @@ import { notificationKindLabel } from "@app/utils/notificationKinds";
 
 import { NOTIFICATION_LIST_STATE } from "./notificationListState";
 
-/** The organization's in-app notifications, newest first (DESIGN.md §26.6). */
+/** The domain's in-app notifications, newest first (DESIGN.md §26.6). */
 export const NotificationList: React.FC = () => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
   const [pagination, setPagination] = usePersistentState({
     ...NOTIFICATION_LIST_STATE.pagination,
@@ -194,7 +194,7 @@ export const NotificationList: React.FC = () => {
   return (
     <>
       <DocumentTitle title="Notificaciones" />
-      <TenantContextSelector />
+      <DomainContextSelector />
       <PageSection>
         <Flex
           justifyContent={{ default: "justifyContentSpaceBetween" }}
@@ -203,10 +203,10 @@ export const NotificationList: React.FC = () => {
           <FlexItem>
             <Content component={ContentVariants.h1}>Notificaciones</Content>
             <Content component={ContentVariants.p}>
-              Los avisos de esta organización. Elige cuáles recibir en{" "}
+              Los avisos de este dominio. Elige cuáles recibir en{" "}
               <Link
-                to="/organizaciones/$tenantId/notificaciones/preferencias"
-                params={{ tenantId }}
+                to="/dominios/$domain/notificaciones/preferencias"
+                params={{ domain }}
               >
                 Preferencias
               </Link>

@@ -45,12 +45,12 @@ public class JpaConformityProvider implements ConformityProvider {
     }
 
     @Override
-    public void addConformity(UUID id, UUID tenantId, UUID companyId, UUID documentId, String buyerRuc, Instant acceptedAt,
+    public void addConformity(UUID id, UUID domainId, UUID companyId, UUID documentId, String buyerRuc, Instant acceptedAt,
             Instant windowEndsAt) {
         em.createNativeStatement("""
-                        INSERT INTO xhandler.conformity (id, tenant_id, company_id, document_id, buyer_ruc, accepted_at, window_ends_at)
+                        INSERT INTO xhandler.conformity (id, domain_id, company_id, document_id, buyer_ruc, accepted_at, window_ends_at)
                         VALUES (:id, :t, :c, :d, :buyer, :at, :ends) ON CONFLICT (document_id) DO NOTHING""")
-                .setParameter("id", id).setParameter("t", tenantId).setParameter("c", companyId).setParameter("d", documentId)
+                .setParameter("id", id).setParameter("t", domainId).setParameter("c", companyId).setParameter("d", documentId)
                 .setParameter("buyer", buyerRuc).setParameter("at", acceptedAt).setParameter("ends", windowEndsAt).execute();
     }
 
@@ -63,7 +63,7 @@ public class JpaConformityProvider implements ConformityProvider {
     @Override
     public List<DueConformity> getConformitiesToCheck() {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT tenant_id, conformity_id FROM xhandler.conformities_to_check(100)").getResultList();
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, conformity_id FROM xhandler.conformities_to_check(100)").getResultList();
         return rows.stream().map(r -> new DueConformity((UUID) r[0], (UUID) r[1])).toList();
     }
 

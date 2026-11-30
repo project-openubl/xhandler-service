@@ -5,9 +5,9 @@ import java.util.UUID;
 
 public interface SeriesModel extends Model {
 
-    UUID getTenantId();
+    UUID getDomainId();
 
-    void setTenantId(UUID tenantId);
+    void setDomainId(UUID domainId);
 
     UUID getCompanyId();
 

@@ -68,7 +68,7 @@ export const Home: React.FC = () => {
             </CardTitle>
             <CardBody>
               Emite, envía y consulta comprobantes de pago electrónicos SUNAT de
-              tus organizaciones y empresas.
+              tus dominios y empresas.
               {!xhandler.isLoading && !xhandler.isAvailable ? (
                 <Alert
                   variant="danger"
@@ -80,7 +80,7 @@ export const Home: React.FC = () => {
             </CardBody>
             {xhandler.isAvailable ? (
               <CardFooter>
-                <Link to="/organizaciones">Ir a mis organizaciones</Link>
+                <Link to="/dominios">Ir a mis dominios</Link>
               </CardFooter>
             ) : null}
           </Card>

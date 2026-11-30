@@ -5,8 +5,8 @@ import io.github.projectopenubl.xhandler.models.EmailProvider;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.security.Role;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
@@ -21,18 +21,18 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /**
- * Addresses a tenant no longer emails (DESIGN.md §26.5): hard bounces and complaints, recorded by
- * the platform's bounce processing; the tenant sees them and may remove one after fixing it.
+ * Addresses a domain no longer emails (DESIGN.md §26.5): hard bounces and complaints, recorded by
+ * the platform's bounce processing; the domain sees them and may remove one after fixing it.
  */
-@Path("/api/v1/tenants/{tenantId}/email-suppressions")
+@Path("/api/v1/domains/{domain}/email-suppressions")
 public class EmailSuppressions {
 
 
-    private final TenantAccess access;
+    private final DomainAccess access;
     private final EmailProvider emailProvider;
     private final AuditManager auditor;
 
-    public EmailSuppressions(TenantAccess access, EmailProvider emailProvider, AuditManager auditor) {
+    public EmailSuppressions(DomainAccess access, EmailProvider emailProvider, AuditManager auditor) {
         this.access = access;
         this.emailProvider = emailProvider;
         this.auditor = auditor;
@@ -41,8 +41,9 @@ public class EmailSuppressions {
     @Operation(operationId = "listEmailSuppressions")
     @GET
     @Transactional
-    public List<SuppressionRepresentation> list(@PathParam("tenantId") UUID tenantId) {
-        access.enter(tenantId, Role.VIEWER);
+    public List<SuppressionRepresentation> list(@PathParam("domain") String domainName) {
+        UUID domainId = access.idOf(domainName);
+        access.enter(domainId, Role.VIEWER);
         return emailProvider.getEmailSuppressions().stream().map(r -> new SuppressionRepresentation(r.address(), r.reason(), r.createdAt())).toList();
     }
 
@@ -51,8 +52,9 @@ public class EmailSuppressions {
     @DELETE
     @Path("/{address}")
     @Transactional
-    public Response remove(@PathParam("tenantId") UUID tenantId, @PathParam("address") String address) {
-        TenantScope scope = access.enter(tenantId, Role.ADMIN);
+    public Response remove(@PathParam("domain") String domainName, @PathParam("address") String address) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId, Role.ADMIN);
         if (!emailProvider.deleteEmailSuppression(address)) {
             throw ApiException.notFound();
         }

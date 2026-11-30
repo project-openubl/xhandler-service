@@ -29,7 +29,7 @@ public class DocumentEntity extends PanacheEntityBase {
     private UUID id;
 
     private short issueYear;
-    private UUID tenantId;
+    private UUID domainId;
     private UUID companyId;
     /** beta, production or fake */
     private String sunatEnv;
@@ -120,12 +120,12 @@ public class DocumentEntity extends PanacheEntityBase {
         this.issueYear = issueYear;
     }
 
-    public UUID getTenantId() {
-        return tenantId;
+    public UUID getDomainId() {
+        return domainId;
     }
 
-    public void setTenantId(UUID tenantId) {
-        this.tenantId = tenantId;
+    public void setDomainId(UUID domainId) {
+        this.domainId = domainId;
     }
 
     public UUID getCompanyId() {

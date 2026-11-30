@@ -17,9 +17,9 @@ import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useTenantRole } from "@app/hooks/useTenantRole";
 import {
   useEmailSuppressionRemoveMutation,
   useEmailSuppressionsListQuery,
@@ -38,7 +38,7 @@ const REASON_LABELS: Record<string, string> = {
 /** Addresses that bounced or complained: no mail goes to them until removed here. */
 export const EmailSuppressionTable: React.FC = () => {
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useTenantRole();
+  const { can, disabledProps } = useDomainRole();
   const [removeTarget, setRemoveTarget] = useState<Suppression | null>(null);
   const [pagination, setPagination] = usePersistentState({
     ...PAGINATION_STATE,

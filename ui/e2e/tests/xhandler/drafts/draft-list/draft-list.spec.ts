@@ -3,13 +3,13 @@ import { DraftsPage } from "@support/pom/draftPages";
 
 test("prepares a factura as a draft, saves it and issues it", async ({
   page,
-  tenantsPage,
+  domainsPage,
 }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const drafts = new DraftsPage(page);
-  await drafts.goto(tenantId!);
+  await drafts.goto(domain!);
   await drafts.expectLoaded();
 
   await page.getByRole("button", { name: "Nuevo borrador" }).click();
@@ -19,7 +19,7 @@ test("prepares a factura as a draft, saves it and issues it", async ({
   test.skip(
     (await company.getByRole("option").first().textContent()) ===
       "No hay empresas",
-    "the organization has no company",
+    "the domain has no company",
   );
   await dialog
     .getByRole("combobox", { name: "Tipo de comprobante" })
@@ -55,7 +55,7 @@ test("prepares a factura as a draft, saves it and issues it", async ({
   await expect(page.getByText("Se guardó el borrador")).toBeVisible();
 
   // The list shows it as a draft.
-  await drafts.goto(tenantId!);
+  await drafts.goto(domain!);
   await drafts.expectLoaded();
   const row = drafts.rows().filter({ hasText: "Cliente E2E SAC" }).first();
   await expect(row).toContainText("Borrador");
@@ -81,12 +81,12 @@ test("prepares a factura as a draft, saves it and issues it", async ({
   ).toBeVisible();
 });
 
-test("deletes a draft", async ({ page, tenantsPage }) => {
-  const tenantId = await tenantsPage.firstTenantId();
-  test.skip(!tenantId, "the e2e user belongs to no organization");
+test("deletes a draft", async ({ page, domainsPage }) => {
+  const domain = await domainsPage.firstDomain();
+  test.skip(!domain, "the e2e user belongs to no domain");
 
   const drafts = new DraftsPage(page);
-  await drafts.goto(tenantId!);
+  await drafts.goto(domain!);
   await drafts.expectLoaded();
   await page.getByRole("button", { name: "Nuevo borrador" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo borrador" });
@@ -95,7 +95,7 @@ test("deletes a draft", async ({ page, tenantsPage }) => {
   test.skip(
     (await company.getByRole("option").first().textContent()) ===
       "No hay empresas",
-    "the organization has no company",
+    "the domain has no company",
   );
   await dialog
     .getByRole("combobox", { name: "Tipo de comprobante" })

@@ -30,10 +30,10 @@ import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { UnauthorizedState } from "@app/components/UnauthorizedState";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
+import { useDomainRole } from "@app/hooks/useDomainRole";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
-import { useTenantRole } from "@app/hooks/useTenantRole";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   type IAdapterTokenRow,
   toAdapterTokenRow,
@@ -61,9 +61,9 @@ const formatTime = (value: string | undefined): string =>
 export const AdapterTokenList: React.FC<IAdapterTokenListProps> = ({
   companyId,
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can } = useTenantRole();
+  const { can } = useDomainRole();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createdToken, setCreatedToken] = useState<NubefactToken | null>(null);
@@ -183,14 +183,14 @@ export const AdapterTokenList: React.FC<IAdapterTokenListProps> = ({
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/organizaciones/$tenantId/empresas" params={{ tenantId }}>
+            <Link to="/dominios/$domain/empresas" params={{ domain }}>
               Empresas
             </Link>
           </BreadcrumbItem>
           <BreadcrumbItem>
             <Link
-              to="/organizaciones/$tenantId/empresas/$companyId"
-              params={{ tenantId, companyId }}
+              to="/dominios/$domain/empresas/$companyId"
+              params={{ domain, companyId }}
             >
               {company.ruc}
             </Link>

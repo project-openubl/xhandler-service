@@ -4,7 +4,7 @@ import io.github.projectopenubl.xhandler.models.JobProvider;
 import io.github.projectopenubl.xhandler.models.JobModel;
 
 import io.github.projectopenubl.xhandler.utils.Ids;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.time.Instant;
@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Creates tenant jobs (reports, exports, webhooks...). SUNAT attempts are never created here: the
+ * Creates domain jobs (reports, exports, webhooks...). SUNAT attempts are never created here: the
  * reconciler is their only creator (DESIGN.md §24.1).
  */
 @ApplicationScoped
@@ -28,12 +28,12 @@ public class Jobs {
         this.store = store;
     }
 
-    /** Enqueues a job in the open tenant; it runs after this transaction commits. */
+    /** Enqueues a job in the open domain; it runs after this transaction commits. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public JobModel enqueue(TenantScope scope, String name, int priorityClass, Map<String, Object> args, List<String> resources,
+    public JobModel enqueue(DomainScope scope, String name, int priorityClass, Map<String, Object> args, List<String> resources,
             String correlationId) {
         JobModel job = jobProvider.newJob(Ids.newId());
-        job.setTenantId(scope.tenantId());
+        job.setDomainId(scope.domainId());
         job.setName(name);
         job.setPriorityClass((short) priorityClass);
         job.setArgs(args);
@@ -53,6 +53,6 @@ public class Jobs {
      */
     @Transactional(Transactional.TxType.MANDATORY)
     public String cancel(UUID jobId) {
-        return jobProvider.cancelTenantJob(jobId);
+        return jobProvider.cancelDomainJob(jobId);
     }
 }

@@ -35,7 +35,7 @@ public class JpaJobQueueProvider implements JobQueueProvider {
     @Override
     public Optional<StartedJob> startJob(UUID id, String worker) {
         List<Object[]> rows = em.createNativeQuery(
-                        "SELECT tenant_id, name, attempt, CAST(args AS text), correlation_id FROM xhandler.start_job(:id, :worker)",
+                        "SELECT domain_id, name, attempt, CAST(args AS text), correlation_id FROM xhandler.start_job(:id, :worker)",
                         Object[].class)
                 .setParameter("id", id)
                 .setParameter("worker", worker)

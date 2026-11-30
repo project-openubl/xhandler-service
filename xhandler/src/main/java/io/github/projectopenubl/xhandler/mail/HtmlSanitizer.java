@@ -6,7 +6,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Allow-list sanitizer for tenant email templates sent from the platform's domain (DESIGN.md §26.5):
+ * Allow-list sanitizer for a domain's email templates sent from the platform's mail domain (DESIGN.md §26.5):
  * formatting tags only, links to http(s)/mailto only, no attributes but href; anything else is
  * escaped. No scripts, forms, frames, styles or event handlers.
  */

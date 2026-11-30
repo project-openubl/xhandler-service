@@ -8,7 +8,7 @@ import jakarta.transaction.Transactional;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Companies (RUCs) of the open tenant. */
+/** Companies (RUCs) of the open domain. */
 @ApplicationScoped
 @Transactional(Transactional.TxType.MANDATORY)
 public class CompanyManager {
@@ -19,7 +19,7 @@ public class CompanyManager {
         this.companyProvider = companyProvider;
     }
 
-    /** A company of the open tenant (row-level security already limits the query to it); 404 if deleted. */
+    /** A company of the open domain (row-level security already limits the query to it); 404 if deleted. */
     public CompanyModel getCompany(UUID companyId) {
         return check(companyProvider.getCompany(companyId));
     }

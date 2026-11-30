@@ -5,13 +5,13 @@ paths:
 # Client stores (Zustand)
 
 A store is for **client state that must outlive the component that creates it**: work the user
-started that a page leaving can't drop, a choice the shell needs everywhere (the last tenant
+started that a page leaving can't drop, a choice the shell needs everywhere (the last domain
 opened), or state read outside React. Everything else has an owner already:
 
 | State                                   | Owner                                              |
 | --------------------------------------- | -------------------------------------------------- |
 | Anything the server returns             | TanStack Query ([queries](queries.md))             |
-| Tenant, company and other ids           | The URL (route params)                             |
+| Domain names, company and other ids           | The URL (route params)                             |
 | A list's filters, sort, page            | `usePersistentState` ([list-state](list-state.md)) |
 | Form values and validation              | react-hook-form ([forms](forms.md))                |
 | A modal's open flag, a page's selection | `useState` in that component                       |
@@ -20,7 +20,7 @@ opened), or state read outside React. Everything else has an owner already:
 
 - One store per file, `stores/use<Name>Store.ts`, created with `create<IState>()(…)`. Actions
   live in the store next to the state they change.
-- Components read with a selector per value (`useLastTenantStore((state) => state.lastTenantId)`), never the
+- Components read with a selector per value (`useLastDomainStore((state) => state.lastDomain)`), never the
   whole store; a selector that builds a new object or array wraps it in `useShallow`.
 - Code outside React (auth providers, axios interceptors, route guards) uses
   `useXStore.getState()`.

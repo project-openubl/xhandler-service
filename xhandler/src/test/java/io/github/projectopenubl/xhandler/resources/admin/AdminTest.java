@@ -1,7 +1,9 @@
 package io.github.projectopenubl.xhandler.resources.admin;
 
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+
 import static io.github.projectopenubl.xhandler.Api.as;
-import static io.github.projectopenubl.xhandler.Api.tenantOf;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
 import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.equalTo;
@@ -50,9 +52,9 @@ class AdminTest {
 
     @Test
     void admins_hold_release_and_retry_documents_with_an_audit_trail() {
-        UUID tenant = tenantOf("alice");
-        UUID company = companies.verified(tenant, "fake");
-        TestDocuments.Created doc = docs.pending(tenant, company, "t-" + UUID.randomUUID() + ":invoice",
+        UUID domain = domainOf("alice");
+        UUID company = companies.verified(domain, "fake");
+        TestDocuments.Created doc = docs.pending(domain, company, "t-" + UUID.randomUUID() + ":invoice",
                 d -> d.setNextAttemptAt(java.time.Instant.now().plusSeconds(3600)));
 
         as("olga").post("/api/admin/v1/documents/" + doc.id() + "/hold").then().statusCode(200)
@@ -61,7 +63,7 @@ class AdminTest {
         as("olga").post("/api/admin/v1/documents/" + doc.id() + "/retry").then().statusCode(200)
                 .body("hold_reason", org.hamcrest.Matchers.nullValue())
                 .body("next_attempt_at", notNullValue());
-        await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(docs.get(tenant, doc.id()).getStatus()));
+        await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(docs.get(domain, doc.id()).getStatus()));
 
         // A definitive document can't be retried
         as("olga").post("/api/admin/v1/documents/" + doc.id() + "/retry").then().statusCode(409);
@@ -70,23 +72,23 @@ class AdminTest {
 
     @Test
     void releasing_a_held_document_makes_it_due() {
-        UUID tenant = tenantOf("alice");
-        UUID company = companies.verified(tenant, "fake");
-        TestDocuments.Created doc = docs.pending(tenant, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
+        UUID domain = domainOf("alice");
+        UUID company = companies.verified(domain, "fake");
+        TestDocuments.Created doc = docs.pending(domain, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
             d.setHoldReason("operator");
             d.setNextAttemptAt(java.time.Instant.now().plusSeconds(3600));
         });
         as("olga").post("/api/admin/v1/documents/" + doc.id() + "/release").then().statusCode(200)
                 .body("hold_reason", org.hamcrest.Matchers.nullValue());
-        await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(docs.get(tenant, doc.id()).getStatus()));
+        await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(docs.get(domain, doc.id()).getStatus()));
     }
 
     @Test
     void endpoints_can_be_held_and_capped() {
-        UUID tenant = tenantOf("alice");
-        UUID company = companies.verified(tenant, "fake");
+        UUID domain = domainOf("alice");
+        UUID company = companies.verified(domain, "fake");
         String endpoint = "t-" + UUID.randomUUID() + ":invoice";
-        docs.pending(tenant, company, endpoint, d -> d.setNextAttemptAt(java.time.Instant.now().plusSeconds(3600)));
+        docs.pending(domain, company, endpoint, d -> d.setNextAttemptAt(java.time.Instant.now().plusSeconds(3600)));
         // The reconciler registers endpoints it sees in the backlog
         await().atMost(Duration.ofSeconds(10)).until(() -> as("olga").get("/api/admin/v1/endpoints").then().extract()
                 .jsonPath().getList("id").contains(endpoint));

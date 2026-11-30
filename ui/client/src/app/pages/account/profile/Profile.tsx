@@ -22,10 +22,10 @@ import ExternalLinkAltIcon from "@patternfly/react-icons/dist/esm/icons/external
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
-import { TENANT_ROLE_LABELS, type TenantRole } from "@app/hooks/useTenantRole";
+import { DOMAIN_ROLE_LABELS, type DomainRole } from "@app/hooks/useDomainRole";
 import { OIDC_ACCOUNT_URL } from "@app/oidc";
 import { useWhoamiQuery } from "@app/queries/searchpe/whoami";
-import { useMyTenantsQuery } from "@app/queries/xhandler/tenants";
+import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
 
 /**
  * Who the user is to each backend. Users live in Keycloak, so name, password and 2FA change in
@@ -35,7 +35,7 @@ export const Profile: React.FC = () => {
   const auth = useAuth();
   const { xhandler, searchpe } = useApiStatus();
   const whoami = useWhoamiQuery();
-  const tenants = useMyTenantsQuery({
+  const domains = useMyDomainsQuery({
     options: { enabled: xhandler.isAvailable },
   });
 
@@ -120,27 +120,24 @@ export const Profile: React.FC = () => {
             <CardBody>
               <DescriptionList>
                 <DescriptionListGroup>
-                  <DescriptionListTerm>Organizaciones</DescriptionListTerm>
+                  <DescriptionListTerm>Dominios</DescriptionListTerm>
                   <DescriptionListDescription>
-                    {tenants.isLoading ? (
-                      <Skeleton screenreaderText="Cargando organizaciones" />
-                    ) : tenants.error || !xhandler.isAvailable ? (
-                      "No se pudieron cargar tus organizaciones."
-                    ) : (tenants.data ?? []).length > 0 ? (
-                      <LabelGroup
-                        aria-label="Organizaciones y roles"
-                        numLabels={5}
-                      >
-                        {(tenants.data ?? []).map((tenant) => (
-                          <Label key={tenant.id} isCompact>
-                            {tenant.name} ·{" "}
-                            {TENANT_ROLE_LABELS[tenant.role as TenantRole] ??
-                              tenant.role}
+                    {domains.isLoading ? (
+                      <Skeleton screenreaderText="Cargando dominios" />
+                    ) : domains.error || !xhandler.isAvailable ? (
+                      "No se pudieron cargar tus dominios."
+                    ) : (domains.data ?? []).length > 0 ? (
+                      <LabelGroup aria-label="Dominios y roles" numLabels={5}>
+                        {(domains.data ?? []).map((domain) => (
+                          <Label key={domain.id} isCompact>
+                            {domain.name} ·{" "}
+                            {DOMAIN_ROLE_LABELS[domain.role as DomainRole] ??
+                              domain.role}
                           </Label>
                         ))}
                       </LabelGroup>
                     ) : (
-                      "Aún no perteneces a ninguna organización."
+                      "Aún no perteneces a ningún dominio."
                     )}
                   </DescriptionListDescription>
                 </DescriptionListGroup>

@@ -13,7 +13,7 @@ const authContext = (overrides: Partial<IAuthContext> = {}): IAuthContext => ({
   ...overrides,
 });
 
-const location = { href: "/organizaciones?pagina=2" };
+const location = { href: "/dominios?pagina=2" };
 
 /** Settles within a few ticks, or reports that it is still pending. */
 const settlesSoon = (promise: Promise<unknown>) =>
@@ -44,9 +44,7 @@ describe("requireAuthentication", () => {
       preload: false,
     });
 
-    expect(auth.login).toHaveBeenCalledExactlyOnceWith(
-      "/organizaciones?pagina=2",
-    );
+    expect(auth.login).toHaveBeenCalledExactlyOnceWith("/dominios?pagina=2");
     expect(result).toBeInstanceOf(Promise);
     expect(await settlesSoon(result!)).toBe("pending");
   });

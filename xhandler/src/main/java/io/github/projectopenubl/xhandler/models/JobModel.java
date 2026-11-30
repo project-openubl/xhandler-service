@@ -11,9 +11,9 @@ public interface JobModel extends Model {
 
     void setSeq(Long seq);
 
-    UUID getTenantId();
+    UUID getDomainId();
 
-    void setTenantId(UUID tenantId);
+    void setDomainId(UUID domainId);
 
     String getName();
 

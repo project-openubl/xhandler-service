@@ -16,7 +16,7 @@ import {
   type ReportRequest,
   type ReportView,
 } from "@app/client/xhandler";
-import { useSelectedTenantId } from "@app/hooks/useSelectedTenantId";
+import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import { downloadFile } from "../utils/fileDownload";
 import type { ListParams } from "../utils/listParams";
@@ -55,11 +55,11 @@ export const isReportStatus = (value: string): value is ReportStatus =>
 
 export const reportKeys = {
   all: () => [ReportsQueryKey] as const,
-  list: (tenantId: string, companyId: string) =>
-    [...reportKeys.all(), tenantId, companyId, "list"] as const,
+  list: (domain: string, companyId: string) =>
+    [...reportKeys.all(), domain, companyId, "list"] as const,
 
-  listQuery: (tenantId: string, companyId: string, params: IReportListParams) =>
-    [...reportKeys.list(tenantId, companyId), params] as const,
+  listQuery: (domain: string, companyId: string, params: IReportListParams) =>
+    [...reportKeys.list(domain, companyId), params] as const,
 };
 
 type ReportListOptions = Omit<
@@ -69,12 +69,12 @@ type ReportListOptions = Omit<
 
 /** `GET …/reports`: one page of the company's reports, newest first. */
 export const reportsListQueryOptions = ({
-  tenantId,
+  domain,
   companyId,
   params,
   options,
 }: {
-  tenantId: string;
+  domain: string;
   companyId: string;
   params: IReportListParams;
   options?: ReportListOptions;
@@ -82,11 +82,11 @@ export const reportsListQueryOptions = ({
   queryOptions<PageReportView, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
     ...options,
-    queryKey: reportKeys.listQuery(tenantId, companyId, params),
+    queryKey: reportKeys.listQuery(domain, companyId, params),
     queryFn: async () =>
       (
         await listReports({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           query: params,
           throwOnError: true,
         })
@@ -102,9 +102,9 @@ export const useReportsListQuery = ({
   params: IReportListParams;
   options?: ReportListOptions;
 }) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useQuery(
-    reportsListQueryOptions({ tenantId, companyId, params, options }),
+    reportsListQueryOptions({ domain, companyId, params, options }),
   );
 };
 
@@ -123,13 +123,13 @@ export const useReportCreateMutation = (
     XhandlerAxiosError
   >,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
   return useMutation<ReportView, XhandlerAxiosError, IReportCreateVariables>({
     mutationFn: async ({ companyId, body, idempotencyKey }) =>
       (
         await createReport({
-          path: { tenantId, companyId },
+          path: { domain, companyId },
           body,
           headers: { "Idempotency-Key": idempotencyKey },
           throwOnError: true,
@@ -137,9 +137,9 @@ export const useReportCreateMutation = (
       ).data,
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({
-        queryKey: reportKeys.list(tenantId, variables.companyId),
+        queryKey: reportKeys.list(domain, variables.companyId),
       });
-      void queryClient.invalidateQueries({ queryKey: jobKeys.list(tenantId) });
+      void queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
       await options?.onSuccess?.(data, variables);
     },
     onError: options?.onError,
@@ -155,14 +155,14 @@ export interface IReportFileVariables {
 export const useReportFileDownloadMutation = (
   options?: IMutationCallbacks<void, IReportFileVariables, XhandlerAxiosError>,
 ) => {
-  const tenantId = useSelectedTenantId();
+  const domain = useSelectedDomain();
   return useMutation<void, XhandlerAxiosError, IReportFileVariables>({
     mutationFn: ({ companyId, report }) =>
       downloadFile({
         // The spec answers text for CSV/PLE, but Excel and SIRE are ZIP-like binaries.
         request: () =>
           downloadReportFile({
-            path: { tenantId, companyId, reportId: report.id ?? "" },
+            path: { domain, companyId, reportId: report.id ?? "" },
             responseType: "blob",
             throwOnError: true,
           }),

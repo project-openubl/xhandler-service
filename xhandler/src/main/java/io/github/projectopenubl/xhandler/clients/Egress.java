@@ -16,7 +16,7 @@ import java.util.Set;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
- * Outbound calls to tenant-supplied hosts (DESIGN.md §16, SSRF). In production they go through the
+ * Outbound calls to user-supplied hosts (DESIGN.md §16, SSRF). In production they go through the
  * egress proxy, which denies private ranges and pins DNS. This class is the in-app layer of the same
  * rule: https only, allowed ports only, and every resolved address must be public (no loopback,
  * private, link-local, CGNAT, unique-local or metadata addresses), so the engine on localhost, cloud
@@ -89,7 +89,7 @@ public class Egress {
         return uri;
     }
 
-    /** A tenant-supplied host for a non-HTTP protocol (SMTP): public addresses only. */
+    /** A user-supplied host for a non-HTTP protocol (SMTP): public addresses only. */
     public void checkHost(String host) {
         if (allowPrivate) {
             return;

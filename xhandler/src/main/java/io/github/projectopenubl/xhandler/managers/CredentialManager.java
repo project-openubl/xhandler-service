@@ -8,7 +8,7 @@ import tools.jackson.databind.ObjectMapper;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
-import io.github.projectopenubl.xhandler.security.TenantScope;
+import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
 import java.nio.charset.StandardCharsets;
@@ -34,11 +34,11 @@ public class CredentialManager {
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
-    public CredentialModel store(TenantScope scope, CompanyModel company, String kind, Map<String, String> fields, String label) {
+    public CredentialModel store(DomainScope scope, CompanyModel company, String kind, Map<String, String> fields, String label) {
         CredentialModel credential = credentialProvider.getCredential(company.getId(), kind)
                 .orElseGet(() -> {
                     CredentialModel c = credentialProvider.newCredential(Ids.newId());
-                    c.setTenantId(company.getTenantId());
+                    c.setDomainId(company.getDomainId());
                     c.setCompanyId(company.getId());
                     c.setKind(kind);
                     return c;
@@ -52,7 +52,7 @@ public class CredentialManager {
 
     /** The decrypted fields of a secret, for sending to SUNAT etc. Audited. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public Optional<Map<String, String>> read(TenantScope scope, CompanyModel company, String kind, String purpose) {
+    public Optional<Map<String, String>> read(DomainScope scope, CompanyModel company, String kind, String purpose) {
         return credentialProvider.getCredential(company.getId(), kind)
                 .map(credential -> {
                     auditor.record(scope, "credential.read", "credential", credential.getId(), Map.of("kind", kind, "purpose", purpose));

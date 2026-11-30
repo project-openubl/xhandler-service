@@ -8,7 +8,7 @@ import io.github.projectopenubl.xhandler.models.SeriesModel;
 
 import io.github.projectopenubl.xhandler.Api;
 import io.github.projectopenubl.xhandler.utils.Ids;
-import io.github.projectopenubl.xhandler.security.TenantAccess;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.time.Instant;
@@ -22,23 +22,23 @@ public class TestCompanies {
 
     private final CompanyProvider companyProvider;
 
-    private final TenantAccess access;
+    private final DomainAccess access;
 
-    public TestCompanies(TenantAccess access, CompanyProvider companyProvider, SeriesProvider seriesProvider) {
+    public TestCompanies(DomainAccess access, CompanyProvider companyProvider, SeriesProvider seriesProvider) {
         this.seriesProvider = seriesProvider;
         this.companyProvider = companyProvider;
         this.access = access;
     }
 
-    public UUID verified(UUID tenantId, String sunatEnv) {
-        return verified(tenantId, sunatEnv, Api.randomRuc());
+    public UUID verified(UUID domainId, String sunatEnv) {
+        return verified(domainId, sunatEnv, Api.randomRuc());
     }
 
-    public UUID verified(UUID tenantId, String sunatEnv, String ruc) {
+    public UUID verified(UUID domainId, String sunatEnv, String ruc) {
         return QuarkusTransaction.requiringNew().call(() -> {
-            access.enterAsPlatform(tenantId);
+            access.enterAsPlatform(domainId);
             CompanyModel company = companyProvider.newCompany(Ids.newId());
-            company.setTenantId(tenantId);
+            company.setDomainId(domainId);
             company.setRuc(ruc);
             company.setRazonSocial("Empresa " + company.getRuc());
             company.setSunatEnv(sunatEnv);
@@ -46,7 +46,7 @@ public class TestCompanies {
             companyProvider.persist(company);
             for (DefaultSeries.Entry entry : DefaultSeries.ENTRIES) {
                 SeriesModel series = seriesProvider.newSeries(Ids.newId());
-                series.setTenantId(tenantId);
+                series.setDomainId(domainId);
                 series.setCompanyId(company.getId());
                 series.setSunatEnv(sunatEnv);
                 series.setTipoComprobante(entry.tipoComprobante());
