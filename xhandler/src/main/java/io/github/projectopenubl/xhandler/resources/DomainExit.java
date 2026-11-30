@@ -15,7 +15,7 @@ import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.models.JobModel;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
@@ -79,7 +79,7 @@ public class DomainExit {
     @Transactional
     public Response export(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.EXPORT_DOMAIN);
         if (exits.hasPendingExport()) {
             throw ApiException.conflict("export_in_progress", "Ya hay una exportación en curso. Espere a que termine.");
         }
@@ -97,7 +97,7 @@ public class DomainExit {
     @Transactional
     public List<ExportRepresentation> exports(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.ADMIN);
+        access.enter(domainId, Permission.EXPORT_DOMAIN);
         // An export whose job died (a crashed worker) is failed, not pending forever
         exits.failInterruptedExports();
         List<UUID> ids = exits.getRecentExportIds();
@@ -113,7 +113,7 @@ public class DomainExit {
     @Transactional
     public Response part(@PathParam("domain") String domainName, @PathParam("exportId") UUID exportId, @PathParam("index") int index) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.EXPORT_DOMAIN);
         List<Map<String, Object>> parts = storedParts(exportId);
         if (index < 0 || index >= parts.size()) {
             throw ApiException.notFound();
@@ -135,7 +135,7 @@ public class DomainExit {
     @Transactional
     public ExitRepresentation exit(@PathParam("domain") String domainName, @Valid ExitRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.OWNER);
+        DomainScope scope = access.enter(domainId, Permission.DELETE_DOMAIN);
         DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
         if (!"active".equals(domain.getStatus())) {
             throw ApiException.conflict("not_active", "El dominio no está activo.");

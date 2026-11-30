@@ -22,7 +22,7 @@ import { ControlledTextField } from "@app/components/ControlledTextField";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { UnauthorizedState } from "@app/components/UnauthorizedState";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
@@ -37,7 +37,7 @@ export const CompanyCreate: React.FC = () => {
   const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can } = useDomainRole();
+  const { can } = useDomainPermissions();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   // One key per registration intent: a retry of the same submission reuses it.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
@@ -108,7 +108,7 @@ export const CompanyCreate: React.FC = () => {
         </Content>
       </PageSection>
       <PageSection>
-        {can("admin") ? (
+        {can("xhandler.add_company") ? (
           <Card>
             <CardBody>
               <Form id={formId} onSubmit={onSubmit} maxWidth="600px">
@@ -158,7 +158,7 @@ export const CompanyCreate: React.FC = () => {
             </CardBody>
           </Card>
         ) : (
-          <UnauthorizedState description="Necesitas el rol Administrador o superior para registrar empresas." />
+          <UnauthorizedState description="No tienes permiso para registrar empresas en este dominio." />
         )}
       </PageSection>
     </>

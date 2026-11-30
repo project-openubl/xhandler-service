@@ -18,7 +18,7 @@ import io.github.projectopenubl.xhandler.xml.EngineModels;
 import io.github.projectopenubl.xhandler.keys.SignatureLog;
 import io.github.projectopenubl.xhandler.keys.SigningService;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -94,7 +94,7 @@ public class UblUploadManager {
             throw ApiException.invalid("invalid_document", "El XML debe tener entre 1 byte y 5 MB.", null);
         }
         // Authorize before the engine parses anything
-        QuarkusTransaction.requiringNew().run(() -> access.enter(domainId, Role.OPERATOR));
+        QuarkusTransaction.requiringNew().run(() -> access.enter(domainId, Permission.EMIT_DOCUMENT));
         // In the encoding it declares, so a pre-signed ISO-8859-1 document keeps its exact bytes
         String xml = io.github.projectopenubl.xhandler.utils.XmlText.decode(xmlBytes);
         EngineModels.InspectResponse identity = engine.inspect(xml);
@@ -110,7 +110,7 @@ public class UblUploadManager {
         UUID documentId = Ids.newId();
         // The same gates as any emit (§5): permits, bounded series waits, company checks, issue date
         return emit.admitted(() -> QuarkusTransaction.requiringNew().call(() -> {
-            DomainScope scope = access.enter(domainId, Role.OPERATOR);
+            DomainScope scope = access.enter(domainId, Permission.EMIT_DOCUMENT);
             emit.boundLockWaits();
             CompanyModel company = companyProvider.getCompanyForShare(companyId).orElse(null);
             if (company == null || company.getDeletedAt() != null) {

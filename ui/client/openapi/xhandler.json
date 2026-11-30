@@ -32,24 +32,6 @@
           }
         }
       },
-      "AddMember" : {
-        "type" : "object",
-        "required" : [ "kind", "subject", "role" ],
-        "properties" : {
-          "kind" : {
-            "type" : "string",
-            "pattern" : "user|client"
-          },
-          "subject" : {
-            "type" : "string",
-            "pattern" : "\\S"
-          },
-          "role" : {
-            "type" : "string",
-            "pattern" : "admin|operator|viewer"
-          }
-        }
-      },
       "ApiError" : {
         "type" : "object",
         "description" : "Error de la API (AGENTS.md: `{ kind, message, detail }`).",
@@ -497,6 +479,61 @@
           "retention_years" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Permisos del usuario en el dominio (códigos `xhandler.*`)."
+          }
+        }
+      },
+      "DomainRoleRequest" : {
+        "type" : "object",
+        "required" : [ "role" ],
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "pattern" : "\\S"
+          },
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Nombres de usuario."
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Nombres de grupo."
+          }
+        }
+      },
+      "DomainRoleView" : {
+        "type" : "object",
+        "required" : [ "role", "users", "groups" ],
+        "properties" : {
+          "role" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserRef"
+            }
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GroupRef"
+            }
           }
         }
       },
@@ -512,8 +549,12 @@
           "description" : {
             "type" : "string"
           },
-          "role" : {
-            "type" : "string"
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Permisos del usuario en el dominio (códigos `xhandler.*`)."
           }
         }
       },
@@ -814,6 +855,71 @@
           }
         }
       },
+      "GroupRef" : {
+        "type" : "object",
+        "required" : [ "id", "name" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        }
+      },
+      "GroupRequest" : {
+        "type" : "object",
+        "required" : [ "name" ],
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 150,
+            "pattern" : "\\S"
+          }
+        }
+      },
+      "GroupUserRequest" : {
+        "type" : "object",
+        "required" : [ "username" ],
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "description" : "Nombre de usuario; el usuario debe haber ingresado al menos una vez.",
+            "pattern" : "\\S"
+          }
+        }
+      },
+      "GroupUserView" : {
+        "type" : "object",
+        "required" : [ "id", "username" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          }
+        }
+      },
+      "GroupView" : {
+        "type" : "object",
+        "required" : [ "id", "name", "created_at" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "created_at" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
+      },
       "Identity" : {
         "type" : "object",
         "properties" : {
@@ -969,20 +1075,47 @@
           }
         }
       },
-      "MemberView" : {
+      "MeView" : {
         "type" : "object",
+        "required" : [ "id", "username", "is_platform_admin", "permissions" ],
         "properties" : {
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
-          "kind" : {
+          "username" : {
             "type" : "string"
           },
-          "subject" : {
+          "email" : {
             "type" : "string"
           },
-          "role" : {
+          "first_name" : {
             "type" : "string"
+          },
+          "last_name" : {
+            "type" : "string"
+          },
+          "is_platform_admin" : {
+            "type" : "boolean",
+            "description" : "Rol de Keycloak `platform-admin`: administra usuarios, grupos y roles."
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Permisos globales (asignaciones sin dominio)."
+          }
+        }
+      },
+      "MyPermissions" : {
+        "type" : "object",
+        "required" : [ "permissions" ],
+        "properties" : {
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         }
       },
@@ -1039,6 +1172,23 @@
         "additionalProperties" : true,
         "description" : "Objeto JSON libre"
       },
+      "PermissionView" : {
+        "type" : "object",
+        "required" : [ "codename", "description", "scope" ],
+        "properties" : {
+          "codename" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "scope" : {
+            "type" : "string",
+            "description" : "`domain`: vale en un dominio (o en todos con una asignación global); `global`: usuarios, grupos y roles.",
+            "enum" : [ "domain", "global" ]
+          }
+        }
+      },
       "Preference" : {
         "type" : "object",
         "required" : [ "kind" ],
@@ -1052,6 +1202,24 @@
           },
           "in_app" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "PrincipalsView" : {
+        "type" : "object",
+        "required" : [ "users", "groups" ],
+        "properties" : {
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GroupUserView"
+            }
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GroupRef"
+            }
           }
         }
       },
@@ -1266,6 +1434,127 @@
           },
           "emission_mode" : {
             "type" : "string"
+          }
+        }
+      },
+      "RoleAssignmentRequest" : {
+        "type" : "object",
+        "required" : [ "role" ],
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "description" : "Nombre del rol.",
+            "pattern" : "\\S"
+          },
+          "domain" : {
+            "type" : "string",
+            "description" : "Nombre del dominio; `null` u omitido: en todos los dominios."
+          }
+        }
+      },
+      "RoleAssignmentView" : {
+        "type" : "object",
+        "required" : [ "id", "role", "permissions", "created_at" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "domain" : {
+            "type" : "string",
+            "description" : "Nombre del dominio; `null`: la asignación vale en todos los dominios."
+          },
+          "created_at" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          }
+        }
+      },
+      "RoleRequest" : {
+        "type" : "object",
+        "required" : [ "name", "permissions" ],
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 128,
+            "description" : "Nombre único; el prefijo `xhandler.` es de los roles incorporados.",
+            "pattern" : "\\S"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Códigos de permiso `xhandler.*` (ver `GET /api/v1/permissions`)."
+          }
+        }
+      },
+      "RoleUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "minLength" : 1,
+            "maxLength" : 128
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "RoleView" : {
+        "type" : "object",
+        "required" : [ "id", "name", "permissions", "locked", "created_at", "updated_at" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Códigos de permiso `xhandler.*`."
+          },
+          "locked" : {
+            "type" : "boolean",
+            "description" : "Rol incorporado: no se puede cambiar ni eliminar."
+          },
+          "created_at" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "updated_at" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
           }
         }
       },
@@ -1662,16 +1951,6 @@
           }
         }
       },
-      "UpdateMember" : {
-        "type" : "object",
-        "required" : [ "role" ],
-        "properties" : {
-          "role" : {
-            "type" : "string",
-            "pattern" : "admin|operator|viewer"
-          }
-        }
-      },
       "UpdateSeries" : {
         "type" : "object",
         "properties" : {
@@ -1683,6 +1962,70 @@
           },
           "active" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "UserRef" : {
+        "type" : "object",
+        "required" : [ "id", "username" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        }
+      },
+      "UserUpdate" : {
+        "type" : "object",
+        "required" : [ "is_active" ],
+        "properties" : {
+          "is_active" : {
+            "type" : "boolean",
+            "description" : "Un usuario desactivado no puede usar la API."
+          }
+        }
+      },
+      "UserView" : {
+        "type" : "object",
+        "required" : [ "id", "kind", "username", "is_active", "date_joined", "groups" ],
+        "properties" : {
+          "id" : {
+            "$ref" : "#/components/schemas/UUID"
+          },
+          "kind" : {
+            "type" : "string",
+            "description" : "`user` (persona) o `client` (cliente de máquina)."
+          },
+          "username" : {
+            "type" : "string",
+            "description" : "Nombre de usuario de Keycloak; `service-account-<cliente>` para clientes de máquina."
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "first_name" : {
+            "type" : "string"
+          },
+          "last_name" : {
+            "type" : "string"
+          },
+          "is_active" : {
+            "type" : "boolean"
+          },
+          "date_joined" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "last_login" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GroupRef"
+            }
           }
         }
       },
@@ -1896,6 +2239,54 @@
           }
         }
       },
+      "PageGroupView" : {
+        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "type" : "object",
+        "required" : [ "items", "limit", "offset" ],
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GroupView"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Elementos saltados antes de esta página."
+          }
+        }
+      },
+      "PageGroupUserView" : {
+        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "type" : "object",
+        "required" : [ "items", "limit", "offset" ],
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GroupUserView"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Elementos saltados antes de esta página."
+          }
+        }
+      },
       "PageJobView" : {
         "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
         "type" : "object",
@@ -1992,6 +2383,54 @@
           }
         }
       },
+      "PageRoleAssignmentView" : {
+        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "type" : "object",
+        "required" : [ "items", "limit", "offset" ],
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleAssignmentView"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Elementos saltados antes de esta página."
+          }
+        }
+      },
+      "PageRoleView" : {
+        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "type" : "object",
+        "required" : [ "items", "limit", "offset" ],
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoleView"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Elementos saltados antes de esta página."
+          }
+        }
+      },
       "PageSirePeriodSummary" : {
         "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
         "type" : "object",
@@ -2001,6 +2440,30 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SirePeriodSummary"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Elementos saltados antes de esta página."
+          }
+        }
+      },
+      "PageUserView" : {
+        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "type" : "object",
+        "required" : [ "items", "limit", "offset" ],
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
           },
@@ -7999,9 +8462,10 @@
         } ]
       }
     },
-    "/api/v1/domains/{domain}/members" : {
+    "/api/v1/domains/{domain}/my_permissions" : {
       "get" : {
-        "operationId" : "listMembers",
+        "summary" : "Los permisos del usuario en el dominio",
+        "operationId" : "getMyDomainPermissions",
         "parameters" : [ {
           "name" : "domain",
           "in" : "path",
@@ -8016,10 +8480,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/MemberView"
-                  }
+                  "$ref" : "#/components/schemas/MyPermissions"
                 }
               }
             }
@@ -8048,232 +8509,7 @@
             }
           }
         },
-        "summary" : "List",
-        "tags" : [ "Member Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      },
-      "post" : {
-        "operationId" : "addMember",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "Idempotency-Key",
-          "in" : "header",
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/AddMember"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "201" : {
-            "description" : "Miembro agregado (también la respuesta repetida de una Idempotency-Key ya usada).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/MemberView"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "El miembro ya pertenece al dominio, o Idempotency-Key en proceso.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "Add",
-        "tags" : [ "Member Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/api/v1/domains/{domain}/members/{memberId}" : {
-      "put" : {
-        "summary" : "Cambia el rol de un miembro",
-        "operationId" : "updateMember",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "memberId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/UpdateMember"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "Miembro con su nuevo rol.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/MemberView"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "Dejaría al dominio sin propietario.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Member Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      },
-      "delete" : {
-        "summary" : "Quita a un miembro del dominio",
-        "operationId" : "removeMember",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "memberId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "204" : {
-            "description" : "Miembro quitado del dominio."
-          },
-          "409" : {
-            "description" : "Dejaría al dominio sin propietario.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Member Resource" ],
+        "tags" : [ "Domain Role Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
@@ -8689,6 +8925,304 @@
         },
         "summary" : "Read",
         "tags" : [ "Notification Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/principals" : {
+      "get" : {
+        "summary" : "Busca usuarios (por nombre de usuario o correo) y grupos (por nombre) con coincidencia exacta (xhandler.manage_roles_domain)",
+        "operationId" : "findDomainPrincipals",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Nombre de usuario, correo o nombre de grupo exactos.",
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PrincipalsView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Domain Role Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/roles" : {
+      "get" : {
+        "summary" : "Roles asignados en el dominio y a quién (xhandler.manage_roles_domain)",
+        "operationId" : "listDomainRoles",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/DomainRoleView"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Domain Role Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/roles/add" : {
+      "post" : {
+        "summary" : "Da un rol en el dominio a usuarios y grupos (xhandler.manage_roles_domain)",
+        "operationId" : "addDomainRole",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DomainRoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "El rol con sus usuarios y grupos en el dominio.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DomainRoleView"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Sin permiso, o el rol tiene permisos que usted no tiene en el dominio (permission_escalation).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Domain Role Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/roles/remove" : {
+      "post" : {
+        "summary" : "Quita un rol en el dominio a usuarios y grupos (xhandler.manage_roles_domain)",
+        "operationId" : "removeDomainRole",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DomainRoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "El rol con sus usuarios y grupos en el dominio.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/DomainRoleView"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Sin permiso, o el rol tiene permisos que usted no tiene en el dominio (permission_escalation).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Dejaría al dominio sin propietario directo (last_owner).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Domain Role Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
@@ -9380,6 +9914,822 @@
         } ]
       }
     },
+    "/api/v1/groups" : {
+      "get" : {
+        "summary" : "Lista los grupos (permiso xhandler.view_group)",
+        "operationId" : "listGroups",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "description" : "Parte del nombre (sin distinguir mayúsculas).",
+          "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageGroupView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "post" : {
+        "summary" : "Crea un grupo (permiso xhandler.add_group)",
+        "operationId" : "createGroup",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GroupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Grupo creado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Ya existe un grupo con ese nombre (name_taken).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/groups/{groupId}" : {
+      "patch" : {
+        "summary" : "Renombra un grupo (permiso xhandler.change_group)",
+        "operationId" : "updateGroup",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GroupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Grupo renombrado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Ya existe un grupo con ese nombre (name_taken).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Un grupo (permiso xhandler.view_group)",
+        "operationId" : "getGroup",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "delete" : {
+        "summary" : "Elimina un grupo (permiso xhandler.delete_group)",
+        "operationId" : "deleteGroup",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Grupo eliminado, con sus asignaciones de roles."
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/groups/{groupId}/roles" : {
+      "get" : {
+        "summary" : "Roles asignados a un grupo (permiso xhandler.manage_roles_group)",
+        "operationId" : "listGroupRoles",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "description" : "Nombre del dominio; vacío: solo las asignaciones globales.",
+          "name" : "domain",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "description" : "Parte del nombre del rol.",
+          "name" : "role",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageRoleAssignmentView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "post" : {
+        "summary" : "Asigna un rol a un grupo, en un dominio o global (xhandler.manage_roles_group, o xhandler.manage_roles_domain en el dominio)",
+        "operationId" : "addGroupRole",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleAssignmentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol asignado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleAssignmentView"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Sin permiso, o el rol tiene permisos que usted no tiene (permission_escalation).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "El grupo ya tiene el rol ahí (role_assigned).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Rol desconocido (unknown_role).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/groups/{groupId}/roles/{assignmentId}" : {
+      "delete" : {
+        "summary" : "Quita un rol asignado a un grupo",
+        "operationId" : "removeGroupRole",
+        "parameters" : [ {
+          "name" : "assignmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Asignación eliminada."
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/groups/{groupId}/users" : {
+      "get" : {
+        "summary" : "Usuarios de un grupo (permiso xhandler.view_group)",
+        "operationId" : "listGroupUsers",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageGroupUserView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "post" : {
+        "summary" : "Agrega un usuario a un grupo (permiso xhandler.change_group)",
+        "operationId" : "addGroupUser",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GroupUserRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Usuario agregado al grupo (o ya estaba).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupUserView"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Usuario desconocido (unknown_user): debe haber ingresado al menos una vez.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/groups/{groupId}/users/{userId}" : {
+      "delete" : {
+        "summary" : "Quita un usuario de un grupo (permiso xhandler.change_group)",
+        "operationId" : "removeGroupUser",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Usuario quitado del grupo."
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/me" : {
+      "get" : {
+        "summary" : "El usuario que llama y sus permisos globales",
+        "operationId" : "getMe",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MeView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Me Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/permissions" : {
+      "get" : {
+        "summary" : "El catálogo de permisos",
+        "operationId" : "listPermissions",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PermissionView"
+                  }
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Permission Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/api/v1/public/documents/{token}" : {
       "get" : {
         "operationId" : "getPublicDocument",
@@ -9606,6 +10956,353 @@
         "tags" : [ "Nubefact Resource" ]
       }
     },
+    "/api/v1/roles" : {
+      "get" : {
+        "summary" : "Lista los roles (permiso xhandler.view_role)",
+        "operationId" : "listRoles",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "locked",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "description" : "Parte del nombre (sin distinguir mayúsculas).",
+          "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageRoleView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Role Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "post" : {
+        "summary" : "Crea un rol (permiso xhandler.add_role)",
+        "operationId" : "createRole",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol creado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Ya existe un rol con ese nombre (name_taken).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Permiso desconocido (unknown_permission) o nombre inválido.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Role Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/roles/{roleId}" : {
+      "patch" : {
+        "summary" : "Cambia un rol no bloqueado (permiso xhandler.change_role)",
+        "operationId" : "updateRole",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Rol actualizado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleView"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Sin permiso, o el rol está bloqueado (role_locked).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Ya existe un rol con ese nombre (name_taken).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Permiso desconocido (unknown_permission) o nombre inválido.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Role Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Un rol (permiso xhandler.view_role)",
+        "operationId" : "getRole",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Role Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "delete" : {
+        "summary" : "Elimina un rol no bloqueado (permiso xhandler.delete_role)",
+        "operationId" : "deleteRole",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Rol eliminado, con sus asignaciones."
+          },
+          "403" : {
+            "description" : "Sin permiso, o el rol está bloqueado (role_locked).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Role Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/api/v1/status" : {
       "get" : {
         "operationId" : "getStatus",
@@ -9643,6 +11340,448 @@
         },
         "summary" : "Status",
         "tags" : [ "Status Resource" ]
+      }
+    },
+    "/api/v1/users" : {
+      "get" : {
+        "summary" : "Lista los usuarios (permiso xhandler.view_user)",
+        "operationId" : "listUsers",
+        "parameters" : [ {
+          "description" : "Correo exacto.",
+          "name" : "email",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "is_active",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "description" : "Parte del nombre de usuario (sin distinguir mayúsculas).",
+          "name" : "username",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageUserView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "User Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/users/{userId}" : {
+      "patch" : {
+        "summary" : "Activa o desactiva un usuario (permiso xhandler.change_user)",
+        "operationId" : "updateUser",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Usuario actualizado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Nadie puede desactivarse a sí mismo (cannot_deactivate_self).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "User Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Un usuario con sus grupos (permiso xhandler.view_user)",
+        "operationId" : "getUser",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UserView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "User Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/users/{userId}/roles" : {
+      "get" : {
+        "summary" : "Roles asignados a un usuario (permiso xhandler.manage_roles_user)",
+        "operationId" : "listUserRoles",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "description" : "Nombre del dominio; vacío: solo las asignaciones globales.",
+          "name" : "domain",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "description" : "Parte del nombre del rol.",
+          "name" : "role",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageRoleAssignmentView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "User Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "post" : {
+        "summary" : "Asigna un rol a un usuario, en un dominio o global (xhandler.manage_roles_user, o xhandler.manage_roles_domain en el dominio)",
+        "operationId" : "addUserRole",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleAssignmentRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol asignado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleAssignmentView"
+                }
+              }
+            }
+          },
+          "403" : {
+            "description" : "Sin permiso, o el rol tiene permisos que usted no tiene (permission_escalation).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "El usuario ya tiene el rol ahí (role_assigned).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Rol desconocido (unknown_role).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "User Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/users/{userId}/roles/{assignmentId}" : {
+      "delete" : {
+        "summary" : "Quita un rol asignado a un usuario",
+        "operationId" : "removeUserRole",
+        "parameters" : [ {
+          "name" : "assignmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Asignación eliminada."
+          },
+          "409" : {
+            "description" : "Es el último propietario directo del dominio (last_owner).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "User Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
       }
     }
   },

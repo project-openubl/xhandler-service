@@ -30,7 +30,7 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -69,7 +69,7 @@ export const WebhookDeliveries: React.FC<IWebhookDeliveriesProps> = ({
   const domain = useSelectedDomain();
   const { data: webhook } = useSuspenseWebhookQuery({ webhookId });
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
 
   const [pagination, setPagination] = usePersistentState({
     ...WEBHOOK_DELIVERIES_STATE.pagination,
@@ -119,8 +119,8 @@ export const WebhookDeliveries: React.FC<IWebhookDeliveriesProps> = ({
     {
       title: "Volver a enviar",
       onClick: () => redeliver.mutate(delivery),
-      isAriaDisabled: !can("operator"),
-      tooltipProps: disabledProps("operator").tooltipProps,
+      isAriaDisabled: !can("xhandler.redeliver_webhook"),
+      tooltipProps: disabledProps("xhandler.redeliver_webhook").tooltipProps,
     },
   ];
 

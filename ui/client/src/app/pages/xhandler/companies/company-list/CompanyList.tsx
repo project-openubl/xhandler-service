@@ -24,7 +24,7 @@ import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useCompaniesListQuery } from "@app/queries/xhandler/companies";
@@ -39,7 +39,7 @@ import {
 export const CompanyList: React.FC = () => {
   const domain = useSelectedDomain();
   const navigate = useNavigate();
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const [pagination, setPagination] = usePersistentState({
     ...PAGINATION_LIST_STATE.pagination,
     storage: "url",
@@ -138,7 +138,7 @@ export const CompanyList: React.FC = () => {
                   params: { domain },
                 })
               }
-              {...disabledProps("admin")}
+              {...disabledProps("xhandler.add_company")}
             >
               Nueva empresa
             </GatedButton>

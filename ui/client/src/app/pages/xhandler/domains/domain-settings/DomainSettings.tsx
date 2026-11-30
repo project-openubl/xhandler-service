@@ -29,11 +29,7 @@ import { DocumentTitle } from "@app/components/DocumentTitle";
 import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
-import {
-  DOMAIN_ROLE_LABELS,
-  type DomainRole,
-  useDomainRole,
-} from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
@@ -56,10 +52,12 @@ import {
 
 import { notificationEmailSchema } from "./notificationEmailSchema";
 
+const permissionCount = (count: number) =>
+  count === 1 ? "1 permiso" : `${count} permisos`;
+
 /** The domain's data, its name and description, and its notification address. */
 export const DomainSettings: React.FC = () => {
   const domainName = useSelectedDomain();
-  const { role } = useDomainRole();
   const {
     data: domain,
     isLoading,
@@ -113,9 +111,9 @@ export const DomainSettings: React.FC = () => {
           </DescriptionListDescription>
         </DescriptionListGroup>
         <DescriptionListGroup>
-          <DescriptionListTerm>Mi rol</DescriptionListTerm>
+          <DescriptionListTerm>Mis permisos</DescriptionListTerm>
           <DescriptionListDescription>
-            {role ? (DOMAIN_ROLE_LABELS[role as DomainRole] ?? role) : "-"}
+            {permissionCount(domain.permissions?.length ?? 0)}
           </DescriptionListDescription>
         </DescriptionListGroup>
       </DescriptionList>
@@ -176,7 +174,7 @@ const DomainNameCard: React.FC<IDomainNameCardProps> = ({
   const formId = useId();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const { control, handleSubmit, setError } = useForm<IDomainValues>({
     resolver: yupResolver(domainSchema),
@@ -250,7 +248,7 @@ const DomainNameCard: React.FC<IDomainNameCardProps> = ({
               form={formId}
               isLoading={update.isPending}
               isDisabled={update.isPending}
-              {...disabledProps("admin")}
+              {...disabledProps("xhandler.change_domain")}
             >
               Guardar dominio
             </GatedButton>
@@ -293,7 +291,7 @@ const NotificationEmailCard: React.FC = () => {
 const NotificationEmailForm: React.FC<{ current: string }> = ({ current }) => {
   const formId = useId();
   const { addNotification } = useNotifications();
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const { control, handleSubmit } = useForm({
     resolver: yupResolver(notificationEmailSchema),
@@ -339,7 +337,7 @@ const NotificationEmailForm: React.FC<{ current: string }> = ({ current }) => {
           form={formId}
           isLoading={save.isPending}
           isDisabled={save.isPending}
-          {...disabledProps("admin")}
+          {...disabledProps("xhandler.change_notification")}
         >
           Guardar
         </GatedButton>

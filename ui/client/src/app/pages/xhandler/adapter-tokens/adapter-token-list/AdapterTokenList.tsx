@@ -30,7 +30,7 @@ import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { UnauthorizedState } from "@app/components/UnauthorizedState";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -63,7 +63,7 @@ export const AdapterTokenList: React.FC<IAdapterTokenListProps> = ({
 }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can } = useDomainRole();
+  const { can } = useDomainPermissions();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [createdToken, setCreatedToken] = useState<NubefactToken | null>(null);
@@ -76,7 +76,7 @@ export const AdapterTokenList: React.FC<IAdapterTokenListProps> = ({
     storage: "url",
   });
 
-  const isAdmin = can("admin");
+  const isAdmin = can("xhandler.manage_adapter_token");
   // GET …/adapter-tokens is unpaged (a company has a few): read whole, paged on screen.
   const { data, isLoading, error } = useAdapterTokensListQuery({
     companyId,

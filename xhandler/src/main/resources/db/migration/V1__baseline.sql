@@ -357,13 +357,21 @@ CREATE FUNCTION xhandler.lease_webhook_deliveries(p_limit integer, p_lease inter
     RETURNING w.id, w.domain_id, w.attempts
 $$;
 
-CREATE FUNCTION xhandler.member_role(p_domain uuid, p_kind text, p_subject text) RETURNS text
+-- Permissions of a user on a domain: their roles and their groups' roles assigned on that domain
+-- or globally (domain_id NULL), as in pulpcore's RBAC (DESIGN.md §6). Inactive users have none.
+CREATE FUNCTION xhandler.domain_permissions(p_domain uuid, p_user uuid) RETURNS text[]
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT m.role FROM domain_member m JOIN domain t ON t.id = m.domain_id
-    WHERE m.domain_id = p_domain AND m.kind = p_kind AND m.subject = p_subject
-      AND t.deleted_at IS NULL AND t.status IN ('active', 'exited')
+    SELECT coalesce(array_agg(DISTINCT rp.codename ORDER BY rp.codename), '{}')
+    FROM domain d
+    JOIN app_user u ON u.id = p_user AND u.is_active
+    JOIN (SELECT ur.role_id, ur.domain_id FROM user_role ur WHERE ur.user_id = p_user
+          UNION ALL
+          SELECT gr.role_id, gr.domain_id FROM group_role gr JOIN group_user gu ON gu.group_id = gr.group_id
+          WHERE gu.user_id = p_user) a ON a.domain_id = d.id OR a.domain_id IS NULL
+    JOIN role_permission rp ON rp.role_id = a.role_id
+    WHERE d.id = p_domain AND d.deleted_at IS NULL AND d.status IN ('active', 'exited')
 $$;
 
 CREATE FUNCTION xhandler.migration_history() RETURNS TABLE(version text, description text, success boolean, installed_on timestamp without time zone)
@@ -733,13 +741,29 @@ CREATE FUNCTION xhandler.domain_id_by_name(p_name text) RETURNS uuid
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$ SELECT id FROM domain WHERE name = p_name AND deleted_at IS NULL $$;
 
-CREATE FUNCTION xhandler.domains_of(p_kind text, p_subject text) RETURNS TABLE(id uuid, name text, description text, role text)
+-- The name of a domain for role assignments, which are global (DESIGN.md §6)
+CREATE FUNCTION xhandler.domain_name(p_domain uuid) RETURNS text
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'xhandler', 'pg_temp'
+    AS $$ SELECT name FROM domain WHERE id = p_domain $$;
+
+-- Active domains where the user holds an assignment (directly or through a group), every active
+-- domain when they hold a global one, with their permissions on each (DESIGN.md §6)
+CREATE FUNCTION xhandler.domains_of(p_user uuid) RETURNS TABLE(id uuid, name text, description text, permissions text[])
     LANGUAGE sql STABLE SECURITY DEFINER
     SET search_path TO 'xhandler', 'pg_temp'
     AS $$
-    SELECT t.id, t.name, t.description, m.role FROM domain_member m JOIN domain t ON t.id = m.domain_id
-    WHERE m.kind = p_kind AND m.subject = p_subject AND t.deleted_at IS NULL AND t.status = 'active'
-    ORDER BY t.created_at
+    SELECT d.id, d.name, d.description, array_agg(DISTINCT rp.codename ORDER BY rp.codename)
+    FROM app_user u
+    JOIN (SELECT ur.role_id, ur.domain_id FROM user_role ur WHERE ur.user_id = p_user
+          UNION ALL
+          SELECT gr.role_id, gr.domain_id FROM group_role gr JOIN group_user gu ON gu.group_id = gr.group_id
+          WHERE gu.user_id = p_user) a ON true
+    JOIN domain d ON a.domain_id = d.id OR a.domain_id IS NULL
+    JOIN role_permission rp ON rp.role_id = a.role_id
+    WHERE u.id = p_user AND u.is_active AND d.deleted_at IS NULL AND d.status = 'active'
+    GROUP BY d.id, d.name, d.description, d.created_at
+    ORDER BY d.created_at, d.id
 $$;
 
 CREATE FUNCTION xhandler.domains_to_delete() RETURNS TABLE(domain_id uuid)
@@ -1534,16 +1558,68 @@ CREATE TABLE xhandler.domain_export (
     CONSTRAINT domain_export_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'done'::text, 'failed'::text])))
 );
 
-CREATE TABLE xhandler.domain_member (
+-- Identity and access (pulpcore's RBAC, DESIGN.md §6): global tables, no row-level security.
+-- Users mirror Keycloak (kind user: token sub; kind client: the service account's client id).
+CREATE TABLE xhandler.app_user (
     id uuid NOT NULL,
-    domain_id uuid NOT NULL,
     kind text NOT NULL,
     subject text NOT NULL,
-    role text NOT NULL,
+    username text NOT NULL,
+    email text,
+    first_name text,
+    last_name text,
+    is_active boolean DEFAULT true NOT NULL,
+    date_joined timestamp with time zone DEFAULT now() NOT NULL,
+    last_login timestamp with time zone,
+    CONSTRAINT app_user_kind_check CHECK ((kind = ANY (ARRAY['user'::text, 'client'::text])))
+);
+
+CREATE TABLE xhandler.app_group (
+    id uuid NOT NULL,
+    name text NOT NULL,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE xhandler.group_user (
+    group_id uuid NOT NULL,
+    user_id uuid NOT NULL
+);
+
+-- The catalog of xhandler.Permission, synced at startup (PermissionSync)
+CREATE TABLE xhandler.permission (
+    codename text NOT NULL,
+    description text NOT NULL
+);
+
+CREATE TABLE xhandler.role (
+    id uuid NOT NULL,
+    name text NOT NULL,
+    description text,
+    locked boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT domain_member_kind_check CHECK ((kind = ANY (ARRAY['user'::text, 'client'::text]))),
-    CONSTRAINT domain_member_role_check CHECK ((role = ANY (ARRAY['owner'::text, 'admin'::text, 'operator'::text, 'viewer'::text])))
+    updated_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE xhandler.role_permission (
+    role_id uuid NOT NULL,
+    codename text NOT NULL
+);
+
+-- A role given to a user on one domain, or on every domain (domain_id NULL)
+CREATE TABLE xhandler.user_role (
+    id uuid NOT NULL,
+    user_id uuid NOT NULL,
+    role_id uuid NOT NULL,
+    domain_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE xhandler.group_role (
+    id uuid NOT NULL,
+    group_id uuid NOT NULL,
+    role_id uuid NOT NULL,
+    domain_id uuid,
+    created_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
 CREATE TABLE xhandler.webhook_delivery (
@@ -1743,11 +1819,47 @@ ALTER TABLE ONLY xhandler.domain_deletion
 ALTER TABLE ONLY xhandler.domain_export
     ADD CONSTRAINT domain_export_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY xhandler.domain_member
-    ADD CONSTRAINT domain_member_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY xhandler.app_user
+    ADD CONSTRAINT app_user_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY xhandler.domain_member
-    ADD CONSTRAINT domain_member_domain_id_kind_subject_key UNIQUE (domain_id, kind, subject);
+ALTER TABLE ONLY xhandler.app_user
+    ADD CONSTRAINT app_user_username_key UNIQUE (username);
+
+ALTER TABLE ONLY xhandler.app_user
+    ADD CONSTRAINT app_user_kind_subject_key UNIQUE (kind, subject);
+
+ALTER TABLE ONLY xhandler.app_group
+    ADD CONSTRAINT app_group_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY xhandler.app_group
+    ADD CONSTRAINT app_group_name_key UNIQUE (name);
+
+ALTER TABLE ONLY xhandler.group_user
+    ADD CONSTRAINT group_user_pkey PRIMARY KEY (group_id, user_id);
+
+ALTER TABLE ONLY xhandler.permission
+    ADD CONSTRAINT permission_pkey PRIMARY KEY (codename);
+
+ALTER TABLE ONLY xhandler.role
+    ADD CONSTRAINT role_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY xhandler.role
+    ADD CONSTRAINT role_name_key UNIQUE (name);
+
+ALTER TABLE ONLY xhandler.role_permission
+    ADD CONSTRAINT role_permission_pkey PRIMARY KEY (role_id, codename);
+
+ALTER TABLE ONLY xhandler.user_role
+    ADD CONSTRAINT user_role_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY xhandler.user_role
+    ADD CONSTRAINT user_role_user_id_role_id_domain_id_key UNIQUE NULLS NOT DISTINCT (user_id, role_id, domain_id);
+
+ALTER TABLE ONLY xhandler.group_role
+    ADD CONSTRAINT group_role_pkey PRIMARY KEY (id);
+
+ALTER TABLE ONLY xhandler.group_role
+    ADD CONSTRAINT group_role_group_id_role_id_domain_id_key UNIQUE NULLS NOT DISTINCT (group_id, role_id, domain_id);
 
 ALTER TABLE ONLY xhandler.domain
     ADD CONSTRAINT domain_pkey PRIMARY KEY (id);
@@ -1863,7 +1975,11 @@ CREATE UNIQUE INDEX signing_key_active ON xhandler.signing_key USING btree (comp
 
 CREATE INDEX sunat_call_endpoint_at ON xhandler.sunat_call USING btree (endpoint, at);
 
-CREATE INDEX domain_member_subject ON xhandler.domain_member USING btree (kind, subject);
+CREATE INDEX group_user_user ON xhandler.group_user USING btree (user_id);
+
+CREATE INDEX user_role_domain ON xhandler.user_role USING btree (domain_id);
+
+CREATE INDEX group_role_domain ON xhandler.group_role USING btree (domain_id);
 
 CREATE INDEX webhook_delivery_due ON xhandler.webhook_delivery USING btree (next_attempt_at) WHERE (status = 'pending'::text);
 
@@ -2013,8 +2129,35 @@ ALTER TABLE ONLY xhandler.sire_period
 ALTER TABLE ONLY xhandler.domain_export
     ADD CONSTRAINT domain_export_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
 
-ALTER TABLE ONLY xhandler.domain_member
-    ADD CONSTRAINT domain_member_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id);
+ALTER TABLE ONLY xhandler.group_user
+    ADD CONSTRAINT group_user_group_id_fkey FOREIGN KEY (group_id) REFERENCES xhandler.app_group(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.group_user
+    ADD CONSTRAINT group_user_user_id_fkey FOREIGN KEY (user_id) REFERENCES xhandler.app_user(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.role_permission
+    ADD CONSTRAINT role_permission_role_id_fkey FOREIGN KEY (role_id) REFERENCES xhandler.role(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.role_permission
+    ADD CONSTRAINT role_permission_codename_fkey FOREIGN KEY (codename) REFERENCES xhandler.permission(codename) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.user_role
+    ADD CONSTRAINT user_role_user_id_fkey FOREIGN KEY (user_id) REFERENCES xhandler.app_user(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.user_role
+    ADD CONSTRAINT user_role_role_id_fkey FOREIGN KEY (role_id) REFERENCES xhandler.role(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.user_role
+    ADD CONSTRAINT user_role_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.group_role
+    ADD CONSTRAINT group_role_group_id_fkey FOREIGN KEY (group_id) REFERENCES xhandler.app_group(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.group_role
+    ADD CONSTRAINT group_role_role_id_fkey FOREIGN KEY (role_id) REFERENCES xhandler.role(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY xhandler.group_role
+    ADD CONSTRAINT group_role_domain_id_fkey FOREIGN KEY (domain_id) REFERENCES xhandler.domain(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY xhandler.webhook_delivery
     ADD CONSTRAINT webhook_delivery_subscription_id_fkey FOREIGN KEY (subscription_id) REFERENCES xhandler.webhook_subscription(id);
@@ -2141,13 +2284,9 @@ CREATE POLICY domain_isolation ON xhandler.domain USING ((id = xhandler.current_
 
 CREATE POLICY domain_isolation ON xhandler.domain_export USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
-CREATE POLICY domain_isolation ON xhandler.domain_member USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
-
 CREATE POLICY domain_isolation ON xhandler.webhook_delivery USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
 
 CREATE POLICY domain_isolation ON xhandler.webhook_subscription USING ((domain_id = xhandler.current_domain())) WITH CHECK ((domain_id = xhandler.current_domain()));
-
-ALTER TABLE xhandler.domain_member ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE xhandler.webhook_delivery ENABLE ROW LEVEL SECURITY;
 
@@ -2243,8 +2382,8 @@ GRANT ALL ON FUNCTION xhandler.jobs_of_dead_workers(p_ttl interval) TO xhandler_
 REVOKE ALL ON FUNCTION xhandler.lease_webhook_deliveries(p_limit integer, p_lease interval) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.lease_webhook_deliveries(p_limit integer, p_lease interval) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.member_role(p_domain uuid, p_kind text, p_subject text) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.member_role(p_domain uuid, p_kind text, p_subject text) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.domain_permissions(p_domain uuid, p_user uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.domain_permissions(p_domain uuid, p_user uuid) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.migration_history() FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.migration_history() TO xhandler_app;
@@ -2321,8 +2460,11 @@ GRANT ALL ON FUNCTION xhandler.domain_file_refs(p_domain uuid) TO xhandler_app;
 REVOKE ALL ON FUNCTION xhandler.domain_id_by_name(p_name text) FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.domain_id_by_name(p_name text) TO xhandler_app;
 
-REVOKE ALL ON FUNCTION xhandler.domains_of(p_kind text, p_subject text) FROM PUBLIC;
-GRANT ALL ON FUNCTION xhandler.domains_of(p_kind text, p_subject text) TO xhandler_app;
+REVOKE ALL ON FUNCTION xhandler.domain_name(p_domain uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.domain_name(p_domain uuid) TO xhandler_app;
+
+REVOKE ALL ON FUNCTION xhandler.domains_of(p_user uuid) FROM PUBLIC;
+GRANT ALL ON FUNCTION xhandler.domains_of(p_user uuid) TO xhandler_app;
 
 REVOKE ALL ON FUNCTION xhandler.domains_to_delete() FROM PUBLIC;
 GRANT ALL ON FUNCTION xhandler.domains_to_delete() TO xhandler_app;
@@ -2420,7 +2562,21 @@ GRANT SELECT ON TABLE xhandler.domain_deletion TO xhandler_app;
 
 GRANT SELECT,INSERT,UPDATE ON TABLE xhandler.domain_export TO xhandler_app;
 
-GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.domain_member TO xhandler_app;
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.app_user TO xhandler_app;
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.app_group TO xhandler_app;
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.group_user TO xhandler_app;
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.permission TO xhandler_app;
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.role TO xhandler_app;
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.role_permission TO xhandler_app;
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.user_role TO xhandler_app;
+
+GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE xhandler.group_role TO xhandler_app;
 
 GRANT SELECT,INSERT,UPDATE ON TABLE xhandler.webhook_delivery TO xhandler_app;
 

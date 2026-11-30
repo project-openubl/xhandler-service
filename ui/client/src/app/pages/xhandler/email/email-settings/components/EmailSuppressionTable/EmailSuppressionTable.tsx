@@ -17,7 +17,7 @@ import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import {
@@ -38,7 +38,7 @@ const REASON_LABELS: Record<string, string> = {
 /** Addresses that bounced or complained: no mail goes to them until removed here. */
 export const EmailSuppressionTable: React.FC = () => {
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [removeTarget, setRemoveTarget] = useState<Suppression | null>(null);
   const [pagination, setPagination] = usePersistentState({
     ...PAGINATION_STATE,
@@ -72,8 +72,9 @@ export const EmailSuppressionTable: React.FC = () => {
     {
       title: "Quitar de la lista",
       onClick: () => setRemoveTarget(suppression),
-      isAriaDisabled: !can("admin"),
-      tooltipProps: disabledProps("admin").tooltipProps,
+      isAriaDisabled: !can("xhandler.change_email_suppression"),
+      tooltipProps: disabledProps("xhandler.change_email_suppression")
+        .tooltipProps,
     },
   ];
 

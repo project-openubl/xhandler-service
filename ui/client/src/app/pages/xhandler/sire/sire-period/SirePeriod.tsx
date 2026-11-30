@@ -47,7 +47,7 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -112,7 +112,7 @@ const requestBlocker = (
 export const SirePeriod: React.FC<ISirePeriodProps> = ({ companyId }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
 
   const [selection, setSelection] = usePersistentState({
@@ -180,9 +180,9 @@ export const SirePeriod: React.FC<ISirePeriodProps> = ({ companyId }) => {
           content: "SUNAT no tiene ambiente de pruebas para SIRE.",
         },
       }
-    : !can("operator")
-      ? disabledProps("operator")
-      : startOver && !can("admin")
+    : !can("xhandler.request_sire")
+      ? disabledProps("xhandler.request_sire")
+      : startOver && !can("xhandler.change_sire")
         ? {
             isAriaDisabled: true,
             tooltipProps: {
@@ -193,8 +193,8 @@ export const SirePeriod: React.FC<ISirePeriodProps> = ({ companyId }) => {
         : blocker
           ? { isAriaDisabled: true, tooltipProps: { content: blocker } }
           : {};
-  const replaceGate = !can("admin")
-    ? disabledProps("admin")
+  const replaceGate = !can("xhandler.change_sire")
+    ? disabledProps("xhandler.change_sire")
     : !period || !isSireReplaceable(period)
       ? {
           isAriaDisabled: true,

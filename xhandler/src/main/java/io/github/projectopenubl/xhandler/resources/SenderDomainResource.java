@@ -6,7 +6,7 @@ import io.github.projectopenubl.xhandler.models.EmailProvider;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -60,7 +60,7 @@ public class SenderDomainResource {
     @Transactional
     public Response add(@PathParam("domain") String domainName, @Valid SenderDomainRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_SENDER_DOMAIN);
         byte[] raw = new byte[16];
         RANDOM.nextBytes(raw);
         String senderDomain = request.domain().toLowerCase(java.util.Locale.ROOT);
@@ -75,7 +75,7 @@ public class SenderDomainResource {
     @Transactional
     public List<SenderDomainRepresentation> list(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_SENDER_DOMAIN);
         return emailProvider.getSenderDomains().stream().map(SenderDomainResource::view).toList();
     }
 
@@ -85,14 +85,14 @@ public class SenderDomainResource {
     public SenderDomainRepresentation verify(@PathParam("domain") String domainName, @PathParam("senderDomain") String senderDomain) {
         UUID domainId = access.idOf(domainName);
         SenderDomainRepresentation pending = QuarkusTransaction.requiringNew().call(() -> {
-            access.enter(domainId, Role.ADMIN);
+            access.enter(domainId, Permission.CHANGE_SENDER_DOMAIN);
             return find(senderDomain.toLowerCase(java.util.Locale.ROOT));
         });
         if (!txtRecords(pending.txtName()).contains(pending.txtValue())) {
             throw ApiException.conflict("dns_record_missing", "No se encontró el registro TXT " + pending.txtName() + " con el valor indicado.");
         }
         return QuarkusTransaction.requiringNew().call(() -> {
-            DomainScope scope = access.enter(domainId, Role.ADMIN);
+            DomainScope scope = access.enter(domainId, Permission.CHANGE_SENDER_DOMAIN);
             emailProvider.markSenderDomainVerified(pending.domain());
             auditor.record(scope, "sender_domain.verified", "sender_domain", pending.domain());
             return find(pending.domain());

@@ -12,7 +12,7 @@ import io.github.projectopenubl.xhandler.utils.Deadlines;
 
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -68,7 +68,7 @@ public class VoidingManager {
      */
     public DocumentModel cancelVoid(UUID domainId, UUID documentId) {
         return QuarkusTransaction.requiringNew().call(() -> {
-            DomainScope scope = access.enter(domainId, Role.OPERATOR);
+            DomainScope scope = access.enter(domainId, Permission.VOID_DOCUMENT);
             DocumentModel original = documentProvider.getDocumentForUpdate(documentId).orElse(null);
             if (original == null) {
                 throw ApiException.notFound();
@@ -100,7 +100,7 @@ public class VoidingManager {
     }
 
     private DocumentModel voidInTransaction(UUID domainId, UUID documentId, VoidRequestRepresentation request, String correlationId, boolean platform) {
-        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId, Permission.VOID_DOCUMENT);
         DocumentModel original = documentProvider.getDocument(documentId).orElse(null);
         if (original == null) {
             throw ApiException.notFound();

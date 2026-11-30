@@ -21,11 +21,8 @@ import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.common.QuarkusTestResource;
 import io.quarkus.test.junit.QuarkusTest;
-import io.quarkus.test.keycloak.client.KeycloakTestClient;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -61,55 +58,34 @@ class ConsoleApiTest {
         return Api.createDomain("alice", "Consola");
     }
 
-    static String subject(String user) {
-        String token = new KeycloakTestClient().getAccessToken(user);
-        String payload = new String(Base64.getUrlDecoder().decode(token.split("\\.")[1]), StandardCharsets.UTF_8);
-        int i = payload.indexOf("\"sub\":\"") + 7;
-        return payload.substring(i, payload.indexOf('"', i));
-    }
-
     @Test
-    void admins_change_and_remove_members_but_a_domain_keeps_an_owner() {
+    void admins_give_and_take_roles_but_a_domain_keeps_an_owner() {
         UUID domain = newDomain();
-        String base = "/api/v1/domains/" + nameOf(domain) + "/members";
-        String alice = as("alice").get(base).then().statusCode(200).extract().path("find { it.role == 'owner' }.id");
-        String dave = as("alice").body(Map.of("kind", "user", "subject", subject("dave"), "role", "admin")).post(base)
-                .then().statusCode(201).extract().path("id");
+        String base = "/api/v1/domains/" + nameOf(domain);
+        Api.grant("alice", domain, "xhandler.domain_admin", "dave");
+        as("dave").get(base + "/roles").then().statusCode(200)
+                .body("find { it.role == 'xhandler.domain_owner' }.users.username", contains("alice"))
+                .body("find { it.role == 'xhandler.domain_admin' }.users.username", contains("dave"));
 
-        // Owners are changed by owners only, and the last one stays
-        as("dave").body(Map.of("role", "viewer")).put(base + "/" + alice).then().statusCode(403).body("kind", equalTo("owner_required"));
-        as("dave").delete(base + "/" + alice).then().statusCode(403);
-        as("alice").body(Map.of("role", "admin")).put(base + "/" + alice).then().statusCode(409).body("kind", equalTo("last_owner"));
-        as("alice").delete(base + "/" + alice).then().statusCode(409).body("kind", equalTo("last_owner"));
-        // Owner is never granted through the API
-        as("alice").body(Map.of("role", "owner")).put(base + "/" + dave).then().statusCode(422);
+        // No escalation: an admin can't give or take the owner role
+        as("dave").body(Map.of("role", "xhandler.domain_owner", "users", List.of("dave"))).post(base + "/roles/add")
+                .then().statusCode(403).body("kind", equalTo("permission_escalation"));
+        as("dave").body(Map.of("role", "xhandler.domain_owner", "users", List.of("alice"))).post(base + "/roles/remove")
+                .then().statusCode(403).body("kind", equalTo("permission_escalation"));
+        // The last direct owner stays
+        as("alice").body(Map.of("role", "xhandler.domain_owner", "users", List.of("alice"))).post(base + "/roles/remove")
+                .then().statusCode(409).body("kind", equalTo("last_owner"));
 
-        as("alice").body(Map.of("role", "viewer")).put(base + "/" + dave).then().statusCode(200).body("role", equalTo("viewer"));
-        as("dave").get(base).then().statusCode(403);
-        as("dave").get("/api/v1/domains/" + nameOf(domain)).then().statusCode(200);
+        as("alice").body(Map.of("role", "xhandler.domain_viewer", "users", List.of("dave"))).post(base + "/roles/add").then().statusCode(200);
+        as("alice").body(Map.of("role", "xhandler.domain_admin", "users", List.of("dave"))).post(base + "/roles/remove").then().statusCode(200)
+                .body("users", hasSize(0));
+        as("dave").get(base + "/roles").then().statusCode(403);
+        as("dave").get(base).then().statusCode(200).body("permissions", not(hasItem("xhandler.change_domain")));
 
-        as("alice").delete(base + "/" + dave).then().statusCode(204);
-        as("dave").get("/api/v1/domains/" + nameOf(domain)).then().statusCode(404);
-        as("alice").delete(base + "/" + dave).then().statusCode(404);
-        // Another domain's members are invisible
-        as("alice").delete("/api/v1/domains/" + nameOf(newDomain()) + "/members/" + alice).then().statusCode(404);
-    }
-
-    @Test
-    void member_creates_replay_with_an_idempotency_key() {
-        UUID domain = newDomain();
-        String base = "/api/v1/domains/" + nameOf(domain) + "/members";
-        String key = UUID.randomUUID().toString();
-        Map<String, String> dave = Map.of("kind", "user", "subject", subject("dave"), "role", "operator");
-        String first = as("alice").header("Idempotency-Key", key).body(dave).post(base).then().statusCode(201).extract().path("id");
-        as("alice").header("Idempotency-Key", key).body(dave).post(base).then().statusCode(201).body("id", equalTo(first));
-        as("alice").header("Idempotency-Key", key).body(Map.of("kind", "user", "subject", "otro", "role", "viewer")).post(base)
-                .then().statusCode(422).body("kind", equalTo("idempotency_key_reused"));
-        // Without a key a second add is a conflict
-        as("alice").body(dave).post(base).then().statusCode(409).body("kind", equalTo("member_exists"));
-        // An operator can't use a key to get past the role check
-        as("dave").header("Idempotency-Key", UUID.randomUUID().toString()).body(Map.of("kind", "client", "subject", "x", "role", "viewer"))
-                .post(base).then().statusCode(403);
+        as("alice").body(Map.of("role", "xhandler.domain_viewer", "users", List.of("dave"))).post(base + "/roles/remove").then().statusCode(200);
+        as("dave").get(base).then().statusCode(404);
+        // Another domain's roles are invisible
+        as("dave").get("/api/v1/domains/" + nameOf(newDomain()) + "/roles").then().statusCode(404);
     }
 
     @Test
@@ -130,7 +106,7 @@ class ConsoleApiTest {
         as("alice").get(base + "/notification-settings").then().body("notification_email", equalTo("avisos@example.com"));
 
         // Viewers read, but don't rename
-        as("alice").body(Map.of("kind", "user", "subject", subject("dave"), "role", "viewer")).post(base + "/members").then().statusCode(201);
+        Api.grant("alice", domain, "xhandler.domain_viewer", "dave");
         as("dave").get(base + "/notification-settings").then().statusCode(200);
         as("dave").body(Map.of("name", Api.randomDomainName())).put(base).then().statusCode(403);
     }

@@ -15,7 +15,7 @@ import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.keys.PlatformKeys;
 import io.github.projectopenubl.xhandler.managers.NotificationManager;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.models.PseProvider;
@@ -72,7 +72,7 @@ public class PseResource {
     @Transactional
     public List<AuthorizationRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_COMPANY);
         companyManager.getCompany(companyId);
         return pseProvider.getAuthorizations(companyId).stream().map(r -> new AuthorizationRepresentation(r.id(), r.authorizedAt(), r.evidence(),
                 r.registeredBy(), r.approvedAt(), r.revokedAt())).toList();
@@ -86,7 +86,7 @@ public class PseResource {
     public AuthorizationRepresentation authorize(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid AuthorizationRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.MANAGE_PSE);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (company.getRucVerifiedAt() == null) {
             throw ApiException.conflict("ruc_not_verified", "Verifique el RUC de la empresa antes de registrar la autorización de PSE.");
@@ -128,7 +128,7 @@ public class PseResource {
     @Transactional
     public RevokedRepresentation revoke(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.MANAGE_PSE);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         long pending = pseProvider.countPendingPseDocuments(companyId);
         if (pending > 0) {
@@ -155,7 +155,7 @@ public class PseResource {
     public CompanyRepresentation mode(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid EmissionModeRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.MANAGE_PSE);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if ("pse".equals(request.emissionMode())) {
             if (!pseProvider.hasApprovedAuthorization(companyId)) {

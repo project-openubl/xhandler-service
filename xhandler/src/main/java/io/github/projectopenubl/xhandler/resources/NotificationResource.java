@@ -7,7 +7,7 @@ import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
@@ -53,7 +53,7 @@ public class NotificationResource {
     public PageRepresentation<NotificationRepresentation> list(@PathParam("domain") String domainName, @QueryParam("unread") Boolean unread,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_NOTIFICATION);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         return new PageRepresentation<>(notificationProvider.getNotifications(Boolean.TRUE.equals(unread), size, from).stream()
@@ -68,7 +68,7 @@ public class NotificationResource {
     @Transactional
     public Response read(@PathParam("domain") String domainName, @PathParam("id") UUID id) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_NOTIFICATION);
         if (!notificationProvider.markNotificationRead(id)) {
             throw ApiException.notFound();
         }
@@ -82,7 +82,7 @@ public class NotificationResource {
     @Transactional
     public Response readAll(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_NOTIFICATION);
         notificationProvider.markAllNotificationsRead();
         return Response.noContent().build();
     }
@@ -93,7 +93,7 @@ public class NotificationResource {
     @Transactional
     public List<PreferenceRepresentation> preferences(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_NOTIFICATION);
         return notificationProvider.getNotificationPreferences().stream().map(r -> new PreferenceRepresentation(r.kind(), r.email(), r.inApp())).toList();
     }
 
@@ -103,7 +103,7 @@ public class NotificationResource {
     @Transactional
     public List<PreferenceRepresentation> setPreferences(@PathParam("domain") String domainName, List<@Valid PreferenceRepresentation> preferences) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_NOTIFICATION);
         for (PreferenceRepresentation p : preferences) {
             notificationProvider.setNotificationPreference(domainId, p.kind(), p.email(), p.inApp());
         }
@@ -117,7 +117,7 @@ public class NotificationResource {
     @Transactional
     public NotificationSettingsRepresentation getSettings(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_NOTIFICATION);
         DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
         if (domain == null) {
             throw ApiException.notFound();
@@ -131,7 +131,7 @@ public class NotificationResource {
     @Transactional
     public NotificationSettingsRepresentation settings(@PathParam("domain") String domainName, @Valid NotificationSettingsRepresentation settings) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_NOTIFICATION);
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElse(null);
         domain.setNotificationEmail(settings.notificationEmail() == null || settings.notificationEmail().isBlank()
                 ? null : settings.notificationEmail().strip());

@@ -1,6 +1,6 @@
 ---
 name: xhandler-api
-description: "Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its { kind, message, detail } errors, Pulp-like jobs, role gates that mirror Role#allows, and only public endpoints from public pages."
+description: "Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its { kind, message, detail } errors, Pulp-like jobs, permission gates (the endpoint's xhandler.* permission, per domain or global), and only public endpoints from public pages."
 root: false
 targets: ["claudecode", "cursor"]
 globs:
@@ -10,6 +10,7 @@ globs:
     "ui/client/src/app/pages/platform/**",
     "ui/client/src/app/hooks/**",
     "ui/client/src/app/pages/xhandler/**",
+    "ui/client/src/app/pages/admin/**",
     "ui/client/src/app/pages/public/**",
     "ui/client/config/**",
   ]
@@ -56,10 +57,20 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 
 ## Permissions
 
-- The user's role per domain comes from `GET /domains`; gate actions with
-  `useDomainRole().can(minimum)` / `disabledProps(minimum)`, whose order mirrors the service's
-  `Role#allows` (owner > admin > operator > viewer). Use the same minimum
-  role the endpoint's `DomainAccess.enter` requires.
+xhandler follows pulpcore's RBAC ([ADR 0017](../../../docs/adr/0017-users-groups-roles.md)):
+roles are sets of `xhandler.*` permissions assigned to users and groups, on a domain or globally.
+
+- Gate a domain action with the permission its endpoint requires (the `Permission` in its
+  `access.enter(domainId, Permission.X)`, or the operation's summary):
+  `useDomainPermissions().can("xhandler.emit_document")` / `disabledProps(…)`, read from the
+  domain's `permissions` in `GET /domains`. Never infer access from a role's name.
+- Gate an identity and access action (users, groups, roles, their assignments) with
+  `useGlobalPermissions()` (`GET /me`; a platform admin holds every such permission); its pages
+  sit behind `IamGate`. Codenames and their tooltip wording live in `utils/permissions.ts`.
+- A page whose list needs a permission the user lacks shows the unauthorized state instead of
+  calling it.
+- Batches (several roles, several groups) are one call per item through `settleBatch`, toasted
+  with `notifyBatchResult` (what passed, what failed and why).
 
 ## Admin API (platform console)
 
@@ -88,7 +99,8 @@ Pass/fail rubric for `/eval`. Check changed xhandler queries, hooks and pages.
 - [ ] Errors become text via `getMutationErrorMessage`; logic branches on `kind`, not `message`.
 - [ ] Writes are typed from their declared statuses; creates send an `Idempotency-Key`.
 - [ ] Job state uses `isTerminalJobState` / `isJobCancelable`; cancel is the `POST …/cancel`.
-- [ ] Actions are gated with `useDomainRole` at the endpoint's minimum role.
+- [ ] Actions are gated with `useDomainPermissions` / `useGlobalPermissions` at the permission the
+      endpoint requires; no role names in gates.
 - [ ] Public pages use `xhandlerPublicClient` and public endpoints only.
 - [ ] Admin API calls go through `@app/client/xhandler-admin` from `queries/xhandler-admin/`;
       platform pages show the unauthorized state without `platform-admin`.

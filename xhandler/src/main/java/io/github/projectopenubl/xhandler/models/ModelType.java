@@ -11,7 +11,6 @@ public enum ModelType {
     SERIES,
     SIGNING_KEY,
     DOMAIN,
-    DOMAIN_MEMBER,
     WEBHOOK_DELIVERY,
     WEBHOOK_SUBSCRIPTION
 }

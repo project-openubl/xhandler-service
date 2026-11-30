@@ -8,7 +8,7 @@ import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.utils.Constraints;
 import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.models.CatalogProvider;
 import jakarta.persistence.PersistenceException;
@@ -75,7 +75,7 @@ public class CatalogResource {
     public PageRepresentation<EntryRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             @QueryParam("q") String q, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        var scope = access.enter(domainId, Role.VIEWER);
+        var scope = access.enter(domainId, Permission.VIEW_CATALOG);
         check(kind);
         companyManager.getCompany(companyId);
         auditPersonalData(scope, kind, companyId, "list");
@@ -92,7 +92,7 @@ public class CatalogResource {
     public EntryRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             @PathParam("id") UUID id) {
         UUID domainId = access.idOf(domainName);
-        var scope = access.enter(domainId, Role.VIEWER);
+        var scope = access.enter(domainId, Permission.VIEW_CATALOG);
         check(kind);
         EntryRepresentation entry = find(companyId, kind, id);
         auditPersonalData(scope, kind, companyId, id.toString());
@@ -107,7 +107,7 @@ public class CatalogResource {
     public Response create(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             ObjectNode data) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.OPERATOR);
+        access.enter(domainId, Permission.CHANGE_CATALOG);
         check(kind);
         var company = companyManager.getCompany(companyId);
         return Response.status(201).entity(upsert(company.getDomainId(), companyId, kind, data, null)).build();
@@ -120,7 +120,7 @@ public class CatalogResource {
     public EntryRepresentation update(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             @PathParam("id") UUID id, ObjectNode data) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.OPERATOR);
+        access.enter(domainId, Permission.CHANGE_CATALOG);
         check(kind);
         find(companyId, kind, id);
         return upsert(domainId, companyId, kind, data, id);
@@ -134,7 +134,7 @@ public class CatalogResource {
     public Response delete(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
             @PathParam("id") UUID id) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.OPERATOR);
+        access.enter(domainId, Permission.CHANGE_CATALOG);
         check(kind);
         find(companyId, kind, id);
         catalogProvider.deleteEntry(id);

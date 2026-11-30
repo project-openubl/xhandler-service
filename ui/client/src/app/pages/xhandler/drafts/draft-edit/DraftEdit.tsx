@@ -43,7 +43,7 @@ import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { RENDER_DATE_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
@@ -224,11 +224,11 @@ const DraftForm: React.FC<IDraftFormProps> = ({
   const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const [issueTarget, setIssueTarget] = useState<IDraftFormValues | null>(null);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
-  const canWrite = can("operator");
+  const canWrite = can("xhandler.change_draft");
   const draftId = draft.id ?? "";
   // The version this form started from, moved on by its own saves only: a change made elsewhere
   // meanwhile makes the next save a 409 instead of overwriting it.
@@ -505,8 +505,8 @@ const DraftForm: React.FC<IDraftFormProps> = ({
                     clearSubmitError();
                     lookup.mutate({ tipo: tipoLookup, numero: lookupNumero });
                   }}
-                  {...(!canWrite
-                    ? disabledProps("operator")
+                  {...(!can("xhandler.lookup_identity")
+                    ? disabledProps("xhandler.lookup_identity")
                     : lookupBlocked
                       ? {
                           isAriaDisabled: true,
@@ -598,7 +598,7 @@ const DraftForm: React.FC<IDraftFormProps> = ({
                   variant="primary"
                   isLoading={issueDraft.isPending}
                   isDisabled={isBusy}
-                  {...disabledProps("operator")}
+                  {...disabledProps("xhandler.emit_document")}
                   onClick={handleSubmit((values) => setIssueTarget(values))}
                 >
                   Emitir
@@ -611,7 +611,7 @@ const DraftForm: React.FC<IDraftFormProps> = ({
                   variant="secondary"
                   isLoading={updateDraft.isPending && !issueDraft.isPending}
                   isDisabled={isBusy}
-                  {...disabledProps("operator")}
+                  {...disabledProps("xhandler.change_draft")}
                 >
                   Guardar borrador
                 </GatedButton>
@@ -620,7 +620,7 @@ const DraftForm: React.FC<IDraftFormProps> = ({
                 <GatedButton
                   variant="link"
                   isDisabled={isBusy}
-                  {...disabledProps("operator")}
+                  {...disabledProps("xhandler.change_draft")}
                   onClick={() => setIsDeleteOpen(true)}
                 >
                   Eliminar borrador

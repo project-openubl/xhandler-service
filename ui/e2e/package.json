@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "test:ui": "playwright test --ui"
+    "test:ui": "playwright test --ui",
+    "spec:links": "node scripts/spec-links.mjs",
+    "spec:links:fix": "node scripts/spec-links.mjs --write"
   },
   "dependencies": {
     "@playwright/test": "^1.63.0"

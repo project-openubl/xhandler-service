@@ -34,6 +34,7 @@ issuing); its task ADRs become [0007](0007-job-reporting.md).
 | [0014](0014-pse-first-no-ose.md)                  | PSE first: no OSE role and no OSE route until PSE is complete       |
 | [0015](0015-no-support-sessions.md)               | No support sessions: operators work through the admin API           |
 | [0016](0016-scope-see-del-pse.md)                 | Scope: SEE-Del Contribuyente and PSE only                           |
+| [0017](0017-users-groups-roles.md)                | Users, groups and roles as in Pulp                                  |
 
 ## Template
 

@@ -35,8 +35,8 @@ export const domainKeys = {
 };
 
 /**
- * `GET /api/v1/domains`: the domains the user is a member of, with their role. Unpaged by the
- * API (one row per membership), so it is read whole.
+ * `GET /api/v1/domains`: the domains where the user holds a role, with their permissions there.
+ * Unpaged by the API (one row per domain), so it is read whole.
  */
 export const myDomainsQueryOptions = queryOptions<
   DomainSummary[],

@@ -22,7 +22,7 @@ import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import {
@@ -54,7 +54,7 @@ const copyable = (text: string | undefined, copyAriaLabel: string) =>
 /** The domain's sender domains and the TXT records that verify them (DESIGN.md §11.6). */
 export const SenderDomainTable: React.FC = () => {
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [pagination, setPagination] = usePersistentState({
     ...PAGINATION_STATE,
@@ -88,8 +88,8 @@ export const SenderDomainTable: React.FC = () => {
     {
       title: "Verificar",
       onClick: () => verify.mutate(senderDomain),
-      isAriaDisabled: !can("admin"),
-      tooltipProps: disabledProps("admin").tooltipProps,
+      isAriaDisabled: !can("xhandler.change_sender_domain"),
+      tooltipProps: disabledProps("xhandler.change_sender_domain").tooltipProps,
     },
   ];
 
@@ -172,7 +172,7 @@ export const SenderDomainTable: React.FC = () => {
               <GatedButton
                 variant="primary"
                 onClick={() => setIsAddOpen(true)}
-                {...disabledProps("admin")}
+                {...disabledProps("xhandler.change_sender_domain")}
               >
                 Nuevo dominio de correo
               </GatedButton>

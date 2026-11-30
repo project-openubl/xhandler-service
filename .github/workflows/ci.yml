@@ -60,6 +60,8 @@ jobs:
       # The type check needs the built common package and the generated route tree
       - run: npm run build
       - run: npm run lint
+      - name: Check e2e spec links
+        run: npm run spec:links -w e2e
       - run: npm run format
       - run: npx playwright install --with-deps chromium
       - name: Test

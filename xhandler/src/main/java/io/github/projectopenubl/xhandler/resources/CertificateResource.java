@@ -12,7 +12,7 @@ import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
@@ -71,7 +71,7 @@ public class CertificateResource {
             @RestForm("file") FileUpload file,
             @RestForm("password") String password) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_CERTIFICATE);
         // Serializes concurrent uploads for the same company
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (file == null || password == null) {
@@ -143,7 +143,7 @@ public class CertificateResource {
     @Transactional
     public CertificateRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_COMPANY);
         CompanyModel company = companyManager.getCompany(companyId);
         return signingKeyProvider.getActiveSigningKey(company.getId()).map(k -> modelToRepresentation.toRepresentation(k, company)).orElseThrow(ApiException::notFound);
     }

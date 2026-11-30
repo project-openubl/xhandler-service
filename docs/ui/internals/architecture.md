@@ -73,6 +73,7 @@ one hook that reads it, and domain-scoped query hooks inject it.
 
 ## Permissions
 
-`useSearchpePermissions` (from `whoami`) and `useDomainRole` (from the user's domain
-memberships) gate actions: disabled with a tooltip, never hidden
-([ADR 0004](../../adr/0004-identity-and-permissions.md)).
+`useSearchpePermissions` (from `whoami`), `useDomainPermissions` (the `permissions` of the
+domain in the URL, from `GET /domains`) and `useGlobalPermissions` (identity and access, from
+`GET /me`) gate actions: disabled with a tooltip, never hidden
+([ADR 0004](../../adr/0004-identity-and-permissions.md), [0017](../../adr/0017-users-groups-roles.md)).

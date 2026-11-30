@@ -8,7 +8,7 @@ import io.github.projectopenubl.xhandler.models.JobModel;
 
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
@@ -49,7 +49,7 @@ public class JobResource {
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_JOB);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<JobModel> page = jobProvider.getJobs(state, name, from, size);
@@ -62,7 +62,7 @@ public class JobResource {
     @Transactional
     public JobRepresentation get(@PathParam("domain") String domainName, @PathParam("jobId") UUID jobId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_JOB);
         JobModel job = jobProvider.getJob(jobId).orElse(null);
         if (job == null) {
             throw ApiException.notFound();
@@ -76,7 +76,7 @@ public class JobResource {
     @Transactional
     public JobRepresentation cancel(@PathParam("domain") String domainName, @PathParam("jobId") UUID jobId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.OPERATOR);
+        access.enter(domainId, Permission.CANCEL_JOB);
         JobModel job = jobProvider.getJob(jobId).orElse(null);
         if (job == null) {
             throw ApiException.notFound();

@@ -33,7 +33,7 @@ import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATE_FORMAT, RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
@@ -87,7 +87,7 @@ export const PseAuthorization: React.FC<IPseAuthorizationProps> = ({
 }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   // GET …/pse is unpaged (a handful of authorizations per company): read whole.
   const { data, isLoading, error } = usePseAuthorizationsQuery({ companyId });
@@ -139,8 +139,8 @@ export const PseAuthorization: React.FC<IPseAuthorizationProps> = ({
   const otherMode: EmissionModeValue = mode === "pse" ? "software" : "pse";
   const title = company.razon_social || company.ruc || companyId;
 
-  const adminGate = disabledProps("admin");
-  const registerGate = !can("admin")
+  const adminGate = disabledProps("xhandler.manage_pse");
+  const registerGate = !can("xhandler.manage_pse")
     ? adminGate
     : !company.ruc_verified_at
       ? {
@@ -158,7 +158,7 @@ export const PseAuthorization: React.FC<IPseAuthorizationProps> = ({
             },
           }
         : {};
-  const revokeGate = !can("admin")
+  const revokeGate = !can("xhandler.manage_pse")
     ? adminGate
     : !active
       ? {
@@ -166,7 +166,7 @@ export const PseAuthorization: React.FC<IPseAuthorizationProps> = ({
           tooltipProps: { content: "No hay una autorización vigente." },
         }
       : {};
-  const modeGate = !can("admin")
+  const modeGate = !can("xhandler.manage_pse")
     ? adminGate
     : otherMode === "pse" && !active?.approved_at
       ? {

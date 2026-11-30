@@ -22,7 +22,7 @@ import KeyIcon from "@patternfly/react-icons/dist/esm/icons/key-icon";
 
 import { GatedButton } from "@app/components/GatedButton";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import {
   certificateDaysLeft,
   certificateStanding,
@@ -47,7 +47,7 @@ export const CertificatePanel: React.FC<ICertificatePanelProps> = ({
   companyId,
   companyRuc,
 }) => {
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const {
     data: certificate,
@@ -153,7 +153,7 @@ export const CertificatePanel: React.FC<ICertificatePanelProps> = ({
               <GatedButton
                 variant="secondary"
                 onClick={() => setIsUploadOpen(true)}
-                {...disabledProps("admin")}
+                {...disabledProps("xhandler.change_certificate")}
               >
                 {certificate ? "Reemplazar certificado" : "Subir certificado"}
               </GatedButton>

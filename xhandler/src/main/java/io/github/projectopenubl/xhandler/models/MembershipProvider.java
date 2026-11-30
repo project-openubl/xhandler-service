@@ -5,16 +5,16 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Who belongs to which domain, through the SECURITY DEFINER functions (they cross domains), and
+ * Who may do what in which domain, through the SECURITY DEFINER functions (they cross domains), and
  * opening a domain for row-level security (DESIGN.md §6). Every method joins the caller's transaction.
  */
 public interface MembershipProvider {
 
-    /** A domain the caller belongs to, with the caller's role in it. */
-    record MemberDomain(UUID id, String name, String description, String role) {}
+    /** A domain where the user holds an assignment, with their permission codenames there. */
+    record MemberDomain(UUID id, String name, String description, List<String> permissions) {}
 
-    /** The caller's role in the domain as a member ({@code xhandler.member_role}); empty if none. */
-    Optional<String> getMemberRole(UUID domainId, String kind, String subject);
+    /** The user's permission codenames on the domain ({@code xhandler.domain_permissions}); empty if none. */
+    List<String> getDomainPermissions(UUID domainId, UUID userId);
 
 
     /** {@code set_config('app.domain_id', domainId, true)}: row-level security shows that domain until the transaction ends. */
@@ -23,6 +23,6 @@ public interface MembershipProvider {
     /** The live domain named {@code name} ({@code xhandler.domain_id_by_name}); empty if none. */
     Optional<UUID> getDomainIdByName(String name);
 
-    /** The domains of the caller ({@code xhandler.domains_of}). */
-    List<MemberDomain> getDomainsOf(String kind, String subject);
+    /** The domains of the user ({@code xhandler.domains_of}). */
+    List<MemberDomain> getDomainsOf(UUID userId);
 }

@@ -6,13 +6,13 @@ import io.github.projectopenubl.xhandler.representations.idm.UpdateDomainReprese
 import io.github.projectopenubl.xhandler.representations.idm.DomainSummaryRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.CreateDomainRepresentation;
-import io.github.projectopenubl.xhandler.models.DomainMemberProvider;
 import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.DomainModel;
-import io.github.projectopenubl.xhandler.models.DomainMemberModel;
 import io.github.projectopenubl.xhandler.security.Actor;
 import io.github.projectopenubl.xhandler.security.CurrentActor;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.LockedRole;
+import io.github.projectopenubl.xhandler.security.Permission;
+import io.github.projectopenubl.xhandler.managers.RoleAssignmentManager;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 
@@ -50,7 +50,7 @@ public class DomainResource {
 
     private final ModelToRepresentation modelToRepresentation;
 
-    private final DomainMemberProvider domainMemberProvider;
+    private final RoleAssignmentManager roleAssignments;
 
     private final DomainProvider domainProvider;
 
@@ -59,10 +59,10 @@ public class DomainResource {
     private final DomainAccess access;
     private final AuditManager auditor;
 
-    public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, AuditManager auditor, DomainProvider domainProvider, DomainMemberProvider domainMemberProvider, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel) {
+    public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, AuditManager auditor, DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel) {
         this.representationToModel = representationToModel;
         this.modelToRepresentation = modelToRepresentation;
-        this.domainMemberProvider = domainMemberProvider;
+        this.roleAssignments = roleAssignments;
         this.domainProvider = domainProvider;
         this.membership = membership;
         this.currentActor = currentActor;
@@ -75,12 +75,17 @@ public class DomainResource {
     @Transactional
     public List<DomainSummaryRepresentation> list() {
         Actor actor = currentActor.get();
-        return membership.getDomainsOf(actor.kind(), actor.subject()).stream()
-                .map(r -> new DomainSummaryRepresentation(r.id(), r.name(), r.description(), r.role()))
+        if (actor.userId() == null) {
+            return List.of();
+        }
+        // A user holding only global identity permissions has no domain to show
+        return membership.getDomainsOf(actor.userId()).stream()
+                .map(r -> new DomainSummaryRepresentation(r.id(), r.name(), r.description(), List.copyOf(Permission.domainOnly(r.permissions()))))
+                .filter(r -> !r.permissions().isEmpty())
                 .toList();
     }
 
-    /** Self-service signup: a person creates a domain and becomes its owner. */
+    /** Self-service signup: a person creates a domain and is assigned {@code xhandler.domain_owner} on it. */
     @APIResponse(responseCode = "201", description = "Dominio creado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre.",
@@ -112,16 +117,11 @@ public class DomainResource {
         domainProvider.persist(domain);
         flush();
 
-        DomainMemberModel owner = domainMemberProvider.newDomainMember(Ids.newId());
-        owner.setDomainId(domainId);
-        owner.setKind(actor.kind());
-        owner.setSubject(actor.subject());
-        owner.setRole(Role.OWNER.json());
-        domainMemberProvider.persist(owner);
-
-        DomainScope scope = new DomainScope(domainId, actor, Role.OWNER);
+        // The creator becomes the domain's owner (pulpcore's creation hook)
+        DomainScope scope = new DomainScope(domainId, actor, LockedRole.DOMAIN_OWNER.codenames());
         auditor.record(scope, "domain.created", "domain", domainId, Map.of("name", name));
-        return Response.status(201).entity(modelToRepresentation.toRepresentation(domain)).build();
+        roleAssignments.assignOwner(scope, currentActor.userId());
+        return Response.status(201).entity(modelToRepresentation.toRepresentation(domain, scope.permissions())).build();
     }
 
     @Operation(operationId = "getDomain")
@@ -129,12 +129,12 @@ public class DomainResource {
     @Path("/{domain}")
     @Transactional
     public DomainRepresentation get(@PathParam("domain") String name) {
-        DomainScope scope = access.enter(name, Role.VIEWER);
+        DomainScope scope = access.enter(name, Permission.VIEW_DOMAIN);
         DomainModel domain = domainProvider.getDomain(scope.domainId()).orElse(null);
         if (domain == null) {
             throw ApiException.notFound();
         }
-        return modelToRepresentation.toRepresentation(domain);
+        return modelToRepresentation.toRepresentation(domain, scope.permissions());
     }
 
     /**
@@ -152,7 +152,7 @@ public class DomainResource {
     @Path("/{domain}")
     @Transactional
     public DomainRepresentation update(@PathParam("domain") String current, @Valid UpdateDomainRepresentation request) {
-        DomainScope scope = access.enter(current, Role.ADMIN);
+        DomainScope scope = access.enter(current, Permission.CHANGE_DOMAIN);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElse(null);
         if (domain == null) {
@@ -173,7 +173,7 @@ public class DomainResource {
             domain.setDescription(description);
             auditor.record(scope, "domain.updated", "domain", domainId, Map.of("field", "description"));
         }
-        return modelToRepresentation.toRepresentation(domain);
+        return modelToRepresentation.toRepresentation(domain, scope.permissions());
     }
 
     /** The name, or 422 if it isn't a slug of at most 50 characters (pulpcore's rule). */

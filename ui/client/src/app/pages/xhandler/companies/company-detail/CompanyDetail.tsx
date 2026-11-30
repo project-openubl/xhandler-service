@@ -28,7 +28,7 @@ import { DocumentTitle } from "@app/components/DocumentTitle";
 import { GatedButton } from "@app/components/GatedButton";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentTab } from "@app/hooks/usePersistentTab";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -70,7 +70,7 @@ const TAB_TITLES: Record<CompanyDetailTab, string> = {
 export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const title = company.razon_social || company.ruc || companyId;
   const { tab, selectTab } = usePersistentTab({
@@ -167,21 +167,21 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
                 onClick={() => verify.mutate()}
                 isLoading={verify.isPending}
                 isDisabled={verify.isPending}
-                {...disabledProps("admin")}
+                {...disabledProps("xhandler.change_company")}
               >
                 Verificar RUC
               </GatedButton>
               <GatedButton
                 variant="secondary"
                 onClick={() => setIsEnvironmentOpen(true)}
-                {...disabledProps("admin")}
+                {...disabledProps("xhandler.change_company")}
               >
                 Cambiar ambiente
               </GatedButton>
               <GatedButton
                 variant="secondary"
                 onClick={() => setIsLogoOpen(true)}
-                {...disabledProps("admin")}
+                {...disabledProps("xhandler.change_company")}
               >
                 Subir logo
               </GatedButton>

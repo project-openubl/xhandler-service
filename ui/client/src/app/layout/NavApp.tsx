@@ -7,6 +7,7 @@ import { Nav, NavExpandable, NavItem, NavList } from "@patternfly/react-core";
 
 import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
+import { useGlobalPermissions } from "@app/hooks/useGlobalPermissions";
 import { usePlatformRoles } from "@app/hooks/usePlatformRoles";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
@@ -21,6 +22,7 @@ const GROUP_OF_SEGMENT: Record<string, string> = {
   dominios: "comprobantes",
   estado: "comprobantes",
   plataforma: "plataforma",
+  administracion: "administracion",
   padron: "padron",
   perfil: "cuenta",
 };
@@ -41,9 +43,13 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   const { xhandler, searchpe } = useApiStatus();
   const auth = useAuth();
   const platformRoles = usePlatformRoles();
+  // Administración (ADR 0017): for whoever holds a global identity permission
+  const iam = useGlobalPermissions({
+    enabled: xhandler.isAvailable && auth.isAuthenticated(),
+  });
 
-  // Domain pages carry the domain in the URL; elsewhere the last one opened (if still a
-  // membership) or the only one.
+  // Domain pages carry the domain in the URL; elsewhere the last one opened (if still listed)
+  // or the only one.
   const selectedDomain = useSelectedDomain();
   const lastDomain = useLastDomainStore((state) => state.lastDomain);
   // Only with a session: a 404 page outside the private routes renders this shell without one.
@@ -90,7 +96,7 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   const domainLinks = [
     { to: "/dominios/$domain/documentos", label: "Comprobantes" },
     { to: "/dominios/$domain/borradores", label: "Emisión manual" },
-    { to: "/dominios/$domain/miembros", label: "Miembros" },
+    { to: "/dominios/$domain/acceso", label: "Acceso" },
     { to: "/dominios/$domain/webhooks", label: "Webhooks" },
     { to: "/dominios/$domain/notificaciones", label: "Notificaciones" },
     { to: "/dominios/$domain/configuracion", label: "Configuración" },
@@ -105,6 +111,25 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
     { to: "/plataforma/envios", label: "Envío a SUNAT" },
     { to: "/plataforma/pse", label: "PSE" },
     { to: "/plataforma/sire", label: "SIRE" },
+  ] as const;
+
+  // Identity and access (ADR 0017): each list for whoever may read it.
+  const adminLinks = [
+    {
+      to: "/administracion/usuarios",
+      label: "Usuarios",
+      permission: "xhandler.view_user",
+    },
+    {
+      to: "/administracion/grupos",
+      label: "Grupos",
+      permission: "xhandler.view_group",
+    },
+    {
+      to: "/administracion/roles",
+      label: "Roles",
+      permission: "xhandler.view_role",
+    },
   ] as const;
 
   const group = useLocation({
@@ -221,6 +246,21 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
                 <Link to={to}>{label}</Link>
               </NavItem>
             ))}
+          </NavExpandable>
+        ) : null}
+
+        {xhandler.isAvailable && iam.canAdminister ? (
+          <NavExpandable
+            title="Administración"
+            {...groupProps("administracion")}
+          >
+            {adminLinks
+              .filter(({ permission }) => iam.can(permission))
+              .map(({ to, label }) => (
+                <NavItem key={to} isActive={!!matchRoute({ to, fuzzy: true })}>
+                  <Link to={to}>{label}</Link>
+                </NavItem>
+              ))}
           </NavExpandable>
         ) : null}
 

@@ -18,7 +18,7 @@ import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { GatedButton } from "@app/components/GatedButton";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
   useSeriesListQuery,
@@ -44,7 +44,7 @@ export const SeriesPanel: React.FC<ISeriesPanelProps> = ({
   companyId,
   sunatEnv,
 }) => {
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const { addNotification } = useNotifications();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<SeriesView | null>(null);
@@ -76,13 +76,13 @@ export const SeriesPanel: React.FC<ISeriesPanelProps> = ({
     {
       title: "Editar",
       onClick: () => setEditTarget(series),
-      ...disabledProps("admin"),
+      ...disabledProps("xhandler.change_company"),
     },
     series.active
       ? {
           title: "Desactivar",
           onClick: () => setDeactivateTarget(series),
-          ...disabledProps("admin"),
+          ...disabledProps("xhandler.change_company"),
         }
       : {
           title: "Activar",
@@ -91,7 +91,7 @@ export const SeriesPanel: React.FC<ISeriesPanelProps> = ({
               seriesId: series.id ?? "",
               body: { active: true },
             }),
-          ...disabledProps("admin"),
+          ...disabledProps("xhandler.change_company"),
         },
   ];
   // GET …/series is unpaged (a company has a handful): read whole.
@@ -168,7 +168,7 @@ export const SeriesPanel: React.FC<ISeriesPanelProps> = ({
               <GatedButton
                 variant="primary"
                 onClick={() => setIsCreateOpen(true)}
-                {...disabledProps("admin")}
+                {...disabledProps("xhandler.change_company")}
               >
                 Nueva serie
               </GatedButton>

@@ -1,0 +1,88 @@
+package io.github.projectopenubl.xhandler.models.jpa;
+
+import io.github.projectopenubl.xhandler.models.GroupModel;
+import io.github.projectopenubl.xhandler.models.GroupProvider;
+import io.github.projectopenubl.xhandler.models.UserModel;
+import io.github.projectopenubl.xhandler.utils.Times;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@ApplicationScoped
+@Transactional(Transactional.TxType.MANDATORY)
+public class JpaGroupProvider implements GroupProvider {
+
+    private final EntityManager em;
+
+    public JpaGroupProvider(EntityManager em) {
+        this.em = em;
+    }
+
+    @Override
+    public Optional<GroupModel> getGroup(UUID id) {
+        return all(em.createNativeQuery("SELECT id, name, created_at FROM xhandler.app_group WHERE id = :id")
+                .setParameter("id", id).getResultList()).stream().findFirst();
+    }
+
+    @Override
+    public Optional<GroupModel> getGroupByName(String name) {
+        return all(em.createNativeQuery("SELECT id, name, created_at FROM xhandler.app_group WHERE name = :n")
+                .setParameter("n", name).getResultList()).stream().findFirst();
+    }
+
+    @Override
+    public List<GroupModel> getGroups(String name, int offset, int limit) {
+        return all(em.createNativeQuery("SELECT id, name, created_at FROM xhandler.app_group"
+                        + " WHERE CAST(:n AS text) IS NULL OR name ILIKE '%' || CAST(:n AS text) || '%'"
+                        + " ORDER BY name LIMIT :limit OFFSET :offset")
+                .setParameter("n", JpaUserProvider.blankToNull(name)).setParameter("limit", limit).setParameter("offset", offset)
+                .getResultList());
+    }
+
+    @Override
+    public boolean addGroup(UUID id, String name) {
+        return em.createNativeStatement("INSERT INTO xhandler.app_group (id, name) VALUES (:id, :n) ON CONFLICT (name) DO NOTHING")
+                .setParameter("id", id).setParameter("n", name).execute() == 1;
+    }
+
+    @Override
+    public boolean renameGroup(UUID id, String name) {
+        return em.createNativeStatement("""
+                        UPDATE xhandler.app_group SET name = :n WHERE id = :id
+                        AND NOT EXISTS (SELECT 1 FROM xhandler.app_group WHERE name = :n AND id <> :id)""")
+                .setParameter("id", id).setParameter("n", name).execute() == 1;
+    }
+
+    @Override
+    public void deleteGroup(UUID id) {
+        em.createNativeStatement("DELETE FROM xhandler.app_group WHERE id = :id").setParameter("id", id).execute();
+    }
+
+    @Override
+    public List<UserModel> getGroupUsers(UUID groupId, int offset, int limit) {
+        return JpaUserProvider.all(em.createNativeQuery("SELECT " + JpaUserProvider.COLUMNS
+                        + " FROM xhandler.app_user u JOIN xhandler.group_user gu ON gu.user_id = u.id WHERE gu.group_id = :g"
+                        + " ORDER BY u.username LIMIT :limit OFFSET :offset")
+                .setParameter("g", groupId).setParameter("limit", limit).setParameter("offset", offset).getResultList());
+    }
+
+    @Override
+    public boolean addGroupUser(UUID groupId, UUID userId) {
+        return em.createNativeStatement("INSERT INTO xhandler.group_user (group_id, user_id) VALUES (:g, :u) ON CONFLICT DO NOTHING")
+                .setParameter("g", groupId).setParameter("u", userId).execute() == 1;
+    }
+
+    @Override
+    public boolean removeGroupUser(UUID groupId, UUID userId) {
+        return em.createNativeStatement("DELETE FROM xhandler.group_user WHERE group_id = :g AND user_id = :u")
+                .setParameter("g", groupId).setParameter("u", userId).execute() == 1;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<GroupModel> all(List<?> rows) {
+        return ((List<Object[]>) rows).stream().map(r -> new GroupModel((UUID) r[0], (String) r[1], Times.toInstant(r[2]))).toList();
+    }
+}

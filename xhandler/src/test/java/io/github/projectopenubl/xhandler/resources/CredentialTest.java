@@ -24,7 +24,6 @@ import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.xml.EngineStub;
 import io.github.projectopenubl.xhandler.keys.TestVaults;
 import io.github.projectopenubl.xhandler.security.Actor;
-import io.github.projectopenubl.xhandler.security.Role;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -157,6 +156,6 @@ class CredentialTest {
     }
 
     private static DomainScope platform(UUID domain) {
-        return new DomainScope(domain, new Actor("client", "test", false), Role.OWNER);
+        return DomainScope.platform(domain, new Actor("client", "test", false, null));
     }
 }

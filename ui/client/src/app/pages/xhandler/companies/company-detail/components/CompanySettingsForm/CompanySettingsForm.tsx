@@ -21,7 +21,7 @@ import type { CompanyView } from "@app/client/xhandler";
 import { ControlledTextField } from "@app/components/ControlledTextField";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
 import {
@@ -48,9 +48,9 @@ export const CompanySettingsForm: React.FC<ICompanySettingsFormProps> = ({
 }) => {
   const formId = useId();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
-  const isReadOnly = !can("admin");
+  const isReadOnly = !can("xhandler.change_company");
 
   const { control, handleSubmit, formState, reset } =
     useForm<ICompanySettingsValues>({
@@ -191,7 +191,7 @@ export const CompanySettingsForm: React.FC<ICompanySettingsFormProps> = ({
               form={formId}
               isLoading={save.isPending}
               isDisabled={save.isPending || !formState.isDirty}
-              {...disabledProps("admin")}
+              {...disabledProps("xhandler.change_company")}
             >
               Guardar
             </GatedButton>

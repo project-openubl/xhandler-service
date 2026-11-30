@@ -27,7 +27,7 @@ import { DocumentTitle } from "@app/components/DocumentTitle";
 import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
@@ -107,9 +107,9 @@ interface IPreferencesFormProps {
 const PreferencesForm: React.FC<IPreferencesFormProps> = ({ initial }) => {
   const formId = useId();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
-  const isReadOnly = !can("admin");
+  const isReadOnly = !can("xhandler.change_notification");
   const { control, handleSubmit, formState, reset } = useForm({
     resolver: yupResolver(preferencesSchema),
     defaultValues: {
@@ -203,7 +203,7 @@ const PreferencesForm: React.FC<IPreferencesFormProps> = ({ initial }) => {
           form={formId}
           isLoading={save.isPending}
           isDisabled={save.isPending || !formState.isDirty}
-          {...disabledProps("admin")}
+          {...disabledProps("xhandler.change_notification")}
         >
           Guardar
         </GatedButton>

@@ -31,7 +31,7 @@ import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATE_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -68,7 +68,7 @@ export const ReceptionList: React.FC<IReceptionListProps> = ({ companyId }) => {
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const [selected, setSelected] = useState<ReceptionView | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   // The row opens at once; the read by id brings the latest validity check.
   const { data: detail } = useReceptionQuery({
     companyId,
@@ -226,7 +226,7 @@ export const ReceptionList: React.FC<IReceptionListProps> = ({ companyId }) => {
             <GatedButton
               variant="primary"
               onClick={() => setIsUploadOpen(true)}
-              {...disabledProps("operator")}
+              {...disabledProps("xhandler.add_reception")}
             >
               Recibir comprobante
             </GatedButton>

@@ -1,17 +1,20 @@
 package io.github.projectopenubl.xhandler.security;
 
+import io.github.projectopenubl.xhandler.models.MembershipProvider;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import jakarta.enterprise.context.ApplicationScoped;
-import io.github.projectopenubl.xhandler.models.MembershipProvider;
 import jakarta.transaction.Transactional;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Opens a domain for the current transaction: checks the caller's role, then sets {@code
+ * Opens a domain for the current transaction: checks the caller's permission, then sets {@code
  * app.domain_id} so row-level security shows only that domain's rows (DESIGN.md §6, §10.8).
  *
- * <p>Call it first in every {@code @Transactional} method that touches domain data. Unknown domains
- * and domains the caller doesn't belong to are both 404, so ids don't leak.
+ * <p>Call it first in every {@code @Transactional} method that touches domain data. The caller's
+ * permissions on a domain come from the roles assigned to them or to their groups on that domain or
+ * globally, as in pulpcore's RBAC. Unknown domains and domains where the caller has no permission
+ * at all are both 404, so ids don't leak; holding some permissions but not the one needed is 403.
  *
  * <p>API paths name a domain by its {@code name} (as in pulpcore); {@link #idOf} resolves it to the
  * id that row-level security and every table use.
@@ -29,7 +32,7 @@ public class DomainAccess {
 
     /**
      * The id of the live domain named {@code name}, through the SECURITY DEFINER {@code
-     * xhandler.domain_id_by_name}: 404 if there is none. Membership is checked by {@link #enter}.
+     * xhandler.domain_id_by_name}: 404 if there is none. Permissions are checked by {@link #enter}.
      */
     @Transactional
     public UUID idOf(String name) {
@@ -39,24 +42,36 @@ public class DomainAccess {
         return membership.getDomainIdByName(name).orElseThrow(ApiException::notFound);
     }
 
-    /** {@link #enter(UUID, Role)} on the domain named {@code name} (a path parameter). */
+    /** {@link #enter(UUID, Permission)} on the domain named {@code name} (a path parameter). */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DomainScope enter(String name, Role minimum) {
-        return enter(idOf(name), minimum);
+    public DomainScope enter(String name, Permission permission) {
+        return enter(idOf(name), permission);
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
-    public DomainScope enter(UUID domainId, Role minimum) {
-        Actor actor = currentActor.get();
-        Role role = roleOf(domainId, actor);
-        if (role == null) {
-            throw ApiException.notFound();
-        }
-        if (!role.allows(minimum)) {
+    public DomainScope enter(UUID domainId, Permission permission) {
+        DomainScope scope = open(domainId);
+        if (!scope.has(permission)) {
             throw ApiException.forbidden();
         }
+        return scope;
+    }
+
+    /**
+     * Opens the domain with whatever permissions the caller holds there (at least one): 404
+     * otherwise. For reads that adapt to the caller, like {@code my_permissions}.
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public DomainScope open(UUID domainId) {
+        Actor actor = currentActor.get();
+        Set<String> permissions = actor.userId() == null
+                ? Set.of()
+                : Permission.domainOnly(membership.getDomainPermissions(domainId, actor.userId()));
+        if (permissions.isEmpty()) {
+            throw ApiException.notFound();
+        }
         setDomain(domainId);
-        return new DomainScope(domainId, actor, role);
+        return new DomainScope(domainId, actor, permissions);
     }
 
     /**
@@ -66,15 +81,7 @@ public class DomainAccess {
     @Transactional(Transactional.TxType.MANDATORY)
     public DomainScope enterAsPlatform(UUID domainId) {
         setDomain(domainId);
-        return new DomainScope(domainId, Actor.PLATFORM, Role.PLATFORM);
-    }
-
-    private Role roleOf(UUID domainId, Actor actor) {
-        String role = membership.getMemberRole(domainId, actor.kind(), actor.subject()).orElse(null);
-        if (role != null) {
-            return Role.fromDb(role);
-        }
-        return null;
+        return DomainScope.platform(domainId, Actor.PLATFORM);
     }
 
     public void setDomain(UUID domainId) {

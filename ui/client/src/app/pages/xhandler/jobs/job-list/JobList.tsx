@@ -37,7 +37,7 @@ import {
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -72,7 +72,7 @@ const jobErrorText = (job: JobView): string | undefined => {
 export const JobList: React.FC = () => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [cancelTarget, setCancelTarget] = useState<JobView | null>(null);
 
   const [pagination, setPagination] = usePersistentState({
@@ -127,9 +127,10 @@ export const JobList: React.FC = () => {
     {
       title: "Cancelar",
       onClick: () => setCancelTarget(job),
-      isAriaDisabled: !can("operator") || !isJobCancelable(job.state),
-      tooltipProps: !can("operator")
-        ? disabledProps("operator").tooltipProps
+      isAriaDisabled:
+        !can("xhandler.cancel_job") || !isJobCancelable(job.state),
+      tooltipProps: !can("xhandler.cancel_job")
+        ? disabledProps("xhandler.cancel_job").tooltipProps
         : !isJobCancelable(job.state)
           ? { content: "Solo se cancela un trabajo en espera o en ejecución." }
           : undefined,

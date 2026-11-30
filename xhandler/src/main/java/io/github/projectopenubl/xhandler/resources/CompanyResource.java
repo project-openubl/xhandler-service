@@ -20,7 +20,7 @@ import io.github.projectopenubl.xhandler.utils.Ids;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.managers.IdempotencyManager;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.persistence.PersistenceException;
@@ -90,8 +90,8 @@ public class CompanyResource {
     public Response create(@PathParam("domain") String domainName, @HeaderParam("Idempotency-Key") String idempotencyKey,
             @Valid CreateCompanyRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        return idempotency.create(domainId, Role.ADMIN, idempotencyKey, idempotency.hash("company", domainId, request), () -> {
-            DomainScope scope = access.enter(domainId, Role.ADMIN);
+        return idempotency.create(domainId, Permission.ADD_COMPANY, idempotencyKey, idempotency.hash("company", domainId, request), () -> {
+            DomainScope scope = access.enter(domainId, Permission.ADD_COMPANY);
             CompanyModel company = companyProvider.newCompany(Ids.newId());
             company.setDomainId(domainId);
             representationToModel.updateCompany(request, company);
@@ -118,7 +118,7 @@ public class CompanyResource {
     public PageRepresentation<CompanyRepresentation> list(
             @PathParam("domain") String domainName, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_COMPANY);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<CompanyModel> companies = companyProvider.getCompanies(from, size);
@@ -131,7 +131,7 @@ public class CompanyResource {
     @Transactional
     public CompanyRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_COMPANY);
         return modelToRepresentation.toRepresentation(companyManager.getCompany(companyId));
     }
 
@@ -141,7 +141,7 @@ public class CompanyResource {
     @Transactional
     public List<SeriesRepresentation> series(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_COMPANY);
         CompanyModel company = companyManager.getCompany(companyId);
         List<SeriesModel> series = seriesProvider.getSeries(company.getId(), company.getSunatEnv());
         return series.stream().map(modelToRepresentation::toRepresentation).toList();
@@ -157,8 +157,8 @@ public class CompanyResource {
     public Response createSeries(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @HeaderParam("Idempotency-Key") String idempotencyKey, @Valid CreateSeriesRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        return idempotency.create(domainId, Role.ADMIN, idempotencyKey, idempotency.hash("series", companyId, request), () -> {
-            DomainScope scope = access.enter(domainId, Role.ADMIN);
+        return idempotency.create(domainId, Permission.CHANGE_COMPANY, idempotencyKey, idempotency.hash("series", companyId, request), () -> {
+            DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
             CompanyModel company = companyManager.getCompany(companyId);
             SeriesModel series = seriesProvider.newSeries(Ids.newId());
             series.setDomainId(domainId);
@@ -197,7 +197,7 @@ public class CompanyResource {
     public SeriesRepresentation updateSeries(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("seriesId") UUID seriesId, @Valid UpdateSeriesRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
         companyManager.getCompany(companyId);
         if (!seriesProvider.seriesExists(companyId, seriesId)) {
             throw ApiException.notFound();

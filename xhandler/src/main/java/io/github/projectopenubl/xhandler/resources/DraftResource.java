@@ -23,7 +23,7 @@ import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -99,7 +99,7 @@ public class DraftResource {
         UUID claim = null;
         if (idempotencyKey != null) {
             // Authorize before touching the idempotency table
-            QuarkusTransaction.requiringNew().run(() -> access.enter(domainId, Role.OPERATOR));
+            QuarkusTransaction.requiringNew().run(() -> access.enter(domainId, Permission.CHANGE_DRAFT));
             IdempotencyManager.Begun begun = idempotency.begin(domainId, idempotencyKey, hash(companyId, input));
             if (begun.replay() != null) {
                 return Response.status(begun.replay().status()).entity(begun.replay().body()).build();
@@ -109,7 +109,7 @@ public class DraftResource {
         UUID owned = claim;
         try {
             DraftRepresentation view = QuarkusTransaction.requiringNew().call(() -> {
-                DomainScope scope = access.enter(domainId, Role.OPERATOR);
+                DomainScope scope = access.enter(domainId, Permission.CHANGE_DRAFT);
                 CompanyModel company = companyProvider.getCompany(companyId).orElse(null);
                 if (company == null || company.getDeletedAt() != null) {
                     throw ApiException.notFound();
@@ -150,7 +150,7 @@ public class DraftResource {
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_DRAFT);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<DocumentDraftModel> page = documentDraftProvider.getDocumentDrafts(companyId, status, start, size);
@@ -163,7 +163,7 @@ public class DraftResource {
     @Operation(operationId = "getDraft")
     public DraftRepresentation get(@PathParam("domain") String domainName, @PathParam("draftId") UUID draftId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_DRAFT);
         return modelToRepresentation.toRepresentation(find(draftId, false));
     }
 
@@ -180,7 +180,7 @@ public class DraftResource {
     public DraftRepresentation update(@PathParam("domain") String domainName, @PathParam("draftId") UUID draftId, @Valid DraftInputRepresentation input) {
         UUID domainId = access.idOf(domainName);
         checkInput(input);
-        DomainScope scope = access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_DRAFT);
         // Row lock, then decide (§10.8 rule 2)
         DocumentDraftModel draft = find(draftId, true);
         checkEditable(draft, input.version());
@@ -200,7 +200,7 @@ public class DraftResource {
     @Operation(operationId = "deleteDraft")
     public Response delete(@PathParam("domain") String domainName, @PathParam("draftId") UUID draftId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_DRAFT);
         DocumentDraftModel draft = find(draftId, true);
         checkEditable(draft, null);
         draft.setDeletedAt(Instant.now());
@@ -232,7 +232,7 @@ public class DraftResource {
         UUID domainId = access.idOf(domainName);
         record Snapshot(UUID companyId, int version, EmitRequestRepresentation request) {}
         Snapshot snapshot = QuarkusTransaction.requiringNew().call(() -> {
-            access.enter(domainId, Role.OPERATOR);
+            access.enter(domainId, Permission.EMIT_DOCUMENT);
             DocumentDraftModel draft = find(draftId, false);
             if (idempotencyKey == null || !"issued".equals(draft.getStatus())) {
                 checkEditable(draft, version);

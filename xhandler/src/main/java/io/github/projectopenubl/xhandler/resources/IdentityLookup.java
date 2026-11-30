@@ -9,7 +9,7 @@ import tools.jackson.databind.node.ObjectNode;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.managers.CredentialManager;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.clients.Egress;
@@ -88,7 +88,7 @@ public class IdentityLookup {
         };
         record Provider(String url, String token, boolean userSupplied) {}
         Object cachedOrProvider = QuarkusTransaction.requiringNew().call(() -> {
-            DomainScope scope = access.enter(domainId, Role.OPERATOR);
+            DomainScope scope = access.enter(domainId, Permission.LOOKUP_IDENTITY);
             CompanyModel company = companyManager.getCompany(companyId);
             // Personal data: every lookup is audited (rate limits per domain belong to the gateway)
             auditor.record(scope, "lookup.identity", "company", companyId, Map.of("tipo", tipo, "numero", numero));
@@ -146,7 +146,7 @@ public class IdentityLookup {
         IdentityRepresentation identity = new IdentityRepresentation(tipo, numero, nombre, first(answer, "direccion", "domicilioFiscal"), first(answer, "estado", "estadoContribuyente"),
                 first(answer, "condicion", "condicionDomicilio"), false);
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enter(domainId, Role.OPERATOR);
+            access.enter(domainId, Permission.LOOKUP_IDENTITY);
             Optional<EntryRepresentation> existing = catalogs.byKey(companyId, "customer", catalogTipo + ":" + numero);
             // Merge: fields the user entered (contact, email...) are kept; only the looked-up ones change
             ObjectNode data = existing.map(e -> (ObjectNode) e.data().deepCopy()).orElseGet(json::createObjectNode);
