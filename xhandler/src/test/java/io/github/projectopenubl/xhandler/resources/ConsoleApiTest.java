@@ -21,7 +21,6 @@ import io.quarkus.test.junit.QuarkusTest;
 import io.quarkus.test.keycloak.client.KeycloakTestClient;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
-import java.io.ByteArrayOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HashMap;
@@ -54,21 +53,10 @@ class ConsoleApiTest {
         EngineStub.reset();
     }
 
-    /** A new partner with alice as its admin. */
-    static UUID newPartner() {
-        String partner = as("olga").body(Map.of("name", "Partner " + UUID.randomUUID())).post("/api/admin/v1/partners")
-                .then().statusCode(200).extract().path("id");
-        as("olga").body(Map.of("kind", "user", "subject", subject("alice"), "role", "admin"))
-                .put("/api/admin/v1/partners/" + partner + "/members").then().statusCode(200);
-        return UUID.fromString(partner);
-    }
-
-    /** A fresh tenant owned by alice, created through a partner. */
+    /** A fresh tenant owned by alice. */
     static UUID newTenant() {
-        UUID partner = newPartner();
-        return UUID.fromString(as("alice").body(Map.of("name", "Consola " + UUID.randomUUID(), "owner_kind", "user",
-                        "owner_subject", subject("alice")))
-                .post("/api/v1/partners/" + partner + "/tenants").then().statusCode(201).extract().path("id"));
+        return UUID.fromString(as("alice").body(Map.of("name", "Consola " + UUID.randomUUID())).post("/api/v1/tenants")
+                .then().statusCode(201).extract().path("id"));
     }
 
     static String subject(String user) {
@@ -196,38 +184,6 @@ class ConsoleApiTest {
                 .put(base + "/settings").then().statusCode(200).body("email_subject", equalTo("Su comprobante {serie_numero}"));
         as("alice").get(base).then().body("email_subject", equalTo("Su comprobante {serie_numero}"))
                 .body("email_body", equalTo("Gracias por su compra."));
-    }
-
-    @Test
-    void partners_read_their_branding_and_upload_a_logo() throws Exception {
-        UUID partner = newPartner();
-        String base = "/api/v1/partners/" + partner;
-        as("alice").get(base + "/branding").then().statusCode(200).body("partner_id", equalTo(partner.toString()))
-                .body("has_logo", equalTo(false)).body("branding.color", nullValue());
-        as("alice").body(Map.of("color", "#aa0000", "footer", "Por Partner", "sender_name", "Partner"))
-                .put(base + "/branding").then().statusCode(200).body("branding.color", equalTo("#aa0000"));
-        as("alice").get(base + "/branding").then().body("branding.footer", equalTo("Por Partner"))
-                .body("branding.sender_name", equalTo("Partner"));
-
-        String token = new KeycloakTestClient().getAccessToken("alice");
-        given().auth().oauth2(token).contentType("image/png").body(png()).put(base + "/logo").then().statusCode(200)
-                .body("has_logo", equalTo(true)).body("branding.color", equalTo("#aa0000"));
-        given().auth().oauth2(token).contentType("image/png").body("no es una imagen".getBytes(StandardCharsets.UTF_8))
-                .put(base + "/logo").then().statusCode(422);
-        as("alice").delete(base + "/logo").then().statusCode(204);
-        as("alice").get(base + "/branding").then().body("has_logo", equalTo(false));
-
-        // Other people see nothing
-        as("bob").get(base + "/branding").then().statusCode(404);
-        given().auth().oauth2(new KeycloakTestClient().getAccessToken("bob")).contentType("image/png").body(png())
-                .put(base + "/logo").then().statusCode(404);
-    }
-
-    static byte[] png() throws Exception {
-        var image = new java.awt.image.BufferedImage(4, 4, java.awt.image.BufferedImage.TYPE_INT_RGB);
-        var out = new ByteArrayOutputStream();
-        javax.imageio.ImageIO.write(image, "png", out);
-        return out.toByteArray();
     }
 
     @Test

@@ -29,16 +29,6 @@ public class JpaMembershipProvider implements MembershipProvider {
     }
 
     @Override
-    public Optional<String> getPartnerRole(UUID tenantId, String kind, String subject) {
-        Object role = em.createNativeQuery("SELECT xhandler.partner_role(:tenant, :kind, :subject)")
-                .setParameter("tenant", tenantId)
-                .setParameter("kind", kind)
-                .setParameter("subject", subject)
-                .getSingleResult();
-        return Optional.ofNullable(role).map(Object::toString);
-    }
-
-    @Override
     public void setTenant(UUID tenantId) {
         em.createNativeQuery("SELECT set_config('app.tenant_id', :tenant, true)")
                 .setParameter("tenant", tenantId.toString())

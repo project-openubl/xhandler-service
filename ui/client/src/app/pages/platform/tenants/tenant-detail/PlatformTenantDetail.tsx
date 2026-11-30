@@ -1,7 +1,6 @@
 import type React from "react";
 import { useState } from "react";
 
-import { Link } from "@tanstack/react-router";
 import dayjs from "dayjs";
 
 import {
@@ -159,20 +158,6 @@ const PlatformTenantDetailContent: React.FC<IPlatformTenantDetailProps> = ({
   const fields: { label: string; value: React.ReactNode }[] = [
     { label: "Identificador", value: <code>{tenant.id}</code> },
     { label: "Estado", value: tenantStatusLabel(tenant.status) },
-    {
-      label: "Socio",
-      value:
-        tenant.partner_id && tenant.partner_name ? (
-          <Link
-            to="/plataforma/socios/$partnerId"
-            params={{ partnerId: tenant.partner_id }}
-          >
-            {tenant.partner_name}
-          </Link>
-        ) : (
-          "Ninguno"
-        ),
-    },
     {
       label: "Empresas",
       value: (tenant.companies ?? 0).toLocaleString("es-PE"),

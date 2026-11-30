@@ -99,8 +99,6 @@ class OpenApiTest {
         JsonNode createTenant = operation("createTenant").get("responses");
         assertEquals("#/components/schemas/TenantView", createTenant.at("/201/content/application~1json/schema/$ref").asString());
         assertFalse(createTenant.has("200"), "createTenant: " + createTenant);
-        // An untyped Map replaced by a record, with the wire's snake_case names
-        assertEquals(Set.of("id", "name", "partner_id"), names(spec.at("/components/schemas/PartnerTenant/properties")));
         // 202 plus the job's body
         JsonNode createReport = operation("createReport").get("responses");
         assertEquals("#/components/schemas/ReportView", createReport.at("/202/content/application~1json/schema/$ref").asString());
@@ -133,8 +131,6 @@ class OpenApiTest {
     @Test
     void former_untyped_maps_are_records_with_the_same_names() {
         Map<String, String> expected = Map.ofEntries(
-                Map.entry("getPartnerBranding", "PartnerBrandingView"),
-                Map.entry("setPartnerBranding", "PartnerBrandingView"),
                 Map.entry("revokePseAuthorization", "RevokedView"),
                 Map.entry("getNotificationSettings", "NotificationSettings"),
                 Map.entry("updateNotificationSettings", "NotificationSettings"),

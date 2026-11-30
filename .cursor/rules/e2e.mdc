@@ -51,8 +51,8 @@ Put each scenario in the **cheapest layer that can prove it**:
 
 - The stack is real and shared: tests create what they need through the UI or the API and never
   depend on fixed ids. `auth.setup.ts` (`ensureFixtures`) prepares an organization, a company on
-  the SUNAT fake with an issued document and a reception, a webhook and a partner, so the specs
-  run on a fresh stack; specs read what it guarantees instead of skipping without it. Other data
+  the SUNAT fake with an issued document and a reception, and a webhook, so the specs run on a
+  fresh stack; specs read what it guarantees instead of skipping without it. Other data
   the stack may lack (a padrón version) makes the test `test.skip(condition, "reason")`, never
   fail.
 - Nothing triggers an expensive external job by default: creating a padrón version (a real SUNAT

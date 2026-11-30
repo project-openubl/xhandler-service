@@ -121,7 +121,7 @@ public class TenantResource {
         return modelToRepresentation.toRepresentation(tenant);
     }
 
-    /** Renames the tenant (its organization name in the console, emails and partner reports). */
+    /** Renames the tenant (its organization name in the console and emails). */
     @Operation(operationId = "updateTenant")
     @PUT
     @Path("/{tenantId}")

@@ -1,1 +1,0 @@
-export { PartnerLogoModal } from "./PartnerLogoModal";

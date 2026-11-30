@@ -53,7 +53,7 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 - The admin API (`/api/admin/v1`, `client/openapi/xhandler-admin.json`) is called only through
   `@app/client/xhandler-admin`, from `queries/xhandler-admin/` and `pages/platform/`
   ([ADR 0012](../../../docs/adr/0012-platform-console-admin-api.md)). Its operations start with
-  `admin`; it has no tenant from the URL hook: the tenant or partner is an explicit argument.
+  `admin`; it has no tenant from the URL hook: the tenant is an explicit argument.
 - Only `platform-admin` may call it: show the Plataforma section and its pages through
   `usePlatformRoles().has("platform-admin")` (display only; the server decides and audits).
 - Wide or destructive actions confirm, naming what they affect; one-time passwords are shown

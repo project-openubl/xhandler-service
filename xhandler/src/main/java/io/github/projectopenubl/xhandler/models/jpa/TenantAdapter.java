@@ -34,16 +34,6 @@ public class TenantAdapter implements TenantModel, JpaModel<TenantEntity> {
     }
 
     @Override
-    public UUID getPartnerId() {
-        return entity.getPartnerId();
-    }
-
-    @Override
-    public void setPartnerId(UUID partnerId) {
-        entity.setPartnerId(partnerId);
-    }
-
-    @Override
     public String getName() {
         return entity.getName();
     }

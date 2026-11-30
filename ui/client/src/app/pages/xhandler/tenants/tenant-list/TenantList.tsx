@@ -23,7 +23,7 @@ import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { CreateTenantModal } from "./components/CreateTenantModal";
 
 /**
- * The organizations (tenants) the user belongs to, the top of partner → tenant → company
+ * The organizations (tenants) the user belongs to, the top of tenant → company
  * (ADR 0002). The API answers every membership at once, so the table doesn't page. Anyone can
  * create their own free organization from here (ADR 0011).
  */

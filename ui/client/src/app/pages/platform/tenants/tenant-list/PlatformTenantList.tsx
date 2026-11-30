@@ -64,9 +64,8 @@ const PlatformTenantListContent: React.FC = () => {
   const tenants = data?.items ?? [];
 
   const columns: DataViewTh[] = [
-    { cell: "Organización", props: { width: 45 } },
+    { cell: "Organización", props: { width: 60 } },
     { cell: "Estado", props: { width: 15 } },
-    { cell: "Socio", props: { width: 15 } },
     { cell: "Empresas", props: { width: 10 } },
     { cell: "Creada", props: { width: 15 } },
   ];
@@ -98,19 +97,6 @@ const PlatformTenantListContent: React.FC = () => {
             ) : null}
           </LabelGroup>
         ),
-      },
-      {
-        cell:
-          tenant.partner_id && tenant.partner_name ? (
-            <Link
-              to="/plataforma/socios/$partnerId"
-              params={{ partnerId: tenant.partner_id }}
-            >
-              {tenant.partner_name}
-            </Link>
-          ) : (
-            "-"
-          ),
       },
       { cell: String(tenant.companies ?? 0) },
       {
@@ -158,8 +144,8 @@ const PlatformTenantListContent: React.FC = () => {
           Organizaciones de la plataforma
         </Content>
         <Content component={ContentVariants.p}>
-          Todas las organizaciones, con su estado y su socio. Desde aquí no se
-          ven sus comprobantes.
+          Todas las organizaciones, con su estado. Desde aquí no se ven sus
+          comprobantes.
         </Content>
       </PageSection>
       <PageSection>
