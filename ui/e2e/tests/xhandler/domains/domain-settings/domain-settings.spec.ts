@@ -32,7 +32,9 @@ test("renames a domain and follows it to its new address", async ({
     .getByRole("textbox", { name: "Nombre", exact: true })
     .fill(original);
   await dialog.getByRole("button", { name: "Crear" }).click();
-  await expect(page).toHaveURL(new RegExp(`/dominios/${original}/empresas`));
+  await expect(
+    page.getByRole("link", { name: original, exact: true }),
+  ).toBeVisible();
 
   await page.goto(`/dominios/${original}/configuracion`);
   const name = page.getByRole("textbox", { name: "Nombre", exact: true });
@@ -79,7 +81,7 @@ test("deletes an empty domain, which then lists no more", async ({
   const dialog = page.getByRole("dialog", { name: "Nuevo dominio" });
   await dialog.getByRole("textbox", { name: "Nombre", exact: true }).fill(name);
   await dialog.getByRole("button", { name: "Crear" }).click();
-  await expect(page).toHaveURL(new RegExp(`/dominios/${name}/empresas`));
+  await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
 
   await page.goto(`/dominios/${name}/configuracion`);
   await page.getByRole("button", { name: "Eliminar dominio" }).click();

@@ -3,7 +3,6 @@ import { useId } from "react";
 import { useForm } from "react-hook-form";
 
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useNavigate } from "@tanstack/react-router";
 
 import {
   Button,
@@ -53,7 +52,6 @@ interface ICreateDomainFormProps {
 
 const CreateDomainForm: React.FC<ICreateDomainFormProps> = ({ onClose }) => {
   const formId = useId();
-  const navigate = useNavigate();
   const { addNotification } = useNotifications();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
 
@@ -69,13 +67,8 @@ const CreateDomainForm: React.FC<ICreateDomainFormProps> = ({ onClose }) => {
         variant: "success",
         title: `Se creó el dominio ${domain.name ?? ""}`.trim(),
       });
+      // Stays on the list, as Pulp's: the new row shows there (ADR 0011)
       onClose();
-      if (domain.name) {
-        void navigate({
-          to: "/dominios/$domain",
-          params: { domain: domain.name },
-        });
-      }
     },
     onError: (error) => {
       const message = getMutationErrorMessage({

@@ -43,9 +43,11 @@ test("creates a domain and opens it by its name", async ({
     .fill("Dominio de prueba E2E");
   await dialog.getByRole("button", { name: "Crear" }).click();
 
-  await expect(page).toHaveURL(new RegExp(`/dominios/${domain}/empresas`));
+  // Stays on the list, as Pulp's, with the new row in it
+  await expect(page.getByText(`Se creó el dominio ${domain}`)).toBeVisible();
+  await expect(page).toHaveURL(/\/dominios$/);
   await expect(
-    page.getByRole("heading", { name: "Empresas", level: 1 }),
+    page.getByRole("link", { name: domain, exact: true }),
   ).toBeVisible();
 });
 

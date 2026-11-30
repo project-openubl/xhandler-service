@@ -23,7 +23,8 @@ a platform admin included, has no way into the domain console.
       letters, digits, `-` and `_`, up to 50 characters; the helper says it appears in the
       address) and an optional **description**, and says it makes the user its owner (`xhandler.domain_owner`) and that
       its companies start on the test environment.
-- [ ] A created domain opens at its address (`/dominios/<name>`), on its companies.
+- [ ] Creating keeps the user on **Dominios**, as Pulp does: the dialog closes, a toast names the
+      domain and its row shows in the list.
 - [ ] The UI doesn't guess whether the user may create one: the API's refusal (email not
       verified, or a limit set outside the service) is shown in the form (ADR 0006); a name
       already taken (`name_taken`) is shown on the name field.
