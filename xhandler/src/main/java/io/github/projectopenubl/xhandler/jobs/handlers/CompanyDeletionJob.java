@@ -10,7 +10,7 @@ import java.util.UUID;
 /**
  * Deletes one company for good with its data (pulpcore's repository delete task): enqueued by
  * {@code DELETE …/companies/{id}} in the company's domain, with the company as its exclusive
- * resource; {@code deletions.recover} enqueues it again if it failed.
+ * resource; {@code operations.recover} enqueues it again if it failed.
  */
 @ApplicationScoped
 public class CompanyDeletionJob implements JobHandler {

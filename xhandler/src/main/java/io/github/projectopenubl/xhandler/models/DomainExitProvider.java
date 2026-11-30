@@ -57,6 +57,9 @@ public interface DomainExitProvider {
     /** Deletions to enqueue again ({@code pending_deletions}), across domains. */
     List<PendingDeletion> getPendingDeletions();
 
+    /** Domains with a storage migration whose job is gone ({@code pending_migrations}), across domains. */
+    List<UUID> getPendingMigrations();
+
     /** The domain is to be deleted: status deleting (a job deletes it). */
     void markForDeletion(UUID domainId);
 

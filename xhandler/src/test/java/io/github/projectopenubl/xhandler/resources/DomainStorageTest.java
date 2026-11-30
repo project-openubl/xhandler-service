@@ -10,6 +10,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.projectopenubl.xhandler.Api;
 import io.github.projectopenubl.xhandler.files.FakeS3;
+import io.github.projectopenubl.xhandler.jobs.JobContext;
+import io.github.projectopenubl.xhandler.jobs.handlers.RecoveryJob;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.persistence.EntityManager;
+import java.time.Duration;
+import tools.jackson.databind.json.JsonMapper;
+import static org.awaitility.Awaitility.await;
+
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.xml.EngineStub;
 import io.quarkus.test.common.QuarkusTestResource;
@@ -37,6 +45,12 @@ class DomainStorageTest {
 
     @Inject
     FileStore files;
+
+    @Inject
+    RecoveryJob recovery;
+
+    @Inject
+    EntityManager em;
 
     FakeS3 s3;
 
@@ -143,6 +157,24 @@ class DomainStorageTest {
         assertTrue(xml.contains("<Invoice>"), "served from the installation's storage: " + xml);
         String key = files.list(prefix).getFirst();
         assertTrue(new String(files.get(key), StandardCharsets.UTF_8).length() > 0);
+    }
+
+    @Test
+    void a_migration_whose_job_is_gone_is_resumed_by_the_recovery_job() {
+        String name = randomDomainName();
+        UUID domain = createWithBucket(name, "tenant-a");
+        // A pending migration back to the installation's storage whose job failed: only its target slot is left
+        QuarkusTransaction.requiringNew().run(() -> {
+            em.createNativeQuery("SELECT set_config('app.domain_id', :t, true)").setParameter("t", domain.toString()).getSingleResult();
+            em.createNativeStatement("INSERT INTO xhandler.domain_storage (domain_id, slot, storage_class) VALUES (:t, 'target', 'default')")
+                    .setParameter("t", domain).execute();
+        });
+        as("alice").get("/api/v1/domains/" + name).then().body("status", equalTo("migrating"));
+
+        recovery.run(new JobContext(UUID.randomUUID(), null, RecoveryJob.NAME, 1, new JsonMapper().createObjectNode(), null, () -> false));
+
+        await().atMost(Duration.ofSeconds(30)).until(() -> "active".equals(as("alice").get("/api/v1/domains/" + name).then().extract().path("status")));
+        as("alice").get("/api/v1/domains/" + name).then().body("storage_class", equalTo("default"));
     }
 
     @Test

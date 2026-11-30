@@ -12,22 +12,24 @@ import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
- * Hourly: enqueues again the deletions whose job is gone (it failed, or the pod died before it
- * ran): every domain still {@code deleting} and every company still marked deleted.
+ * Hourly: enqueues again the operations whose job is gone (it failed, or the pod died before it
+ * ran): every domain still {@code deleting}, every company still marked deleted, and every
+ * storage migration still pending (a domain with a target storage).
  */
 @ApplicationScoped
-public class DeletionRecoveryJob implements JobHandler {
+public class RecoveryJob implements JobHandler {
 
-    public static final String NAME = "deletions.recover";
+    public static final String NAME = "operations.recover";
 
     private final DomainExitProvider exits;
     private final JobStore jobStore;
     private final Jobs jobs;
     private final DomainAccess access;
 
-    public DeletionRecoveryJob(DomainExitProvider exits, JobStore jobStore, Jobs jobs, DomainAccess access) {
+    public RecoveryJob(DomainExitProvider exits, JobStore jobStore, Jobs jobs, DomainAccess access) {
         this.exits = exits;
         this.jobStore = jobStore;
         this.jobs = jobs;
@@ -54,6 +56,15 @@ public class DeletionRecoveryJob implements JobHandler {
                 }
             });
         }
-        return Map.of("enqueued", pending.size());
+        // A storage migration whose job failed: the domain keeps routing new files to the target
+        List<UUID> migrations = QuarkusTransaction.requiringNew().call(exits::getPendingMigrations);
+        for (UUID domainId : migrations) {
+            QuarkusTransaction.requiringNew().run(() -> {
+                access.enterAsPlatform(domainId);
+                jobs.enqueue(DomainScope.platform(domainId, Actor.PLATFORM), DomainMigrateJob.NAME, 3, Map.of(),
+                        List.of("domain:" + domainId), null);
+            });
+        }
+        return Map.of("enqueued", pending.size(), "migrations", migrations.size());
     }
 }

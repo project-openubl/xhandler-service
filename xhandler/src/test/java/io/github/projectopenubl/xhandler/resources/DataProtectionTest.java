@@ -49,7 +49,7 @@ class DataProtectionTest {
     EntityManager em;
 
     @Inject
-    io.github.projectopenubl.xhandler.jobs.handlers.DeletionRecoveryJob recovery;
+    io.github.projectopenubl.xhandler.jobs.handlers.RecoveryJob recovery;
 
     @Inject
     io.github.projectopenubl.xhandler.files.FileStore files;
@@ -174,7 +174,7 @@ class DataProtectionTest {
         UUID company = companies.verified(kept, "fake");
         sql("UPDATE xhandler.company SET deleted_at = now(), active = false WHERE id = :c AND domain_id = :t", Map.of("t", kept, "c", company));
 
-        recovery.run(new io.github.projectopenubl.xhandler.jobs.JobContext(UUID.randomUUID(), null, "deletions.recover", 1,
+        recovery.run(new io.github.projectopenubl.xhandler.jobs.JobContext(UUID.randomUUID(), null, "operations.recover", 1,
                 new tools.jackson.databind.json.JsonMapper().createObjectNode(), null, () -> false));
 
         await().atMost(Duration.ofSeconds(30)).until(() -> count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain) == 0

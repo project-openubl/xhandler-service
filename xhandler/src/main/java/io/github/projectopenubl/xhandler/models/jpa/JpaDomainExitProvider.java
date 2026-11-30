@@ -101,6 +101,12 @@ public class JpaDomainExitProvider implements DomainExitProvider {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public List<UUID> getPendingMigrations() {
+        return em.createNativeQuery("SELECT domain_id FROM xhandler.pending_migrations()").getResultList();
+    }
+
+    @Override
     public void markForDeletion(UUID domainId) {
         em.createNativeStatement("""
                         UPDATE xhandler.domain SET status = 'deleting', updated_at = now()
