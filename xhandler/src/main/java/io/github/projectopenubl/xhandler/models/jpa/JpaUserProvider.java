@@ -1,0 +1,128 @@
+package io.github.projectopenubl.xhandler.models.jpa;
+
+import io.github.projectopenubl.xhandler.models.GroupModel;
+import io.github.projectopenubl.xhandler.models.UserModel;
+import io.github.projectopenubl.xhandler.models.UserProvider;
+import io.github.projectopenubl.xhandler.utils.Times;
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.persistence.EntityManager;
+import jakarta.transaction.Transactional;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+@ApplicationScoped
+@Transactional(Transactional.TxType.MANDATORY)
+public class JpaUserProvider implements UserProvider {
+
+    static final String COLUMNS = "u.id, u.kind, u.subject, u.username, u.email, u.first_name, u.last_name, u.is_active, u.date_joined, u.last_login";
+
+    private final EntityManager em;
+
+    public JpaUserProvider(EntityManager em) {
+        this.em = em;
+    }
+
+    @Override
+    public Optional<UserModel> getUserBySubject(String kind, String subject) {
+        return one(em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u WHERE u.kind = :k AND u.subject = :s")
+                .setParameter("k", kind).setParameter("s", subject).getResultList());
+    }
+
+    @Override
+    public UserModel upsertUser(UUID newId, UserClaims claims) {
+        em.createNativeStatement("""
+                        UPDATE xhandler.app_user SET username = username || '~' || left(CAST(id AS text), 8)
+                        WHERE username = :u AND NOT (kind = :k AND subject = :s)""")
+                .setParameter("u", claims.username()).setParameter("k", claims.kind()).setParameter("s", claims.subject())
+                .execute();
+        return one(em.createNativeQuery("""
+                        INSERT INTO xhandler.app_user AS u (id, kind, subject, username, email, first_name, last_name, last_login)
+                        VALUES (:id, :k, :s, :u, :email, :first, :last, now())
+                        ON CONFLICT (kind, subject) DO UPDATE SET username = EXCLUDED.username, email = EXCLUDED.email,
+                            first_name = EXCLUDED.first_name, last_name = EXCLUDED.last_name, last_login = now()
+                        RETURNING\s""" + COLUMNS)
+                .setParameter("id", newId).setParameter("k", claims.kind()).setParameter("s", claims.subject())
+                .setParameter("u", claims.username()).setParameter("email", claims.email())
+                .setParameter("first", claims.firstName()).setParameter("last", claims.lastName())
+                .getResultList()).orElseThrow();
+    }
+
+    @Override
+    public Optional<UserModel> getUser(UUID id) {
+        return one(em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u WHERE u.id = :id")
+                .setParameter("id", id).getResultList());
+    }
+
+    @Override
+    public Optional<UserModel> getUserByUsername(String username) {
+        return one(em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u WHERE u.username = :u")
+                .setParameter("u", username).getResultList());
+    }
+
+    @Override
+    public List<UserModel> getUsers(String username, String email, Boolean active, int offset, int limit) {
+        return all(em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u"
+                        + " WHERE (CAST(:u AS text) IS NULL OR u.username ILIKE '%' || CAST(:u AS text) || '%')"
+                        + " AND (CAST(:e AS text) IS NULL OR lower(u.email) = lower(CAST(:e AS text)))"
+                        + " AND (CAST(:a AS boolean) IS NULL OR u.is_active = CAST(:a AS boolean))"
+                        + " ORDER BY u.username LIMIT :limit OFFSET :offset")
+                .setParameter("u", blankToNull(username)).setParameter("e", blankToNull(email)).setParameter("a", active)
+                .setParameter("limit", limit).setParameter("offset", offset)
+                .getResultList());
+    }
+
+    @Override
+    public void setActive(UUID id, boolean active) {
+        em.createNativeStatement("UPDATE xhandler.app_user SET is_active = :a WHERE id = :id")
+                .setParameter("a", active).setParameter("id", id).execute();
+    }
+
+    @Override
+    public List<UserModel> getUsersExact(String q) {
+        return all(em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u"
+                        + " WHERE u.username = :q OR lower(u.email) = lower(:q) ORDER BY u.username LIMIT 20")
+                .setParameter("q", q).getResultList());
+    }
+
+    @Override
+    public Map<UUID, List<GroupModel>> getGroupsOfUsers(Collection<UUID> userIds) {
+        Map<UUID, List<GroupModel>> groups = new LinkedHashMap<>();
+        if (userIds.isEmpty()) {
+            return groups;
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery("""
+                        SELECT gu.user_id, g.id, g.name, g.created_at FROM xhandler.group_user gu
+                        JOIN xhandler.app_group g ON g.id = gu.group_id
+                        WHERE gu.user_id IN (:ids) ORDER BY g.name""")
+                .setParameter("ids", userIds).getResultList();
+        for (Object[] r : rows) {
+            groups.computeIfAbsent((UUID) r[0], k -> new ArrayList<>()).add(new GroupModel((UUID) r[1], (String) r[2], Times.toInstant(r[3])));
+        }
+        return groups;
+    }
+
+    static String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.strip();
+    }
+
+    static UserModel row(Object[] r) {
+        return new UserModel((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4], (String) r[5], (String) r[6],
+                Boolean.TRUE.equals(r[7]), Times.toInstant(r[8]), Times.toInstant(r[9]));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Optional<UserModel> one(List<?> rows) {
+        return ((List<Object[]>) rows).stream().findFirst().map(JpaUserProvider::row);
+    }
+
+    @SuppressWarnings("unchecked")
+    static List<UserModel> all(List<?> rows) {
+        return ((List<Object[]>) rows).stream().map(JpaUserProvider::row).toList();
+    }
+}

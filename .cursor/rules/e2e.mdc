@@ -15,7 +15,7 @@ it).
 Put each scenario in the **cheapest layer that can prove it**:
 
 - **Component (Vitest)** — client-only behaviour with data mocked (labels, validation,
-  permission **gating** via `useSearchpePermissions` / `useDomainRole`).
+  permission **gating** via `useSearchpePermissions` / `useDomainPermissions` / `useGlobalPermissions`).
 - **E2E (`chromium`)** — the real UI against the real backends; **one representative journey
   per surface**. Role **enforcement** belongs to the backends' own tests.
 
@@ -26,6 +26,13 @@ Put each scenario in the **cheapest layer that can prove it**:
   `xhandler/companies/company-detail/company-detail.spec.ts`. A test driving both list and
   detail goes in the `*-list` spec.
 - Cross-area specs (`navigation.spec.ts`) and `auth.setup.ts` sit at the `tests/` root.
+- **Scenario specs** (imported from pulp-ui-2): `e2e/specs/*.md` (README there) describe a
+  surface's scenarios, each `### <ID> <label>` with a `Summary:`; they are the source of truth.
+  The test of a scenario carries its ID as a tag (`@USR-LIST-01`), its summary as title and the
+  scenario as a generated JSDoc block: write the test titled `"<ID> …"`, then run
+  `npm run spec:links:fix -w e2e`; `npm run spec:links -w e2e` (CI) fails on a scenario without a
+  test, a tag without a scenario, or a stale block. A new spec file is added to `SPEC_FILES` in
+  `e2e/scripts/spec-links.mjs`.
 - Public pages (`tests/public/**`) run in the `public` project, with **no** session: they prove
   no login is asked ([ADR 0003](../../../docs/adr/0003-public-and-authenticated-routes.md)).
 - Shared infra lives in **`e2e/support/`**: `fixtures.ts`, `pom/`, `helpers/`. A spec imports
@@ -74,3 +81,5 @@ Pass/fail rubric for `/eval`. Check changed files under `e2e/`.
       `waitForTimeout`.
 - [ ] Missing stack data or an absent searchpe skips with a reason; no fixed ids; no SUNAT
       production.
+- [ ] Tests of a scenario file are tagged with its IDs and `npm run spec:links -w e2e` passes;
+      a changed scenario changes its `specs/*.md` first.

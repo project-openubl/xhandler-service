@@ -16,7 +16,6 @@ import { DataView, DataViewTable } from "@patternfly/react-data-view";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { TableEmptyState } from "@app/components/TableEmptyState";
-import { DOMAIN_ROLE_LABELS, type DomainRole } from "@app/hooks/useDomainRole";
 import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 
@@ -24,7 +23,7 @@ import { CreateDomainModal } from "./components/CreateDomainModal";
 
 /**
  * The domains the user belongs to, the top of domain → company (ADR 0002). The API answers
- * every membership at once (unpaged), so the table doesn't page. Anyone can create their own
+ * every domain at once (unpaged), so the table doesn't page. Anyone can create their own
  * domain from here (ADR 0011).
  */
 export const DomainList: React.FC = () => {
@@ -34,7 +33,7 @@ export const DomainList: React.FC = () => {
   const columns: DataViewTh[] = [
     { cell: "Dominio", props: { width: 30 } },
     { cell: "Descripción", props: { width: 50 } },
-    { cell: "Mi rol", props: { width: 20 } },
+    { cell: "Mis permisos", props: { width: 20 } },
   ];
 
   const rows = (data ?? []).map((domain) => ({
@@ -58,7 +57,7 @@ export const DomainList: React.FC = () => {
         props: { modifier: "truncate" as const },
       },
       {
-        cell: DOMAIN_ROLE_LABELS[domain.role as DomainRole] ?? domain.role,
+        cell: String(domain.permissions?.length ?? 0),
       },
     ],
   }));
@@ -71,7 +70,7 @@ export const DomainList: React.FC = () => {
     emptyState: (
       <TableEmptyState
         title="Aún no perteneces a ningún dominio"
-        body="Crea un dominio o pide a un administrador de un dominio que te invite."
+        body="Crea un dominio o pide a un administrador de un dominio que te asigne un rol en él."
       />
     ),
   });
@@ -87,7 +86,8 @@ export const DomainList: React.FC = () => {
           <FlexItem>
             <Content component={ContentVariants.h1}>Dominios</Content>
             <Content component={ContentVariants.p}>
-              Los dominios a los que perteneces y tu rol en cada uno.
+              Los dominios en los que tienes un rol y cuántos permisos te da
+              cada uno.
             </Content>
           </FlexItem>
           <FlexItem>

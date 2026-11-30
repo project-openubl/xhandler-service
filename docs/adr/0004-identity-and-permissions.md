@@ -1,6 +1,6 @@
 ---
 name: identity-and-permissions
-description: Users live only in Keycloak (OIDC, one realm); searchpe's basic-auth user management is dropped; actions the user can't run are disabled with a tooltip, from searchpe's whoami permissions and the user's role in each xhandler domain.
+description: Identities live only in Keycloak (OIDC, one realm); searchpe's basic-auth user management is dropped; xhandler's roles and groups are managed in the UI (ADR 0017); actions the user can't run are disabled with a tooltip, from searchpe's whoami permissions and xhandler's permissions per domain and global.
 status: Accepted
 ---
 
@@ -11,20 +11,26 @@ status: Accepted
 Both backends trust one Keycloak realm. searchpe's old UI also managed its own basic-auth users
 (a Users page: create, edit, delete, passwords) and a profile form that renamed them; with OIDC
 those users and forms have no meaning. Permissions differ per backend: searchpe grants `search`,
-`version:write` and `admin:app` (realm roles, reported by `whoami`); xhandler grants a role per
-domain membership (owner, admin, operator, viewer).
+`version:write` and `admin:app` (realm roles, reported by `whoami`); xhandler follows pulpcore's
+RBAC: roles (sets of `xhandler.*` permissions) are assigned to users and groups, on one domain or
+globally, and each domain answers the caller's permissions there (DESIGN.md §6).
 
 ## Rules
 
 - [ ] Login and logout are Keycloak's (OIDC authorization code with PKCE); the UI has no login
       form and stores no password.
-- [ ] There is no user management in the UI: searchpe's Users page is gone, and name, email,
-      password and two-factor settings change in Keycloak's account console, linked from
-      **Mi perfil**.
-- [ ] **Mi perfil** shows who the user is, their searchpe permissions and their domains with
-      their role.
-- [ ] Buttons and menu actions the user can't run stay visible, disabled, with a tooltip naming
-      the permission or role they need. Small inline controls may be omitted instead.
+- [ ] Identities are never created, edited or deleted in the UI: searchpe's Users page is gone,
+      and name, email, password and two-factor settings change in Keycloak's account console,
+      linked from **Mi perfil**. xhandler's users appear at their first sign-in; the UI only
+      activates them, groups them and gives them roles (**Administración**, ADR 0017).
+- [ ] **Mi perfil** shows who the user is, their searchpe permissions and their domains.
+- [ ] An xhandler action is gated by the permission its endpoint requires: domain actions by the
+      domain's `permissions` (from the domains list), identity and access actions by the global
+      ones of `GET /me` (a platform admin holds them all). The UI never infers access from a
+      role's name.
+- [ ] Buttons and menu actions the user can't run stay visible, disabled, with the tooltip
+      "No tienes permiso para …" naming the action (for searchpe, the permission they need).
+      Small inline controls may be omitted instead.
 - [ ] Until permissions load, or when they can't be read, nothing is disabled; the server still
       enforces every call. A searchpe running with authorization off allows everything.
 - [ ] A page the user may not use at all shows an unauthorized state in place of its content.

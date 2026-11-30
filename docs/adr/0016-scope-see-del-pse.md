@@ -21,7 +21,8 @@ audit records are log lines, as Pulp does with its access log (DESIGN.md §16).
 
 - [ ] The UI offers only SUNAT document work (companies, documents, drafts, receptions, SIRE,
       conformity, reports, catalogs, delivery, webhooks), the domain's own administration
-      (members, settings, email, notifications, exports) and the platform console for
+      (who holds which role on it, settings, email, notifications, exports), identity and access
+      administration (users, groups and roles, ADR 0017) and the platform console for
       `platform-admin` users (ADR 0012).
 - [ ] No screen offers an OSE route or role, plans or usage limits, data-subject requests
       (Datos personales), support sessions (Soporte, Acceso de soporte) or an audit log

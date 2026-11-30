@@ -27,7 +27,7 @@ import io.github.projectopenubl.xhandler.xml.EngineModels;
 import io.github.projectopenubl.xhandler.keys.SignatureLog;
 import io.github.projectopenubl.xhandler.keys.SigningService;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -180,7 +180,7 @@ public class EmitManager {
             if (platform) {
                 access.enterAsPlatform(domainId);
             } else {
-                access.enter(domainId, Role.OPERATOR);
+                access.enter(domainId, Permission.EMIT_DOCUMENT);
             }
         });
         UUID claim = null;
@@ -273,7 +273,7 @@ public class EmitManager {
     private JsonNode emitInTransaction(UUID domainId, UUID companyId, UUID documentId, String idempotencyKey, UUID claim,
             EmitRequestRepresentation request, String correlationId, boolean platform, Long numeroDado, String origin,
             DraftIssue draft) {
-        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId, Permission.EMIT_DOCUMENT);
         // Waits on the series row (another emit holds it across engine, HSM and storage) are bounded
         boundLockWaits();
         // Lock order: company → draft → series → documents (§10.8 rule 4). FOR SHARE: an environment

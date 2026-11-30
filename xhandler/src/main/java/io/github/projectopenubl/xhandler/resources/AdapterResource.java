@@ -17,7 +17,7 @@ import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.representations.idm.DocumentRepresentation;
 import io.github.projectopenubl.xhandler.managers.EmitManager;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -99,7 +99,7 @@ public class AdapterResource {
         UUID domainId = access.idOf(domainName);
         SfsAdapter.Converted converted = SfsAdapter.convert(request.fileName(), request.cab(), request.det());
         String ruc = QuarkusTransaction.requiringNew().call(() -> {
-            access.enter(domainId, Role.OPERATOR);
+            access.enter(domainId, Permission.EMIT_DOCUMENT);
             return companyManager.getCompany(companyId).getRuc();
         });
         if (!ruc.equals(converted.ruc())) {
@@ -120,7 +120,7 @@ public class AdapterResource {
     @Transactional
     public Response createToken(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid TokenRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.MANAGE_ADAPTER_TOKEN);
         CompanyModel company = companyManager.getCompany(companyId);
         byte[] raw = new byte[24];
         RANDOM.nextBytes(raw);
@@ -138,7 +138,7 @@ public class AdapterResource {
     @Transactional
     public java.util.List<AdapterTokenRepresentation> listTokens(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.ADMIN);
+        access.enter(domainId, Permission.MANAGE_ADAPTER_TOKEN);
         companyManager.getCompany(companyId);
         return adapterTokens.getAdapterTokens(companyId).stream()
                 .map(t -> new AdapterTokenRepresentation(t.id(), t.kind(), t.label(), t.createdBy(), t.createdAt(), t.revokedAt())).toList();
@@ -153,7 +153,7 @@ public class AdapterResource {
     public Response revokeToken(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("tokenId") UUID tokenId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.MANAGE_ADAPTER_TOKEN);
         if (!adapterTokens.revokeAdapterToken(tokenId, companyId)) {
             throw ApiException.notFound();
         }

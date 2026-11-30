@@ -35,7 +35,7 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
@@ -64,7 +64,7 @@ interface IJobDetailProps {
 export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
 
   const { data: job } = useSuspenseJobDetailQuery({
@@ -140,8 +140,8 @@ export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
     { label: "Recursos creados", value: resourceList(job.created_resources) },
   ];
 
-  const cancelReason = !can("operator")
-    ? disabledProps("operator")
+  const cancelReason = !can("xhandler.cancel_job")
+    ? disabledProps("xhandler.cancel_job")
     : isJobCancelable(job.state)
       ? {}
       : {

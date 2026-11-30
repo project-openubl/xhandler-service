@@ -63,6 +63,6 @@ const cancelJob = useJobCancelMutation({
 />
 ```
 
-4. **Gate** the action with `disabledProps` from `useDomainRole()` / `useSearchpePermissions()`.
+4. **Gate** the action with `disabledProps` from `useDomainPermissions()` (the endpoint's permission) / `useGlobalPermissions()` / `useSearchpePermissions()`.
 5. **Forms**: a modal or page form shows the failure in `FormSubmitError` instead of a toast.
 6. **Test** the gating and any helper in Vitest; the round-trip in the surface's e2e spec.

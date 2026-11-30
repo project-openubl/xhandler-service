@@ -104,7 +104,7 @@ const CreateDomainForm: React.FC<ICreateDomainFormProps> = ({ onClose }) => {
       <ModalHeader
         title="Nuevo dominio"
         labelId="create-domain-title"
-        description="Crea un dominio: serás su propietario y sus empresas empezarán en el entorno de pruebas."
+        description="Crea un dominio: serás su propietario (rol xhandler.domain_owner) y sus empresas empezarán en el entorno de pruebas."
       />
       <ModalBody>
         <Form

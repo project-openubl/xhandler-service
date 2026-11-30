@@ -5,7 +5,8 @@ import static io.github.projectopenubl.xhandler.Api.randomDomainName;
 
 import jakarta.inject.Inject;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.LockedRole;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 
 import static io.github.projectopenubl.xhandler.Api.as;
@@ -48,7 +49,7 @@ class DomainTest {
         UUID domain = domainOf("alice");
         as("alice").get("/api/v1/domains").then().statusCode(200)
                 .body("id", hasItem(domain.toString()))
-                .body("find { it.id == '" + domain + "' }.role", equalTo("owner"));
+                .body("find { it.id == '" + domain + "' }.permissions", org.hamcrest.Matchers.hasItem("xhandler.delete_domain"));
 
         // No limit per person: plans and signup abuse are handled outside the service
         String name = randomDomainName();
@@ -58,7 +59,7 @@ class DomainTest {
                 .body("description", equalTo("Otra SAC"))
                 .extract().path("id");
         as("alice").get("/api/v1/domains").then().statusCode(200)
-                .body("find { it.id == '" + another + "' }.role", equalTo("owner"))
+                .body("find { it.id == '" + another + "' }.permissions", org.hamcrest.Matchers.hasItem("xhandler.delete_domain"))
                 .body("find { it.id == '" + another + "' }.name", equalTo(name));
         as("alice").get("/api/v1/domains/" + name).then().statusCode(200).body("id", equalTo(another));
     }
@@ -202,10 +203,13 @@ class DomainTest {
 
     @Test
     void machine_clients_act_with_their_role() {
-        UUID domain = domainOf("alice");
-        as("alice").body(Map.of("kind", "client", "subject", "acme-erp", "role", "operator"))
-                .post("/api/v1/domains/" + nameOf(domain) + "/members")
-                .then().statusCode(201);
+        UUID domain = createDomain("alice", "Clientes de máquina");
+        // A machine client is a user once it called the API: service-account-<client id>
+        String acme = asAcmeErp().get("/api/v1/me").then().statusCode(200)
+                .body("username", equalTo("service-account-acme-erp")).extract().path("id");
+        as("alice").body(Map.of("role", "xhandler.domain_operator", "users", java.util.List.of("service-account-acme-erp")))
+                .post("/api/v1/domains/" + nameOf(domain) + "/roles/add")
+                .then().statusCode(200);
 
         asAcmeErp().get("/api/v1/domains/" + nameOf(domain) + "/companies").then().statusCode(200);
         // Operators can't administer the domain
@@ -214,15 +218,26 @@ class DomainTest {
         // Machine clients can't sign up
         asAcmeErp().body(Map.of("name", randomDomainName())).post("/api/v1/domains").then().statusCode(403);
 
-        as("alice").body(Map.of("kind", "client", "subject", "acme-erp", "role", "operator"))
-                .post("/api/v1/domains/" + nameOf(domain) + "/members")
-                .then().statusCode(409).body("kind", equalTo("member_exists"));
+        // A domain admin assigns through the user's roles too, on their domain only
+        as("alice").body(Map.of("role", "xhandler.domain_operator", "domain", nameOf(domain)))
+                .post("/api/v1/users/" + acme + "/roles")
+                .then().statusCode(409).body("kind", equalTo("role_assigned"));
+        as("alice").body(Map.of("role", "xhandler.domain_operator")).post("/api/v1/users/" + acme + "/roles").then().statusCode(403);
     }
 
     @Test
-    void roles_allow_by_rank() {
-        assertTrue(Role.OWNER.allows(Role.ADMIN));
-        assertTrue(Role.OPERATOR.allows(Role.VIEWER));
-        assertTrue(!Role.VIEWER.allows(Role.OPERATOR));
+    void locked_roles_follow_the_permission_levels() {
+        assertTrue(LockedRole.DOMAIN_OWNER.permissions().contains(Permission.DELETE_DOMAIN));
+        assertTrue(!LockedRole.DOMAIN_ADMIN.permissions().contains(Permission.DELETE_DOMAIN));
+        assertTrue(LockedRole.DOMAIN_ADMIN.permissions().contains(Permission.MANAGE_ROLES_DOMAIN));
+        assertTrue(LockedRole.DOMAIN_OPERATOR.permissions().contains(Permission.EMIT_DOCUMENT));
+        assertTrue(!LockedRole.DOMAIN_OPERATOR.permissions().contains(Permission.ADD_COMPANY));
+        assertTrue(LockedRole.DOMAIN_VIEWER.permissions().stream().allMatch(p -> p.level() == Permission.Level.VIEWER));
+        assertTrue(LockedRole.DOMAIN_OWNER.permissions().stream().allMatch(p -> p.scope() == Permission.Scope.DOMAIN));
+        assertTrue(LockedRole.IAM_ADMIN.permissions().stream().allMatch(p -> p.scope() == Permission.Scope.GLOBAL));
+        assertTrue(!LockedRole.IAM_VIEWER.permissions().contains(Permission.CHANGE_USER));
+        for (Permission p : Permission.values()) {
+            assertTrue(p.codename().matches("xhandler\\.[a-z_]+"), p.codename());
+        }
     }
 }

@@ -4,7 +4,7 @@ import io.github.projectopenubl.xhandler.representations.idm.SuppressionRepresen
 import io.github.projectopenubl.xhandler.models.EmailProvider;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
@@ -43,7 +43,7 @@ public class EmailSuppressions {
     @Transactional
     public List<SuppressionRepresentation> list(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_EMAIL_SUPPRESSION);
         return emailProvider.getEmailSuppressions().stream().map(r -> new SuppressionRepresentation(r.address(), r.reason(), r.createdAt())).toList();
     }
 
@@ -54,7 +54,7 @@ public class EmailSuppressions {
     @Transactional
     public Response remove(@PathParam("domain") String domainName, @PathParam("address") String address) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_EMAIL_SUPPRESSION);
         if (!emailProvider.deleteEmailSuppression(address)) {
             throw ApiException.notFound();
         }

@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 
 import type { DraftView } from "@app/client/xhandler";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
@@ -33,8 +33,8 @@ vi.mock(import("@app/hooks/useNotifications"), () => ({
 vi.mock(import("@app/hooks/useSelectedDomain"), () => ({
   useSelectedDomain: vi.fn(),
 }));
-vi.mock(import("@app/hooks/useDomainRole"), () => ({
-  useDomainRole: vi.fn(),
+vi.mock(import("@app/hooks/useDomainPermissions"), () => ({
+  useDomainPermissions: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/companies"), () => ({
   useSuspenseCompanyDetailQuery: vi.fn(),
@@ -93,17 +93,20 @@ const setUp = ({
   } as unknown as ReturnType<typeof useNotifications>);
   vi.mocked(getDraftConflictKind).mockReturnValue(undefined);
   vi.mocked(useSelectedDomain).mockReturnValue("t1");
-  vi.mocked(useDomainRole).mockReturnValue({
-    role: canWrite ? "operator" : "viewer",
+  vi.mocked(useDomainPermissions).mockReturnValue({
+    permissions: [],
     can: () => canWrite,
     disabledProps: () =>
       canWrite
         ? {}
         : {
             isAriaDisabled: true,
-            tooltipProps: { content: "Necesitas el rol Operador" },
+            tooltipProps: {
+              content:
+                "No tienes permiso para editar borradores en este dominio.",
+            },
           },
-  } as unknown as ReturnType<typeof useDomainRole>);
+  } as unknown as ReturnType<typeof useDomainPermissions>);
   vi.mocked(useSuspenseDraftDetailQuery).mockReturnValue({
     data: draft,
   } as unknown as ReturnType<typeof useSuspenseDraftDetailQuery>);

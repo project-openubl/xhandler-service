@@ -43,7 +43,7 @@ import {
   RENDER_DATE_FORMAT,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
@@ -66,6 +66,7 @@ import {
   formatTotal,
   tipoComprobanteLabel,
 } from "@app/utils/documentPresentation";
+import type { DomainPermission } from "@app/utils/permissions";
 
 import { AccessLinkModal } from "./components/AccessLinkModal";
 import { DocumentTimeline } from "./components/DocumentTimeline";
@@ -95,7 +96,7 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
 }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
   const [isKebabOpen, setIsKebabOpen] = useState(false);
   const [accessUrl, setAccessUrl] = useState<string | null>(null);
@@ -195,10 +196,16 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
     onError: errorToast("No se pudo descargar el archivo"),
   });
 
-  /** Disabled with the reason: the role first, then the document's state. */
-  const gate = (reason: string | undefined) =>
-    !can("operator")
-      ? disabledProps("operator")
+  /** Disabled with the reason: the permission first, then the document's state. */
+  const gate = ({
+    permission,
+    reason,
+  }: {
+    permission: DomainPermission;
+    reason?: string;
+  }) =>
+    !can(permission)
+      ? disabledProps(permission)
       : reason
         ? { isAriaDisabled: true, tooltipProps: { content: reason } }
         : {};
@@ -208,25 +215,37 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
       key: "hold",
       title: "Retener envío",
       onClick: () => hold.mutate(document),
-      ...gate(availability.hold),
+      ...gate({
+        permission: "xhandler.handle_document",
+        reason: availability.hold,
+      }),
     },
     {
       key: "release",
       title: "Liberar envío",
       onClick: () => release.mutate(document),
-      ...gate(availability.release),
+      ...gate({
+        permission: "xhandler.handle_document",
+        reason: availability.release,
+      }),
     },
     {
       key: "delivered",
       title: "Marcar como entregado",
       onClick: () => setOpenDialog("delivered"),
-      ...gate(availability.delivered),
+      ...gate({
+        permission: "xhandler.handle_document",
+        reason: availability.delivered,
+      }),
     },
     {
       key: "cancel-void",
       title: "Cancelar anulación",
       onClick: () => setOpenDialog("cancel-void"),
-      ...gate(availability.cancelVoid),
+      ...gate({
+        permission: "xhandler.void_document",
+        reason: availability.cancelVoid,
+      }),
     },
     {
       key: "create-link",
@@ -235,13 +254,13 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
         createLink.mutate(document, {
           onSuccess: (link) => setAccessUrl(link.access_url ?? null),
         }),
-      ...gate(undefined),
+      ...gate({ permission: "xhandler.share_document" }),
     },
     {
       key: "revoke-links",
       title: "Revocar enlaces de acceso",
       onClick: () => setOpenDialog("revoke-links"),
-      ...gate(undefined),
+      ...gate({ permission: "xhandler.share_document" }),
     },
   ];
 
@@ -396,7 +415,10 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
                     variant="primary"
                     isLoading={retry.isPending}
                     onClick={() => retry.mutate(document)}
-                    {...gate(availability.retry)}
+                    {...gate({
+                      permission: "xhandler.handle_document",
+                      reason: availability.retry,
+                    })}
                   >
                     Reenviar
                   </GatedButton>
@@ -405,7 +427,10 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
                   <GatedButton
                     variant="secondary"
                     onClick={() => setOpenDialog("void")}
-                    {...gate(availability.void)}
+                    {...gate({
+                      permission: "xhandler.void_document",
+                      reason: availability.void,
+                    })}
                   >
                     Anular
                   </GatedButton>
@@ -414,7 +439,10 @@ export const DocumentDetail: React.FC<IDocumentDetailProps> = ({
                   <GatedButton
                     variant="secondary"
                     onClick={() => setOpenDialog("email")}
-                    {...gate(availability.files)}
+                    {...gate({
+                      permission: "xhandler.share_document",
+                      reason: availability.files,
+                    })}
                   >
                     Enviar por correo
                   </GatedButton>

@@ -19,13 +19,12 @@ public class JpaMembershipProvider implements MembershipProvider {
     }
 
     @Override
-    public Optional<String> getMemberRole(UUID domainId, String kind, String subject) {
-        Object role = em.createNativeQuery("SELECT xhandler.member_role(:domain, :kind, :subject)")
+    public List<String> getDomainPermissions(UUID domainId, UUID userId) {
+        Object codenames = em.createNativeQuery("SELECT array_to_string(xhandler.domain_permissions(:domain, :user), ',')")
                 .setParameter("domain", domainId)
-                .setParameter("kind", kind)
-                .setParameter("subject", subject)
+                .setParameter("user", userId)
                 .getSingleResult();
-        return Optional.ofNullable(role).map(Object::toString);
+        return split((String) codenames);
     }
 
     @Override
@@ -42,12 +41,19 @@ public class JpaMembershipProvider implements MembershipProvider {
     }
 
     @Override
-    public List<MemberDomain> getDomainsOf(String kind, String subject) {
+    public List<MemberDomain> getDomainsOf(UUID userId) {
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT id, name, description, role FROM xhandler.domains_of(:kind, :subject)")
-                .setParameter("kind", kind)
-                .setParameter("subject", subject)
+        List<Object[]> rows = em.createNativeQuery(
+                        "SELECT id, name, description, array_to_string(permissions, ',') FROM xhandler.domains_of(:user)")
+                .setParameter("user", userId)
                 .getResultList();
-        return rows.stream().map(r -> new MemberDomain((UUID) r[0], (String) r[1], (String) r[2], (String) r[3])).toList();
+        return rows.stream().map(r -> new MemberDomain((UUID) r[0], (String) r[1], (String) r[2], split((String) r[3]))).toList();
+    }
+
+    static List<String> split(String codenames) {
+        if (codenames == null || codenames.isEmpty()) {
+            return List.of();
+        }
+        return List.of(codenames.split(","));
     }
 }

@@ -12,8 +12,9 @@ test("shows the domain's data", async ({ page, domainsPage }) => {
       name: "Configuración del dominio",
     }),
   ).toBeVisible();
+  // The e2e user owns it: the owner's permissions are counted
   await expect(page.getByLabel("Datos del dominio")).toContainText(
-    "Propietario",
+    /\d+ permisos/,
   );
 });
 

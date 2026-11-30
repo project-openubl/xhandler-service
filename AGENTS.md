@@ -107,8 +107,9 @@ Code in `xhandler/src` lives under `io.github.projectopenubl.xhandler`, layered 
   and sessions never cross threads. Concurrency rules (§10.8) apply to jobs, documents, numbering.
 - **Domains (§6)**, the tenants, as in pulpcore: paths name them (`/api/v1/domains/{domain}/…`,
   a slug that can be renamed); everything below the resource works on the `uuid`. Every
-  `@Transactional` method on domain data calls `DomainAccess.enter(domain, minimumRole)` first
-  (or `access.idOf(domain)`, then `enter(domainId, …)`). PostgreSQL row-level security isolates
+  `@Transactional` method on domain data calls `DomainAccess.enter(domain, Permission.X)` first
+  (or `access.idOf(domain)`, then `enter(domainId, …)`); permissions come from roles assigned to
+  users and groups, pulpcore's RBAC, with `security/Permission` the catalog. PostgreSQL row-level security isolates
   domains; the app runs as `xhandler_app`, never as owner or superuser. Cross-domain lookups
   are `SECURITY DEFINER` functions in migrations. Foreign and unknown domains are both 404.
 - **Secrets**: private keys only through `KeyVault`, secrets only through

@@ -14,7 +14,7 @@ import io.github.projectopenubl.xhandler.events.DocumentStatusChanged;
 import io.github.projectopenubl.xhandler.models.JobModel;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.security.Actor;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.event.Observes;
@@ -67,7 +67,7 @@ public class DocumentEmailResource {
     @Transactional
     public Response send(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId, @Valid EmailRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Permission.SHARE_DOCUMENT);
         DocumentModel doc = documentProvider.getDocument(documentId).orElse(null);
         if (doc == null) {
             throw ApiException.notFound();
@@ -109,7 +109,7 @@ public class DocumentEmailResource {
         if (company == null || !company.isEmailOnAccept()) {
             return;
         }
-        jobs.enqueue(new DomainScope(doc.getDomainId(), Actor.PLATFORM, Role.PLATFORM), DocumentEmailJob.NAME, 3,
+        jobs.enqueue(DomainScope.platform(doc.getDomainId(), Actor.PLATFORM), DocumentEmailJob.NAME, 3,
                 Map.of("document_id", doc.getId().toString(), "to_customer", true, "to", List.of(), "cc", List.of(), "include_cdr", false),
                 List.of(), change.correlationId());
     }

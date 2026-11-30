@@ -36,7 +36,7 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -76,7 +76,7 @@ export const ExportList: React.FC = () => {
   const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [isExitOpen, setIsExitOpen] = useState(false);
 
   const [pagination, setPagination] = usePersistentState({
@@ -84,7 +84,7 @@ export const ExportList: React.FC = () => {
     storage: "url",
   });
 
-  const isAdmin = can("admin");
+  const isAdmin = can("xhandler.export_domain");
   // GET /exports is unpaged (the latest 20): read whole, paged on screen.
   const { data, isLoading, error } = useExportsListQuery({
     options: {
@@ -244,7 +244,7 @@ export const ExportList: React.FC = () => {
             <DataViewToolbar pagination={pager(PaginationVariant.bottom)} />
           </DataView>
         ) : (
-          <UnauthorizedState description="Necesitas el rol Administrador o superior para exportar los datos del dominio." />
+          <UnauthorizedState description="No tienes permiso para exportar los datos de este dominio." />
         )}
       </PageSection>
       <PageSection>
@@ -260,7 +260,7 @@ export const ExportList: React.FC = () => {
             <GatedButton
               variant="secondary"
               onClick={() => setIsExitOpen(true)}
-              {...disabledProps("owner")}
+              {...disabledProps("xhandler.delete_domain")}
             >
               Dejar la plataforma
             </GatedButton>

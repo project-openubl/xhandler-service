@@ -1,0 +1,1 @@
+export { AssignDomainRoleModal } from "./AssignDomainRoleModal";

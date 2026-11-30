@@ -38,6 +38,10 @@ public class OpenApiDocumentFilter implements OASFilter {
     /** Paths without login: keep in step with {@code quarkus.http.auth.permission.public.paths}. */
     static final List<String> PUBLIC_PREFIXES = List.of("/api/v1/status", "/api/v1/public/");
 
+    public static boolean isPublicPath(String path) {
+        return isPublic(path);
+    }
+
     static boolean isPublic(String path) {
         return !path.startsWith("/api/") || PUBLIC_PREFIXES.stream().anyMatch(path::startsWith);
     }

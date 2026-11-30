@@ -13,7 +13,7 @@ import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.xml.Engine;
 import io.github.projectopenubl.xhandler.xml.EngineModels;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 
@@ -91,7 +91,7 @@ public class ReceptionResource {
         }
         // Authorize before reading uploads or making the engine parse them
         QuarkusTransaction.requiringNew().run(() -> {
-            access.enter(domainId, Role.OPERATOR);
+            access.enter(domainId, Permission.ADD_RECEPTION);
             companyManager.getCompany(companyId);
         });
         byte[] xmlBytes = read(xml, MAX_XML, "El XML");
@@ -102,7 +102,7 @@ public class ReceptionResource {
             throw ApiException.invalid("invalid_document", "El XML no es un comprobante.", null);
         }
         UUID id = QuarkusTransaction.requiringNew().call(() -> {
-            DomainScope scope = access.enter(domainId, Role.OPERATOR);
+            DomainScope scope = access.enter(domainId, Permission.ADD_RECEPTION);
             CompanyModel company = companyManager.getCompany(companyId);
             if (!"6".equals(identity.customerTipo()) || !company.getRuc().equals(identity.customerNumero())) {
                 throw ApiException.invalid("invalid_document", "El comprobante no está emitido a la empresa (RUC del adquirente).", null);
@@ -135,7 +135,7 @@ public class ReceptionResource {
             org.jboss.logging.Logger.getLogger(ReceptionResource.class).warnf("validity check of reception %s failed: %s", id, e.toString());
         }
         return Response.status(201).entity(QuarkusTransaction.requiringNew().call(() -> {
-            access.enter(domainId, Role.OPERATOR);
+            access.enter(domainId, Permission.ADD_RECEPTION);
             return find(id);
         })).build();
     }
@@ -147,7 +147,7 @@ public class ReceptionResource {
             @QueryParam("from") LocalDate from, @QueryParam("to") LocalDate to, @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_RECEPTION);
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -162,7 +162,7 @@ public class ReceptionResource {
     public ReceptionRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("receptionId") UUID receptionId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_RECEPTION);
         companyManager.getCompany(companyId);
         if (!receptionProvider.existsReception(receptionId, companyId)) {
             throw ApiException.notFound();
@@ -182,7 +182,7 @@ public class ReceptionResource {
     public Response file(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("receptionId") UUID receptionId,
             @PathParam("kind") String kind) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.VIEWER);
+        DomainScope scope = access.enter(domainId, Permission.VIEW_RECEPTION);
         if (!List.of("xml", "pdf", "cdr").contains(kind)) {
             throw ApiException.notFound();
         }

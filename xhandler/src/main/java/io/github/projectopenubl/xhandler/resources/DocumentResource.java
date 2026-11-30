@@ -23,7 +23,7 @@ import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
@@ -126,7 +126,7 @@ public class DocumentResource {
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_DOCUMENT);
         Map<String, String> labelFilters = new java.util.LinkedHashMap<>();
         for (String label : labels == null ? List.<String>of() : labels) {
             int colon = label.indexOf(':');
@@ -151,7 +151,7 @@ public class DocumentResource {
     @Operation(operationId = "getDocument")
     public DocumentRepresentation get(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_DOCUMENT);
         return modelToRepresentation.toRepresentation(find(documentId));
     }
 
@@ -161,7 +161,7 @@ public class DocumentResource {
     @Operation(operationId = "listDocumentEvents", summary = "Línea de tiempo del documento")
     public List<DocumentEventRepresentation> events(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_DOCUMENT);
         find(documentId);
         List<DocumentEventModel> events = documentEventProvider.getDocumentEvents(documentId);
         return events.stream().map(e -> new DocumentEventRepresentation(e.getAt(), e.getStatus(), e.getCode(), e.getMessage(), e.getActor(), e.getCorrelationId())).toList();
@@ -181,7 +181,7 @@ public class DocumentResource {
     public Response file(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId,
             @PathParam("kind") String kind) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.VIEWER);
+        DomainScope scope = access.enter(domainId, Permission.VIEW_DOCUMENT);
         DocumentModel doc = find(documentId);
         String stored = switch (kind) {
             case "xml" -> "xml_signed";
@@ -205,7 +205,7 @@ public class DocumentResource {
     @Operation(operationId = "retryDocument", summary = "Reintenta el envío ahora (exception: reenvía con el mismo número)")
     public DocumentRepresentation retry(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        return modelToRepresentation.toRepresentation(control.retry(access.enter(domainId, Role.OPERATOR), documentId));
+        return modelToRepresentation.toRepresentation(control.retry(access.enter(domainId, Permission.HANDLE_DOCUMENT), documentId));
     }
 
     @POST
@@ -214,7 +214,7 @@ public class DocumentResource {
     @Operation(operationId = "holdDocument")
     public DocumentRepresentation hold(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        return modelToRepresentation.toRepresentation(control.hold(access.enter(domainId, Role.OPERATOR), documentId));
+        return modelToRepresentation.toRepresentation(control.hold(access.enter(domainId, Permission.HANDLE_DOCUMENT), documentId));
     }
 
     @POST
@@ -223,7 +223,7 @@ public class DocumentResource {
     @Operation(operationId = "releaseDocument")
     public DocumentRepresentation release(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        return modelToRepresentation.toRepresentation(control.release(access.enter(domainId, Role.OPERATOR), documentId));
+        return modelToRepresentation.toRepresentation(control.release(access.enter(domainId, Permission.HANDLE_DOCUMENT), documentId));
     }
 
     /**
@@ -258,7 +258,7 @@ public class DocumentResource {
     @Operation(operationId = "markDocumentDelivered")
     public DocumentRepresentation delivered(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Permission.HANDLE_DOCUMENT);
         DocumentModel doc = control.lock(documentId);
         if (doc.getDeliveredAt() == null) {
             doc.setDeliveredAt(Instant.now());
@@ -277,7 +277,7 @@ public class DocumentResource {
     @Operation(operationId = "createDocumentAccessLink")
     public AccessLinkRepresentation accessLink(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Permission.SHARE_DOCUMENT);
         DocumentModel doc = find(documentId);
         auditor.record(scope, "document.access_link_created", "document", doc.getId());
         return new AccessLinkRepresentation(links.url(links.create(doc)));
@@ -291,7 +291,7 @@ public class DocumentResource {
     @Operation(operationId = "revokeDocumentAccessLinks")
     public Response revokeAccessLinks(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Permission.SHARE_DOCUMENT);
         DocumentModel doc = find(documentId);
         int revoked = documentProvider.revokeAccessLinks(doc.getId());
         auditor.record(scope, "document.access_links_revoked", "document", doc.getId(), Map.of("count", revoked));

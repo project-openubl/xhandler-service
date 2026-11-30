@@ -31,7 +31,7 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -81,7 +81,7 @@ const statusCell = (status: string | undefined): React.ReactNode => {
 export const ReportList: React.FC<IReportListProps> = ({ companyId }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
@@ -235,7 +235,7 @@ export const ReportList: React.FC<IReportListProps> = ({ companyId }) => {
                 <GatedButton
                   variant="primary"
                   onClick={() => setIsCreateOpen(true)}
-                  {...disabledProps("operator")}
+                  {...disabledProps("xhandler.run_report")}
                 >
                   Nuevo reporte
                 </GatedButton>

@@ -9,7 +9,7 @@ import { ActionsColumn } from "@patternfly/react-table";
 
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import {
   CREDENTIAL_KINDS,
   type CredentialKind,
@@ -31,7 +31,7 @@ interface ICredentialsPanelProps {
 export const CredentialsPanel: React.FC<ICredentialsPanelProps> = ({
   companyId,
 }) => {
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [editing, setEditing] = useState<CredentialKind | null>(null);
   // GET …/credentials is unpaged (one row per kind): read whole.
   const { data, isLoading, error } = useCredentialsListQuery({ companyId });
@@ -76,8 +76,9 @@ export const CredentialsPanel: React.FC<ICredentialsPanelProps> = ({
                 {
                   title: credential ? "Reemplazar" : "Configurar",
                   onClick: () => setEditing(kind),
-                  isAriaDisabled: !can("admin"),
-                  tooltipProps: disabledProps("admin").tooltipProps,
+                  isAriaDisabled: !can("xhandler.change_credential"),
+                  tooltipProps: disabledProps("xhandler.change_credential")
+                    .tooltipProps,
                 },
               ]}
               popperProps={{ position: "right" }}

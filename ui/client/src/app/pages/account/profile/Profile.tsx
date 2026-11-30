@@ -22,7 +22,6 @@ import ExternalLinkAltIcon from "@patternfly/react-icons/dist/esm/icons/external
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { useApiStatus } from "@app/hooks/useApiStatus";
 import { useAuth } from "@app/hooks/useAuth";
-import { DOMAIN_ROLE_LABELS, type DomainRole } from "@app/hooks/useDomainRole";
 import { OIDC_ACCOUNT_URL } from "@app/oidc";
 import { useWhoamiQuery } from "@app/queries/searchpe/whoami";
 import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
@@ -127,12 +126,10 @@ export const Profile: React.FC = () => {
                     ) : domains.error || !xhandler.isAvailable ? (
                       "No se pudieron cargar tus dominios."
                     ) : (domains.data ?? []).length > 0 ? (
-                      <LabelGroup aria-label="Dominios y roles" numLabels={5}>
+                      <LabelGroup aria-label="Dominios" numLabels={5}>
                         {(domains.data ?? []).map((domain) => (
                           <Label key={domain.id} isCompact>
-                            {domain.name} ·{" "}
-                            {DOMAIN_ROLE_LABELS[domain.role as DomainRole] ??
-                              domain.role}
+                            {domain.name}
                           </Label>
                         ))}
                       </LabelGroup>

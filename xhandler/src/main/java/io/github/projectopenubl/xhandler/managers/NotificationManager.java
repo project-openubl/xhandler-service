@@ -9,7 +9,6 @@ import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.events.DocumentStatusChanged;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.security.Actor;
-import io.github.projectopenubl.xhandler.security.Role;
 import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -59,7 +58,7 @@ public class NotificationManager {
         }
         DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
         if (email && domain != null && domain.getNotificationEmail() != null) {
-            jobs.enqueue(new DomainScope(domainId, Actor.PLATFORM, Role.PLATFORM), NotificationEmailJob.NAME, 3,
+            jobs.enqueue(DomainScope.platform(domainId, Actor.PLATFORM), NotificationEmailJob.NAME, 3,
                     Map.of("to", domain.getNotificationEmail(), "title", title, "body", body), List.of(), null);
         }
     }

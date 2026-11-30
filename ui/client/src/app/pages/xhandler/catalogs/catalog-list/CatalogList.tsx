@@ -34,7 +34,7 @@ import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -79,7 +79,7 @@ const entryName = (kind: ICatalogKind, entry: Entry) =>
 export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   // undefined: closed; null: a new entry; an entry: editing it.
   const [editing, setEditing] = useState<Entry | null | undefined>(undefined);
@@ -126,7 +126,7 @@ export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
       }),
   });
 
-  const operatorGate = disabledProps("operator");
+  const operatorGate = disabledProps("xhandler.change_catalog");
   const actionsFor = (entry: Entry): IAction[] => [
     {
       title: "Editar",

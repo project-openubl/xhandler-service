@@ -10,25 +10,41 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
   ([ADR 0006](../../adr/0006-api-error-display.md)).
 - **Domains.** Every domain route is `/domains/{domain}/…`, where `{domain}` is the domain's
   unique, case-sensitive name (`^[-a-zA-Z0-9_]+$`, up to 50 characters); a foreign and an
-  unknown domain are both `404`. `GET /domains` lists the user's memberships (name, description,
-  `role`: `owner > admin > operator > viewer`), which the UI uses to gate
-  actions (`useDomainRole`, mirroring `Role#allows`). `POST /domains` answers `409 name_taken`
+  unknown domain are both `404`. `GET /domains` lists the domains where the user holds a role (name,
+  description, `permissions`: the `xhandler.*` codenames they hold there), which the UI uses to
+  gate actions (`useDomainPermissions`). `POST /domains` answers `409 name_taken`
   for a used name and `422 invalid_request` for an invalid one; `PUT /domains/{domain}` renames
   the domain (same errors), and the old name stops resolving at once.
 - **Pages** answer `{ items, limit, offset }` with no total; `limit`/`offset` are query params.
 - **Jobs** (`/domains/{d}/jobs`) are Pulp-like: `state` in `waiting | running | completed |
 failed | canceling | canceled`, filter by `state` and `name`; cancel is
-  `POST /jobs/{id}/cancel` (operator), answering the job.
+  `POST /jobs/{id}/cancel` (`xhandler.cancel_job`), answering the job.
 - **Status** `GET /api/v1/status` is public: versions (service, engine, xhandler-rust),
   workers, queues, component health and `sunat` (per environment, `available` plus each SUNAT
   service's breaker state and pause).
-- **Creates take an `Idempotency-Key`** (documents, drafts, companies, series, members,
-  webhooks…): a retry with the same key and body gets the stored `201`; a different body is
+- **Creates take an `Idempotency-Key`** (documents, drafts, companies, series, webhooks…): a retry with the same key and body gets the stored `201`; a different body is
   `422 idempotency_key_reused`, one still running `409`. A replayed webhook create has
   `secret: null` (the secret is shown once).
-- **Members** (admin): `PUT …/members/{id}` changes the role (never to owner), `DELETE` removes
-  one; only an owner touches an owner (`403 owner_required`) and the last owner stays
-  (`409 last_owner`).
+- **RBAC** (pulpcore's, DESIGN.md §6; [ADR 0017](../../adr/0017-users-groups-roles.md)). Roles
+  are sets of permissions (`GET /permissions`: `{ codename, description, scope: domain | global }`),
+  assigned to users and groups on one domain or globally. `GET /me` answers the caller's global
+  permissions and `is_platform_admin` (who passes every identity and access check, but doesn't
+  see domain data without an assignment): the UI gates Administración with it
+  (`useGlobalPermissions`).
+  - `/users` (no create or delete: users appear at their first sign-in) filter `username`
+    (contains), `email`, `is_active`; `PATCH {is_active}` (`409 cannot_deactivate_self`).
+    `/groups` CRUD (`409 name_taken`), `/groups/{id}/users` add `{username}` (`unknown_user`,
+    `user_inactive`) / remove. `/roles` CRUD, filters `name`, `locked`; a locked role answers
+    `403 role_locked`.
+  - `/users/{id}/roles` and `/groups/{id}/roles`: list (filters `role` contains, `domain` exact
+    name, empty for the global ones), add `{role, domain: name | null}` (`409 role_assigned`,
+    `403 permission_escalation`, `422 unknown_role`), remove by assignment id
+    (`409 last_owner`). Adds are one role per call: the UI settles a batch one by one
+    (`settleBatch`) and toasts what passed and what failed (`notifyBatchResult`).
+  - Per domain (`xhandler.manage_roles_domain`): `GET …/roles` (one row per role held, with its
+    users and groups; unpaged), `POST …/roles/add` and `…/roles/remove` `{role, users, groups}`
+    by usernames and group names, `GET …/principals?q=` (users by username or email and groups by
+    name matching **exactly**: domain admins can't browse users), `GET …/my_permissions`.
 - **Series**: `PUT …/series/{id}` moves `next_number` forward only (`409 series_number_used`)
   and sets `active`; a deactivated series refuses emits.
 - **Documents** filter by buyer: `customer_numero` (exact) and `customer_nombre` (prefix,

@@ -2,10 +2,8 @@ package io.github.projectopenubl.xhandler.models.utils;
 
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.models.SeriesModel;
-import io.github.projectopenubl.xhandler.models.DomainMemberModel;
 import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.models.WebhookSubscriptionModel;
-import io.github.projectopenubl.xhandler.representations.idm.AddMemberRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.CreateCompanyRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.CreateSeriesRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.CreateDomainRepresentation;
@@ -37,12 +35,6 @@ public class RepresentationToModel {
         series.setTipoComprobante(rep.tipoComprobante());
         series.setSerie(rep.serie());
         series.setNextNumber(rep.nextNumber() == null ? 1 : rep.nextNumber());
-    }
-
-    public void updateDomainMember(AddMemberRepresentation rep, DomainMemberModel member) {
-        member.setKind(rep.kind());
-        member.setSubject(rep.subject().strip());
-        member.setRole(rep.role());
     }
 
     public void updateWebhookSubscription(CreateWebhookRepresentation rep, WebhookSubscriptionModel subscription) {

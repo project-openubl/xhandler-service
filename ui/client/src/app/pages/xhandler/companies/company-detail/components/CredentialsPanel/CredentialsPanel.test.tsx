@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import {
   useCredentialSetMutation,
   useCredentialsListQuery,
@@ -12,8 +12,8 @@ import { CredentialsPanel } from "./CredentialsPanel";
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(() => ({ addNotification: vi.fn() })),
 }));
-vi.mock(import("@app/hooks/useDomainRole"), () => ({
-  useDomainRole: vi.fn(),
+vi.mock(import("@app/hooks/useDomainPermissions"), () => ({
+  useDomainPermissions: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/credentials"), () => ({
   CREDENTIAL_KINDS: ["sol", "gre", "sire", "smtp", "lookup"] as const,
@@ -22,17 +22,20 @@ vi.mock(import("@app/queries/xhandler/credentials"), () => ({
 }));
 
 const setUp = ({ canAdmin }: { canAdmin: boolean }) => {
-  vi.mocked(useDomainRole).mockReturnValue({
-    role: canAdmin ? "admin" : "viewer",
+  vi.mocked(useDomainPermissions).mockReturnValue({
+    permissions: [],
     can: () => canAdmin,
     disabledProps: () =>
       canAdmin
         ? {}
         : {
             isAriaDisabled: true,
-            tooltipProps: { content: "Necesitas el rol Administrador" },
+            tooltipProps: {
+              content:
+                "No tienes permiso para cambiar las credenciales en este dominio.",
+            },
           },
-  } as unknown as ReturnType<typeof useDomainRole>);
+  } as unknown as ReturnType<typeof useDomainPermissions>);
   vi.mocked(useCredentialsListQuery).mockReturnValue({
     data: [
       {
@@ -72,7 +75,7 @@ describe("CredentialsPanel", () => {
       .toHaveValue("");
   });
 
-  it("disables the action for roles below admin", async () => {
+  it("disables the action without xhandler.change_credential", async () => {
     setUp({ canAdmin: false });
     const screen = await render(<CredentialsPanel companyId="c1" />);
     await screen.getByRole("button", { name: "Kebab toggle" }).first().click();

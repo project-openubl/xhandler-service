@@ -18,7 +18,8 @@ platform admin side (ADR 0012), so support sessions are removed. It supersedes 0
 
 - [ ] No page offers to ask for or approve a support session: there is no Acceso de soporte
       in the navigation and no Soporte page in a domain.
-- [ ] Member roles are owner, admin, operator and viewer; no screen shows a support role.
+- [ ] The locked domain roles are owner, admin, operator and viewer (ADR 0017); no screen shows
+      a support role.
 - [ ] Platform screens show only to users whose token carries `platform-admin` (ADR 0012).
 
 ## Consequences

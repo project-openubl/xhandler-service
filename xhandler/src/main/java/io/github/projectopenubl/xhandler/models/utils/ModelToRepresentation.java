@@ -8,7 +8,6 @@ import io.github.projectopenubl.xhandler.models.DocumentModel;
 import io.github.projectopenubl.xhandler.models.JobModel;
 import io.github.projectopenubl.xhandler.models.SeriesModel;
 import io.github.projectopenubl.xhandler.models.SigningKeyModel;
-import io.github.projectopenubl.xhandler.models.DomainMemberModel;
 import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.models.WebhookDeliveryModel;
 import io.github.projectopenubl.xhandler.models.WebhookSubscriptionModel;
@@ -19,7 +18,6 @@ import io.github.projectopenubl.xhandler.representations.idm.DocumentRepresentat
 import io.github.projectopenubl.xhandler.representations.idm.DocumentStateRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.DraftRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.JobRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.MemberRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.SeriesRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.WebhookRepresentation;
@@ -54,12 +52,9 @@ public class ModelToRepresentation {
                 company.getRuc().equals(k.getRuc()));
     }
 
-    public DomainRepresentation toRepresentation(DomainModel domain) {
-        return new DomainRepresentation(domain.getId(), domain.getName(), domain.getDescription(), domain.getStatus(), domain.getRetentionYears());
-    }
-
-    public MemberRepresentation toRepresentation(DomainMemberModel m) {
-        return new MemberRepresentation(m.getId(), m.getKind(), m.getSubject(), m.getRole());
+    public DomainRepresentation toRepresentation(DomainModel domain, java.util.Collection<String> permissions) {
+        return new DomainRepresentation(domain.getId(), domain.getName(), domain.getDescription(), domain.getStatus(), domain.getRetentionYears(),
+                permissions.stream().sorted().toList());
     }
 
     public JobRepresentation toRepresentation(JobModel j) {

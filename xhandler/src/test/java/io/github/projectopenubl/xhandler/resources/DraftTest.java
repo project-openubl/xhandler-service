@@ -236,8 +236,7 @@ class DraftTest {
         String otherBase = "/api/v1/domains/" + nameOf(other);
         String id = as("alice").body(draft("Invoice", Map.of())).post(otherBase + "/companies/" + otherCompany + "/drafts")
                 .then().statusCode(201).extract().path("id");
-        as("alice").body(Map.of("kind", "user", "subject", subject("dave"), "role", "viewer")).post(otherBase + "/members")
-                .then().statusCode(201);
+        Api.grant("alice", other, "xhandler.domain_viewer", "dave");
 
         as("dave").get(otherBase + "/drafts/" + id).then().statusCode(200);
         as("dave").body(draft("Invoice", Map.of())).post(otherBase + "/companies/" + otherCompany + "/drafts")
@@ -293,13 +292,6 @@ class DraftTest {
     /** A second domain owned by alice. */
     static UUID newDomain() {
         return Api.createDomain("alice", "Borradores");
-    }
-
-    static String subject(String user) {
-        String token = new io.quarkus.test.keycloak.client.KeycloakTestClient().getAccessToken(user);
-        String payload = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]), java.nio.charset.StandardCharsets.UTF_8);
-        int i = payload.indexOf("\"sub\":\"") + 7;
-        return payload.substring(i, payload.indexOf('"', i));
     }
 
     @Test

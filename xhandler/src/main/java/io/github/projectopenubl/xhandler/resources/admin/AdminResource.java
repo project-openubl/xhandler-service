@@ -33,7 +33,6 @@ import io.github.projectopenubl.xhandler.representations.idm.admin.DomainSending
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.security.Actor;
 import io.github.projectopenubl.xhandler.security.PlatformAdmin;
-import io.github.projectopenubl.xhandler.security.Role;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.utils.Deadlines;
@@ -371,7 +370,7 @@ public class AdminResource {
         if (domainProvider.getDomain(domainId).orElse(null) == null) {
             throw ApiException.notFound();
         }
-        return new DomainScope(domainId, new Actor("admin", adminName.substring("admin:".length()), false), Role.PLATFORM);
+        return DomainScope.platform(domainId, new Actor("admin", adminName.substring("admin:".length()), false, null));
     }
 
     private DomainSendingRepresentation pauseDomain(UUID domainId, boolean paused) {

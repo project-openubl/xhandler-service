@@ -119,7 +119,7 @@ return (
 - **Empty states carry no actions**: title naming what is empty, only **Limpiar filtros** for
   filtered results. `EmptyStateActions` only in `RouteErrorFallback`.
 - **Disabled, not hidden** ([ADR 0004](../../../docs/adr/0004-identity-and-permissions.md)):
-  actions spread `disabledProps(…)` from `useSearchpePermissions()` or `useDomainRole()` (a
+  actions spread `disabledProps(…)` from `useSearchpePermissions()`, `useDomainPermissions()` or `useGlobalPermissions()` (a
   `GatedButton`, or `isAriaDisabled` + `tooltipProps` on a row action) instead of rendering on
   `can(…)`. A page the user can't use at all renders `UnauthorizedState`.
 

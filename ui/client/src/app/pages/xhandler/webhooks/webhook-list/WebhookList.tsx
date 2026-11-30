@@ -23,7 +23,7 @@ import { DomainContextSelector } from "@app/components/DomainContextSelector";
 import { GatedButton } from "@app/components/GatedButton";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
@@ -45,7 +45,7 @@ export const WebhookList: React.FC = () => {
   const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<WebhookView | null>(null);
   // GET …/webhooks is unpaged (a domain has a few subscriptions): read whole.
@@ -83,7 +83,7 @@ export const WebhookList: React.FC = () => {
       }),
   });
 
-  const adminGate = disabledProps("admin").tooltipProps;
+  const adminGate = disabledProps("xhandler.change_webhook").tooltipProps;
   const actionsFor = (webhook: WebhookView): IAction[] => [
     {
       title: "Ver entregas",
@@ -97,13 +97,13 @@ export const WebhookList: React.FC = () => {
     {
       title: "Enviar evento de prueba",
       onClick: () => testWebhook.mutate(webhook),
-      isAriaDisabled: !can("admin"),
+      isAriaDisabled: !can("xhandler.change_webhook"),
       tooltipProps: adminGate,
     },
     {
       title: "Eliminar",
       onClick: () => setDeleteTarget(webhook),
-      isAriaDisabled: !can("admin"),
+      isAriaDisabled: !can("xhandler.change_webhook"),
       tooltipProps: adminGate,
     },
   ];
@@ -195,7 +195,7 @@ export const WebhookList: React.FC = () => {
             <GatedButton
               variant="primary"
               onClick={() => setIsCreateOpen(true)}
-              {...disabledProps("admin")}
+              {...disabledProps("xhandler.change_webhook")}
             >
               Nuevo webhook
             </GatedButton>

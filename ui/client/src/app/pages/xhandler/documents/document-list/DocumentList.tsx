@@ -35,7 +35,7 @@ import { SingleSelectFilter } from "@app/components/SingleSelectFilter";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { DEFAULT_REFETCH_INTERVAL, RENDER_DATE_FORMAT } from "@app/constants";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
@@ -68,7 +68,7 @@ const STATUS_OPTIONS = DOCUMENT_STATUSES.map((status) => ({
 /** The domain's issued documents, newest first, filtered server-side (DESIGN.md §12). */
 export const DocumentList: React.FC = () => {
   const domain = useSelectedDomain();
-  const { disabledProps } = useDomainRole();
+  const { disabledProps } = useDomainPermissions();
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [pagination, setPagination] = usePersistentState({
     ...DOCUMENT_LIST_STATE.pagination,
@@ -224,7 +224,7 @@ export const DocumentList: React.FC = () => {
             <GatedButton
               variant="secondary"
               onClick={() => setIsUploadOpen(true)}
-              {...disabledProps("operator")}
+              {...disabledProps("xhandler.emit_document")}
             >
               Subir comprobante
             </GatedButton>

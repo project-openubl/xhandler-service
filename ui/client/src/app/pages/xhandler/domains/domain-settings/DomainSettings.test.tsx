@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
   useDomainDetailQuery,
@@ -27,14 +27,8 @@ vi.mock(import("@app/hooks/useSelectedDomain"), () => ({
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(),
 }));
-vi.mock(import("@app/hooks/useDomainRole"), () => ({
-  DOMAIN_ROLE_LABELS: {
-    owner: "Propietario",
-    admin: "Administrador",
-    operator: "Operador",
-    viewer: "Lector",
-  },
-  useDomainRole: vi.fn(),
+vi.mock(import("@app/hooks/useDomainPermissions"), () => ({
+  useDomainPermissions: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/notifications"), () => ({
   useNotificationSettingsQuery: vi.fn(),
@@ -46,17 +40,20 @@ vi.mock(import("@app/queries/xhandler/domains"), () => ({
 }));
 
 const setUp = ({ isAdmin }: { isAdmin: boolean }) => {
-  vi.mocked(useDomainRole).mockReturnValue({
-    role: isAdmin ? "admin" : "viewer",
+  vi.mocked(useDomainPermissions).mockReturnValue({
+    permissions: isAdmin ? ["xhandler.change_domain"] : [],
     can: () => isAdmin,
     disabledProps: () =>
       isAdmin
         ? {}
         : {
             isAriaDisabled: true,
-            tooltipProps: { content: "Necesitas el rol Administrador" },
+            tooltipProps: {
+              content:
+                "No tienes permiso para cambiar el dominio en este dominio.",
+            },
           },
-  } as unknown as ReturnType<typeof useDomainRole>);
+  } as unknown as ReturnType<typeof useDomainPermissions>);
   vi.mocked(useNotifications).mockReturnValue({
     addNotification: vi.fn(),
   } as unknown as ReturnType<typeof useNotifications>);

@@ -19,7 +19,7 @@ import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.managers.RegisterManager;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Role;
+import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
@@ -96,7 +96,7 @@ public class SireResource {
             @PathParam("book") String book, @PathParam("period") String period) {
         UUID domainId = access.idOf(domainName);
         check(book, period);
-        DomainScope scope = access.enter(domainId, Role.OPERATOR);
+        DomainScope scope = access.enter(domainId, Permission.REQUEST_SIRE);
         CompanyModel company = companyManager.getCompany(companyId);
         if ("beta".equals(company.getSunatEnv())) {
             throw ApiException.conflict("sire_not_available", "SUNAT no tiene ambiente de pruebas para SIRE.");
@@ -115,7 +115,7 @@ public class SireResource {
             }
             if ("accepted".equals(status) || "proposal_ready".equals(status)) {
                 // Starting over discards SUNAT's acceptance or an admin's review
-                if (!scope.role().allows(Role.ADMIN)) {
+                if (!scope.has(Permission.CHANGE_SIRE)) {
                     throw ApiException.forbidden();
                 }
             }
@@ -137,7 +137,7 @@ public class SireResource {
             @PathParam("period") String period, ReplaceRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
         check(book, period);
-        DomainScope scope = access.enter(domainId, Role.ADMIN);
+        DomainScope scope = access.enter(domainId, Permission.CHANGE_SIRE);
         CompanyModel company = companyManager.getCompany(companyId);
         UUID id = find(companyId, company.getSunatEnv(), book, period);
         boolean acknowledge = request != null && Boolean.TRUE.equals(request.acknowledgeDifferences());
@@ -188,7 +188,7 @@ public class SireResource {
             @PathParam("period") String period) {
         UUID domainId = access.idOf(domainName);
         check(book, period);
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_SIRE);
         CompanyModel company = companyManager.getCompany(companyId);
         return view(find(companyId, company.getSunatEnv(), book, period));
     }
@@ -204,7 +204,7 @@ public class SireResource {
         if (book != null && !"rvie".equals(book) && !"rce".equals(book)) {
             throw ApiException.invalid("invalid_request", "book debe ser rvie o rce.", "book");
         }
-        access.enter(domainId, Role.VIEWER);
+        access.enter(domainId, Permission.VIEW_SIRE);
         CompanyModel company = companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -225,7 +225,7 @@ public class SireResource {
             @PathParam("period") String period, @PathParam("kind") String kind) {
         UUID domainId = access.idOf(domainName);
         check(book, period);
-        DomainScope scope = access.enter(domainId, Role.VIEWER);
+        DomainScope scope = access.enter(domainId, Permission.VIEW_SIRE);
         CompanyModel company = companyManager.getCompany(companyId);
         UUID id = find(companyId, company.getSunatEnv(), book, period);
         Optional<String> ref = switch (kind) {

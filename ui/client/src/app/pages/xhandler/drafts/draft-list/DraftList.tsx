@@ -29,7 +29,7 @@ import { ListPagination } from "@app/components/ListPagination";
 import { SingleSelectFilter } from "@app/components/SingleSelectFilter";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
-import { useDomainRole } from "@app/hooks/useDomainRole";
+import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
@@ -63,7 +63,7 @@ export const DraftList: React.FC = () => {
   const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
-  const { can, disabledProps } = useDomainRole();
+  const { can, disabledProps } = useDomainPermissions();
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<DraftView | null>(null);
 
@@ -114,9 +114,9 @@ export const DraftList: React.FC = () => {
     {
       title: "Eliminar",
       onClick: () => setDeleteTarget(draft),
-      isAriaDisabled: !can("operator") || draft.status !== "draft",
-      tooltipProps: !can("operator")
-        ? disabledProps("operator").tooltipProps
+      isAriaDisabled: !can("xhandler.change_draft") || draft.status !== "draft",
+      tooltipProps: !can("xhandler.change_draft")
+        ? disabledProps("xhandler.change_draft").tooltipProps
         : draft.status !== "draft"
           ? { content: "Un borrador emitido no se elimina." }
           : undefined,
@@ -231,7 +231,7 @@ export const DraftList: React.FC = () => {
             actions={
               <GatedButton
                 variant="primary"
-                {...disabledProps("operator")}
+                {...disabledProps("xhandler.change_draft")}
                 onClick={() => setIsCreateOpen(true)}
               >
                 Nuevo borrador

@@ -1,13 +1,18 @@
 import { readFixtures, randomDomainName } from "@support/helpers/domains";
 import { expect, test } from "@support/fixtures";
 
-test("lists the user's domains with their role", async ({ domainsPage }) => {
+test("lists the user's domains with the permissions they hold", async ({
+  domainsPage,
+}) => {
   await domainsPage.goto();
   await domainsPage.expectLoaded();
 
-  // The setup signed the e2e user up for one: they own it.
+  // The setup signed the e2e user up for one: as its owner they hold some permissions there.
   await expect(
-    domainsPage.rows().filter({ hasText: "Propietario" }).first(),
+    domainsPage.table.getByRole("columnheader", { name: "Mis permisos" }),
+  ).toBeVisible();
+  await expect(
+    domainsPage.table.getByRole("gridcell", { name: /^[1-9]\d*$/ }).first(),
   ).toBeVisible();
 });
 

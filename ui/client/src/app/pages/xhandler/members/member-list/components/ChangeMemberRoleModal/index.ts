@@ -1,1 +1,0 @@
-export { ChangeMemberRoleModal } from "./ChangeMemberRoleModal";

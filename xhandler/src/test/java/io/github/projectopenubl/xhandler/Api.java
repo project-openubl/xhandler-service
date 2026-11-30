@@ -92,4 +92,21 @@ public final class Api {
         response.then().statusCode(201);
         return UUID.fromString(response.path("id"));
     }
+
+    /** Mirrors the user into xhandler (any authenticated call does) and returns their user id. */
+    public static String userId(String user) {
+        return as(user).get("/api/v1/me").then().statusCode(200).extract().path("id");
+    }
+
+    /** {@code owner} gives {@code role} on the domain to {@code user}, mirroring the user first. */
+    public static void grant(String owner, UUID domainId, String role, String user) {
+        userId(user);
+        as(owner).body(Map.of("role", role, "users", List.of(user))).post("/api/v1/domains/" + nameOf(domainId) + "/roles/add")
+                .then().statusCode(200);
+    }
+
+    /** A name no other run uses (the database outlives test runs). */
+    public static String randomName(String prefix) {
+        return prefix + "-" + UUID.randomUUID();
+    }
 }

@@ -4,7 +4,6 @@ import { useNavigate } from "@tanstack/react-router";
 
 import { Divider, PageSection } from "@patternfly/react-core";
 
-import { DOMAIN_ROLE_LABELS, type DomainRole } from "@app/hooks/useDomainRole";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
 
@@ -13,7 +12,7 @@ import { TypeaheadSelect } from "./TypeaheadSelect";
 /**
  * Page-level selector of the domain in the URL (`$domain`, ADR 0002): switching keeps the page
  * and re-scopes every query. `GET /domains` has no search, so it filters the user's domains
- * client-side; hidden with a single membership (nothing to switch to).
+ * client-side; hidden with a single domain (nothing to switch to).
  */
 export const DomainContextSelector: React.FC = () => {
   const domain = useSelectedDomain();
@@ -29,12 +28,7 @@ export const DomainContextSelector: React.FC = () => {
     .map((item) => ({
       value: item.name ?? "",
       label: item.name ?? "",
-      description: [
-        item.description,
-        DOMAIN_ROLE_LABELS[item.role as DomainRole] ?? item.role,
-      ]
-        .filter(Boolean)
-        .join(" · "),
+      description: item.description || undefined,
     }));
 
   return (
