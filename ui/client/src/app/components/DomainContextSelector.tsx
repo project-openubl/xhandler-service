@@ -12,16 +12,12 @@ import { TypeaheadSelect } from "./TypeaheadSelect";
 /**
  * Page-level selector of the domain in the URL (`$domain`, ADR 0002): switching keeps the page
  * and re-scopes every query. `GET /domains` has no search, so it filters the user's domains
- * client-side; hidden with a single domain (nothing to switch to).
+ * client-side. Always shown, even with a single domain, so the page says which domain it is.
  */
 export const DomainContextSelector: React.FC = () => {
   const domain = useSelectedDomain();
   const navigate = useNavigate();
   const { data: domains = [] } = useMyDomainsQuery();
-
-  if (domains.length < 2) {
-    return null;
-  }
 
   const options = domains
     .filter((item) => !!item.name)

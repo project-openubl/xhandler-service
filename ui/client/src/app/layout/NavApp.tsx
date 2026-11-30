@@ -49,7 +49,7 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   });
 
   // Domain pages carry the domain in the URL; elsewhere the last one opened (if still listed)
-  // or the only one.
+  // or the first one by name, so the domain links are always there (ADR 0002).
   const selectedDomain = useSelectedDomain();
   const lastDomain = useLastDomainStore((state) => state.lastDomain);
   // Only with a session: a 404 page outside the private routes renders this shell without one.
@@ -59,7 +59,11 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   const domain =
     selectedDomain ||
     domains?.find((item) => item.name === lastDomain)?.name ||
-    (domains?.length === 1 ? (domains[0].name ?? "") : "");
+    domains
+      ?.map((item) => item.name ?? "")
+      .filter((name) => !!name)
+      .sort((a, b) => a.localeCompare(b))[0] ||
+    "";
 
   // Company pages (U4) carry the company in the URL; their links show only there.
   const companyMatch = matchRoute({
@@ -94,6 +98,8 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   ] as const;
   // Domain administration (U1a), after the domain's companies and jobs.
   const domainLinks = [
+    { to: "/dominios/$domain/empresas", label: "Empresas" },
+    { to: "/dominios/$domain/trabajos", label: "Trabajos" },
     { to: "/dominios/$domain/documentos", label: "Comprobantes" },
     { to: "/dominios/$domain/borradores", label: "Emisión manual" },
     { to: "/dominios/$domain/acceso", label: "Acceso" },
@@ -170,48 +176,31 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
               >
                 <Link to="/dominios">Dominios</Link>
               </NavItem>
-              {domain ? (
-                <>
+              {domainLinks.map(({ to, label }) =>
+                domain ? (
                   <NavItem
+                    key={to}
                     isActive={
-                      !!matchRoute({
-                        to: "/dominios/$domain/empresas",
-                        params: { domain },
-                        fuzzy: true,
-                      })
+                      !!matchRoute({ to, params: { domain }, fuzzy: true })
                     }
                   >
-                    <Link to="/dominios/$domain/empresas" params={{ domain }}>
-                      Empresas
+                    <Link to={to} params={{ domain }}>
+                      {label}
                     </Link>
                   </NavItem>
+                ) : (
+                  // No domain yet: the link stays in place, disabled, until one exists.
                   <NavItem
-                    isActive={
-                      !!matchRoute({
-                        to: "/dominios/$domain/trabajos",
-                        params: { domain },
-                        fuzzy: true,
-                      })
-                    }
+                    key={to}
+                    preventDefault
+                    component="button"
+                    isActive={false}
+                    disabled
                   >
-                    <Link to="/dominios/$domain/trabajos" params={{ domain }}>
-                      Trabajos
-                    </Link>
+                    {label}
                   </NavItem>
-                  {domainLinks.map(({ to, label }) => (
-                    <NavItem
-                      key={to}
-                      isActive={
-                        !!matchRoute({ to, params: { domain }, fuzzy: true })
-                      }
-                    >
-                      <Link to={to} params={{ domain }}>
-                        {label}
-                      </Link>
-                    </NavItem>
-                  ))}
-                </>
-              ) : null}
+                ),
+              )}
               {domain && companyId
                 ? companyLinks.map(({ to, label }) => (
                     <NavItem
