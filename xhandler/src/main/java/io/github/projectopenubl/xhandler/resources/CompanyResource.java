@@ -11,6 +11,8 @@ import io.github.projectopenubl.xhandler.managers.CompanyManager;
 import io.github.projectopenubl.xhandler.models.SeriesProvider;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.models.DocumentDraftProvider;
+import io.github.projectopenubl.xhandler.models.DomainModel;
+import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.DefaultSeries;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
 import io.github.projectopenubl.xhandler.models.SeriesModel;
@@ -61,6 +63,8 @@ public class CompanyResource {
 
     private final DocumentDraftProvider draftProvider;
 
+    private final DomainProvider domainProvider;
+
 
 
 
@@ -76,8 +80,9 @@ public class CompanyResource {
             AuditManager auditor,
             IdempotencyManager idempotency,
             CompanyProvider companyProvider, SeriesProvider seriesProvider, CompanyManager companyManager, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
-            DocumentDraftProvider draftProvider) {
+            DocumentDraftProvider draftProvider, DomainProvider domainProvider) {
         this.draftProvider = draftProvider;
+        this.domainProvider = domainProvider;
         this.representationToModel = representationToModel;
         this.modelToRepresentation = modelToRepresentation;
         this.companyManager = companyManager;
@@ -99,6 +104,11 @@ public class CompanyResource {
         UUID domainId = access.idOf(domainName);
         return idempotency.create(domainId, Permission.ADD_COMPANY, idempotencyKey, idempotency.hash("company", domainId, request), () -> {
             DomainScope scope = access.enter(domainId, Permission.ADD_COMPANY);
+            // Share-locks the domain: a domain deletion (FOR UPDATE) can't miss a new company
+            DomainModel domain = domainProvider.getDomainForShare(domainId).orElseThrow(ApiException::notFound);
+            if ("exited".equals(domain.getStatus())) {
+                throw ApiException.conflict("domain_exited", "El dominio dejó la plataforma: no puede registrar empresas.");
+            }
             CompanyModel company = companyProvider.newCompany(Ids.newId());
             company.setDomainId(domainId);
             representationToModel.updateCompany(request, company);

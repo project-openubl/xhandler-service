@@ -1,9 +1,9 @@
 import type React from "react";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { useForm } from "react-hook-form";
 
 import { yupResolver } from "@hookform/resolvers/yup";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 
 import {
   ActionGroup,
@@ -24,6 +24,8 @@ import {
   StackItem,
 } from "@patternfly/react-core";
 
+import type { Domain } from "@app/client/xhandler";
+import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { ControlledTextField } from "@app/components/ControlledTextField";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { DomainContextSelector } from "@app/components/DomainContextSelector";
@@ -34,6 +36,7 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
 import {
+  useDomainDeleteMutation,
   useDomainDetailQuery,
   useDomainUpdateMutation,
 } from "@app/queries/xhandler/domains";
@@ -152,6 +155,11 @@ export const DomainSettings: React.FC = () => {
           <StackItem>
             <NotificationEmailCard />
           </StackItem>
+          {domain ? (
+            <StackItem>
+              <DeleteDomainCard domain={domain} />
+            </StackItem>
+          ) : null}
         </Stack>
       </PageSection>
     </>
@@ -343,5 +351,90 @@ const NotificationEmailForm: React.FC<{ current: string }> = ({ current }) => {
         </GatedButton>
       </ActionGroup>
     </Form>
+  );
+};
+
+interface IDeleteDomainCardProps {
+  domain: Domain;
+}
+
+/**
+ * Deletes the domain (owners), as in Pulp: only once it has no companies; one whose companies
+ * hold documents leaves through the exit, on Exportaciones (DESIGN.md §6, §13).
+ */
+const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
+  const navigate = useNavigate();
+  const { addNotification } = useNotifications();
+  const { disabledProps } = useDomainPermissions();
+  const [isOpen, setIsOpen] = useState(false);
+  const name = domain.name ?? "";
+
+  const deleteDomain = useDomainDeleteMutation({
+    onSuccess: (_data, deleted) => {
+      addNotification({
+        variant: "success",
+        title: `Se eliminó el dominio ${deleted.name ?? ""}`.trim(),
+      });
+      const lastDomain = useLastDomainStore.getState();
+      if (lastDomain.lastDomain === deleted.name) {
+        lastDomain.reset();
+      }
+      return navigate({ to: "/dominios", replace: true });
+    },
+    onError: (error, deleted) =>
+      addNotification({
+        variant: "danger",
+        ...getMutationErrorMessage({
+          error,
+          fallback:
+            `No se pudo eliminar el dominio ${deleted.name ?? ""}`.trim(),
+        }),
+      }),
+  });
+
+  return (
+    <Card>
+      <CardTitle component="h2">Eliminar dominio</CardTitle>
+      <CardBody>
+        <Stack hasGutter>
+          <StackItem>
+            <Content component={ContentVariants.p}>
+              Elimina el dominio con sus datos, accesos y archivos. Solo se
+              puede eliminar un dominio sin empresas: elimínelas o, si tienen
+              comprobantes que deben conservarse, use la{" "}
+              <Link
+                to="/dominios/$domain/exportaciones"
+                params={{ domain: name }}
+              >
+                salida del dominio
+              </Link>
+              .
+            </Content>
+          </StackItem>
+          <StackItem>
+            <GatedButton
+              variant="secondary"
+              onClick={() => setIsOpen(true)}
+              {...disabledProps("xhandler.delete_domain")}
+            >
+              Eliminar dominio
+            </GatedButton>
+          </StackItem>
+        </Stack>
+      </CardBody>
+      <ConfirmActionModal
+        isOpen={isOpen}
+        title="¿Eliminar el dominio?"
+        titleIconVariant="warning"
+        body="Se borran sus datos, accesos y archivos, y su nombre queda libre. No se puede deshacer."
+        confirmText={name}
+        confirmLabel="Eliminar"
+        confirmVariant="danger"
+        isConfirming={deleteDomain.isPending}
+        // Success navigates away; on error the dialog stays open for a retry
+        onConfirm={() => deleteDomain.mutate(domain)}
+        onCancel={() => setIsOpen(false)}
+      />
+    </Card>
   );
 };

@@ -1,5 +1,11 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.managers.DomainDeletionManager;
+import io.github.projectopenubl.xhandler.models.CompanyProvider;
+import io.github.projectopenubl.xhandler.models.DomainExitProvider;
+import io.quarkus.narayana.jta.QuarkusTransaction;
+import jakarta.ws.rs.DELETE;
+import org.jboss.logging.Logger;
 import io.github.projectopenubl.xhandler.models.utils.RepresentationToModel;
 import io.github.projectopenubl.xhandler.models.utils.ModelToRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.UpdateDomainRepresentation;
@@ -58,8 +64,15 @@ public class DomainResource {
     private final CurrentActor currentActor;
     private final DomainAccess access;
     private final AuditManager auditor;
+    private final CompanyProvider companyProvider;
+    private final DomainExitProvider exits;
+    private final DomainDeletionManager deletion;
 
-    public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, AuditManager auditor, DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel) {
+    public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, AuditManager auditor, DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
+            CompanyProvider companyProvider, DomainExitProvider exits, DomainDeletionManager deletion) {
+        this.companyProvider = companyProvider;
+        this.exits = exits;
+        this.deletion = deletion;
         this.representationToModel = representationToModel;
         this.modelToRepresentation = modelToRepresentation;
         this.roleAssignments = roleAssignments;
@@ -174,6 +187,56 @@ public class DomainResource {
             auditor.record(scope, "domain.updated", "domain", domainId, Map.of("field", "description"));
         }
         return modelToRepresentation.toRepresentation(domain, scope.permissions());
+    }
+
+    /**
+     * Deletes the domain, as pulpcore does: owners only, and only once it holds nothing that must
+     * be kept, i.e. no company (delete or deactivate them first; a domain whose companies hold
+     * documents leaves through the exit, DESIGN.md §13). The domain row is locked while checking,
+     * and creating a company share-locks it, so none appears in between. Then the domain becomes
+     * due for deletion and its files and rows go at once; if that fails halfway, the daily
+     * {@code domains.exit-deletion} job finishes it.
+     */
+    @APIResponse(responseCode = "204", description = "Dominio eliminado.")
+    @APIResponse(responseCode = "409", description = "El dominio aún tiene empresas o comprobantes, o lo retiene la plataforma.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "deleteDomain")
+    @DELETE
+    @Path("/{domain}")
+    public Response delete(@PathParam("domain") String name) {
+        UUID domainId = QuarkusTransaction.requiringNew().call(() -> markForDeletion(name));
+        try {
+            deletion.purge(domainId, "on request");
+        } catch (RuntimeException e) {
+            // Committed as due: the daily deletion job retries it
+            Logger.getLogger(DomainResource.class).warnf(e, "domain %s marked for deletion; its data will be deleted by the daily job", domainId);
+        }
+        return Response.noContent().build();
+    }
+
+    private UUID markForDeletion(String name) {
+        DomainScope scope = access.enter(name, Permission.DELETE_DOMAIN);
+        UUID domainId = scope.domainId();
+        DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
+        if (domain.isAuditHold() || domain.isArchivePlan()) {
+            throw ApiException.conflict("domain_retained",
+                    "La plataforma retiene este dominio (auditoría tributaria o plan de archivo): no se puede eliminar.");
+        }
+        if (!companyProvider.getCompanies(0, 1).isEmpty()) {
+            throw ApiException.conflict("domain_has_companies",
+                    "El dominio aún tiene empresas: elimínelas primero. Si alguna tiene comprobantes, el dominio sale de la plataforma"
+                            + " con la salida del dominio (en Exportaciones).");
+        }
+        if (exits.hasTaxRecords()) {
+            throw ApiException.conflict("domain_has_documents",
+                    "El dominio tiene comprobantes o recepciones que deben conservarse: use la salida del dominio (en Exportaciones).");
+        }
+        if (exits.hasPendingExport()) {
+            throw ApiException.conflict("export_in_progress", "Hay una exportación en curso. Espere a que termine.");
+        }
+        exits.markForDeletion(domainId);
+        auditor.record(scope, "domain.deleted", "domain", domainId, Map.of("name", domain.getName()));
+        return domainId;
     }
 
     /** The name, or 422 if it isn't a slug of at most 50 characters (pulpcore's rule). */

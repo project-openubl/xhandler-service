@@ -1,9 +1,13 @@
+import type { ReactNode } from "react";
+
+import type { Link } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
 import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
+  useDomainDeleteMutation,
   useDomainDetailQuery,
   useDomainUpdateMutation,
 } from "@app/queries/xhandler/domains";
@@ -17,6 +21,10 @@ import { DomainSettings } from "./DomainSettings";
 const navigate = vi.fn();
 vi.mock(import("@tanstack/react-router"), () => ({
   useNavigate: () => navigate,
+  // A plain anchor: the page only needs the link's text
+  Link: (({ children }: { children: ReactNode }) => (
+    <a href="#exportaciones">{children}</a>
+  )) as unknown as typeof Link,
 }));
 vi.mock(import("@app/components/DomainContextSelector"), () => ({
   DomainContextSelector: () => null,
@@ -35,11 +43,18 @@ vi.mock(import("@app/queries/xhandler/notifications"), () => ({
   useNotificationSettingsMutation: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/domains"), () => ({
+  useDomainDeleteMutation: vi.fn(),
   useDomainDetailQuery: vi.fn(),
   useDomainUpdateMutation: vi.fn(),
 }));
 
+const remove = vi.fn();
+
 const setUp = ({ isAdmin }: { isAdmin: boolean }) => {
+  vi.mocked(useDomainDeleteMutation).mockReturnValue({
+    mutate: remove,
+    isPending: false,
+  } as unknown as ReturnType<typeof useDomainDeleteMutation>);
   vi.mocked(useDomainPermissions).mockReturnValue({
     permissions: isAdmin ? ["xhandler.change_domain"] : [],
     can: () => isAdmin,
@@ -154,6 +169,32 @@ describe("DomainSettings", () => {
 
     await expect
       .element(screen.getByRole("button", { name: "Guardar dominio" }))
+      .toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("deletes the domain once its name is typed", async () => {
+    setUp({ isAdmin: true });
+    const screen = await render(<DomainSettings />);
+
+    await screen.getByRole("button", { name: "Eliminar dominio" }).click();
+    const confirm = screen.getByRole("button", {
+      name: "Eliminar",
+      exact: true,
+    });
+    await expect.element(confirm).toBeDisabled();
+    await screen.getByRole("dialog").getByRole("textbox").fill("bodega");
+    await confirm.click();
+
+    await expect.poll(() => remove.mock.calls.length).toBe(1);
+    expect(remove.mock.calls[0][0]).toMatchObject({ name: "bodega" });
+  });
+
+  it("doesn't let a non-owner delete the domain", async () => {
+    setUp({ isAdmin: false });
+    const screen = await render(<DomainSettings />);
+
+    await expect
+      .element(screen.getByRole("button", { name: "Eliminar dominio" }))
       .toHaveAttribute("aria-disabled", "true");
   });
 });

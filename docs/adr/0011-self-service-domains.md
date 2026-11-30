@@ -1,6 +1,6 @@
 ---
 name: self-service-domains
-description: Any signed-in person can create domains from Dominios (self-service signup), choosing the domain's unique name, and becomes their owner (the locked role xhandler.domain_owner on it); the API's refusals (email not verified, name taken) are shown in the form.
+description: Any signed-in person can create domains from Dominios (self-service signup), choosing the domain's unique name, and becomes their owner (the locked role xhandler.domain_owner on it); the API's refusals (email not verified, name taken) are shown in the form. Owners delete empty domains from Configuración; companies are deactivated or deleted from their page.
 status: Accepted
 ---
 
@@ -27,6 +27,14 @@ a platform admin included, has no way into the domain console.
 - [ ] The UI doesn't guess whether the user may create one: the API's refusal (email not
       verified, or a limit set outside the service) is shown in the form (ADR 0006); a name
       already taken (`name_taken`) is shown on the name field.
+- [ ] Owners delete a domain, as in Pulp, from **Configuración** (**Eliminar dominio**, the name
+      typed to confirm). The card says only a domain without companies can go and points to the
+      exit on **Exportaciones** for one whose companies hold documents; the API's refusal is
+      shown as returned. A deleted domain leaves the user on **Dominios**, and is forgotten as the
+      sidebar's last domain.
+- [ ] A company's page offers **Desactivar** / **Reactivar** and **Eliminar** (the RUC typed to
+      confirm) in its actions menu; a deactivated company is labelled **Desactivada** on its page
+      and in the list.
 
 ## Consequences
 

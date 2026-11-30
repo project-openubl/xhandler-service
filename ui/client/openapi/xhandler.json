@@ -2769,6 +2769,60 @@
         "security" : [ {
           "bearer" : [ ]
         } ]
+      },
+      "delete" : {
+        "operationId" : "deleteDomain",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Dominio eliminado."
+          },
+          "409" : {
+            "description" : "El dominio aún tiene empresas o comprobantes, o lo retiene la plataforma.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Delete",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
       }
     },
     "/api/v1/domains/{domain}/companies" : {

@@ -67,3 +67,28 @@ test("renames a domain and follows it to its new address", async ({
   await page.goto(`/dominios/${original}/configuracion`);
   await expect(page.getByText("No se pudo cargar el dominio")).toBeVisible();
 });
+
+test("deletes an empty domain, which then lists no more", async ({
+  page,
+  domainsPage,
+}) => {
+  const name = randomDomainName();
+  await domainsPage.goto();
+  await domainsPage.expectLoaded();
+  await page.getByRole("button", { name: "Nuevo dominio" }).click();
+  const dialog = page.getByRole("dialog", { name: "Nuevo dominio" });
+  await dialog.getByRole("textbox", { name: "Nombre", exact: true }).fill(name);
+  await dialog.getByRole("button", { name: "Crear" }).click();
+  await expect(page).toHaveURL(new RegExp(`/dominios/${name}/empresas`));
+
+  await page.goto(`/dominios/${name}/configuracion`);
+  await page.getByRole("button", { name: "Eliminar dominio" }).click();
+  const confirm = page.getByRole("button", { name: "Eliminar", exact: true });
+  await expect(confirm).toBeDisabled();
+  await page.getByRole("dialog").getByRole("textbox").fill(name);
+  await confirm.click();
+
+  await expect(page).toHaveURL(/\/dominios$/);
+  await expect(page.getByText(`Se eliminó el dominio ${name}`)).toBeVisible();
+  await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
+});

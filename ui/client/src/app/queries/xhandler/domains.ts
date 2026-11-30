@@ -10,6 +10,7 @@ import {
 import {
   type CreateDomain,
   createDomain,
+  deleteDomain,
   type Domain,
   type DomainSummary,
   getDomain,
@@ -126,6 +127,33 @@ export const useCreateDomainMutation = (
       }
       await queryClient.invalidateQueries({ queryKey: domainKeys.mine() });
       await options?.onSuccess?.(data, variables);
+    },
+    onError: options?.onError,
+  });
+};
+
+/**
+ * `DELETE /domains/{domain}` (`delete_domain`, owners): `204` once its data is gone, `409` while
+ * it still has companies or documents, or the platform retains it (pulpcore's protected delete).
+ */
+export const useDomainDeleteMutation = (
+  options?: IMutationCallbacks<void, Domain, XhandlerAxiosError>,
+) => {
+  const queryClient = useQueryClient();
+  return useMutation<void, XhandlerAxiosError, Domain>({
+    mutationFn: async (deleted) => {
+      await deleteDomain({
+        path: { domain: deleted.name ?? "" },
+        throwOnError: true,
+      });
+    },
+    onSuccess: async (data, deleted) => {
+      // Every family's keys carry the domain's name: their reads are now 404s
+      queryClient.removeQueries({
+        predicate: (query) => query.queryKey.includes(deleted.name),
+      });
+      await queryClient.invalidateQueries({ queryKey: domainKeys.mine() });
+      await options?.onSuccess?.(data, deleted);
     },
     onError: options?.onError,
   });

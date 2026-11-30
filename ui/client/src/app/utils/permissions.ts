@@ -43,7 +43,7 @@ export const DOMAIN_PERMISSION_ACTIONS = {
   "xhandler.change_email_suppression": "quitar direcciones suprimidas",
   "xhandler.change_notification": "cambiar los ajustes de avisos",
   "xhandler.export_domain": "exportar el dominio",
-  "xhandler.delete_domain": "pedir la salida del dominio",
+  "xhandler.delete_domain": "eliminar el dominio o pedir su salida",
 } as const satisfies Record<string, string>;
 
 export type DomainPermission = keyof typeof DOMAIN_PERMISSION_ACTIONS;

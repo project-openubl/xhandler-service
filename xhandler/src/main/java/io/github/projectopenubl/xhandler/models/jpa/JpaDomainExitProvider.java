@@ -95,6 +95,20 @@ public class JpaDomainExitProvider implements DomainExitProvider {
     }
 
     @Override
+    public boolean hasTaxRecords() {
+        return (Boolean) em.createNativeQuery(
+                        "SELECT EXISTS (SELECT 1 FROM xhandler.document) OR EXISTS (SELECT 1 FROM xhandler.reception)")
+                .getSingleResult();
+    }
+
+    @Override
+    public void markForDeletion(UUID domainId) {
+        em.createNativeStatement("""
+                        UPDATE xhandler.domain SET exit_requested_at = now(), delete_after = now(), status = 'exited', updated_at = now()
+                        WHERE id = :id""").setParameter("id", domainId).execute();
+    }
+
+    @Override
     public boolean hasExportCoveringAllDocuments() {
         return !em.createNativeQuery("""
                         SELECT 1 FROM xhandler.domain_export e WHERE e.status = 'done' AND e.done_at > now() - interval '30 days'

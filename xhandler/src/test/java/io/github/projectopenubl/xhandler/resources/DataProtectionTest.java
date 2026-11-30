@@ -10,6 +10,8 @@ import static io.restassured.RestAssured.given;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -153,6 +155,51 @@ class DataProtectionTest {
         as("olga").post("/api/admin/v1/data-protection/domains/" + nameOf(domain) + "/exit/cancel").then().statusCode(404);
         as("alice").get(base).then().statusCode(404);
         as("alice").body(Map.of("name", name)).post("/api/v1/domains").then().statusCode(201);
+    }
+
+    @Test
+    void an_empty_domain_is_deleted_at_once_as_in_pulpcore() {
+        String name = randomDomainName();
+        UUID domain = newDomain(name);
+        String base = "/api/v1/domains/" + nameOf(domain);
+        files.put(domain, "un archivo".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        // Owners only: an admin can't
+        Api.grant("alice", domain, "xhandler.domain_admin", "dave");
+        as("dave").delete(base).then().statusCode(403);
+
+        // Refused while it has companies; one without documents is deleted first
+        String ruc = Api.randomRuc();
+        UUID company = Api.createCompany("alice", domain, ruc);
+        as("alice").delete(base).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
+        as("alice").delete(base + "/companies/" + company).then().statusCode(204);
+
+        as("alice").delete(base).then().statusCode(204);
+        as("alice").get(base).then().statusCode(404);
+        as("alice").get("/api/v1/domains").then().statusCode(200).body("name", not(hasItem(name)));
+        assertEquals(1, count(domain, "SELECT count(*) FROM xhandler.domain_deletion WHERE domain_id = :p", domain));
+        assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.company WHERE domain_id = :p", domain));
+        assertTrue(files.list(io.github.projectopenubl.xhandler.files.FileStore.keyOf(domain, "")).isEmpty(), "every file of the domain is gone");
+        // Its name is released
+        as("alice").body(Map.of("name", name)).post("/api/v1/domains").then().statusCode(201);
+    }
+
+    @Test
+    void a_domain_with_documents_or_retained_is_not_deleted() {
+        UUID domain = newDomain(randomDomainName());
+        String base = "/api/v1/domains/" + nameOf(domain);
+        UUID company = companies.verified(domain, "fake");
+        docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
+        // Its company must keep its documents: deactivated, it still holds the domain
+        as("alice").delete(base + "/companies/" + company).then().statusCode(409).body("kind", equalTo("company_has_documents"));
+        as("alice").post(base + "/companies/" + company + "/deactivate").then().statusCode(200);
+        as("alice").delete(base).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
+
+        UUID held = newDomain(randomDomainName());
+        as("olga").body(Map.of("audit_hold", true)).put("/api/admin/v1/data-protection/domains/" + nameOf(held) + "/audit-hold")
+                .then().statusCode(200);
+        as("alice").delete("/api/v1/domains/" + nameOf(held)).then().statusCode(409).body("kind", equalTo("domain_retained"));
+        as("alice").get("/api/v1/domains/" + nameOf(held)).then().statusCode(200);
     }
 
     @Test
