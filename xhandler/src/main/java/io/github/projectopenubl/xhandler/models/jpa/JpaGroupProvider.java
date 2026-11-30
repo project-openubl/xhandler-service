@@ -28,6 +28,15 @@ public class JpaGroupProvider implements GroupProvider {
     }
 
     @Override
+    public GroupCounts getGroupCounts(UUID id) {
+        Object[] r = (Object[]) em.createNativeQuery("""
+                        SELECT (SELECT count(*) FROM xhandler.group_user WHERE group_id = :id),
+                               (SELECT count(*) FROM xhandler.group_role WHERE group_id = :id)""")
+                .setParameter("id", id).getSingleResult();
+        return new GroupCounts(((Number) r[0]).longValue(), ((Number) r[1]).longValue());
+    }
+
+    @Override
     public Optional<GroupModel> getGroupByName(String name) {
         return all(em.createNativeQuery("SELECT id, name, created_at FROM xhandler.app_group WHERE name = :n")
                 .setParameter("n", name).getResultList()).stream().findFirst();

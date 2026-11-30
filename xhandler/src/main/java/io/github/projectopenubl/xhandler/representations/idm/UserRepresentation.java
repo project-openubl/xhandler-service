@@ -17,4 +17,6 @@ public record UserRepresentation(
         @Schema(required = true) boolean isActive,
         @Schema(required = true) Instant dateJoined,
         Instant lastLogin,
-        @Schema(required = true) List<GroupRefRepresentation> groups) {}
+        @Schema(required = true) List<GroupRefRepresentation> groups,
+        @Schema(description = "Asignaciones de roles directas del usuario, en cualquier alcance. Solo en el detalle"
+                + " (`GET /users/{id}`); null en listas.") Long roleCount) {}

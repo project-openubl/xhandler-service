@@ -57,7 +57,7 @@ public class GroupResource {
         iam.require(Permission.VIEW_GROUP);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(groups.getGroups(name, from, size).stream().map(GroupResource::toRepresentation).toList(), size, from);
+        return new PageRepresentation<>(groups.getGroups(name, from, size).stream().map(g -> toRepresentation(g, null)).toList(), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Grupo creado.",
@@ -69,7 +69,7 @@ public class GroupResource {
     @Transactional
     public Response create(@Valid GroupRequestRepresentation request) {
         iam.require(Permission.ADD_GROUP);
-        return Response.status(201).entity(toRepresentation(groupManager.create(request.name()))).build();
+        return Response.status(201).entity(detail(groupManager.create(request.name()))).build();
     }
 
     @Operation(operationId = "getGroup", summary = "Un grupo (permiso xhandler.view_group)")
@@ -78,7 +78,7 @@ public class GroupResource {
     @Transactional
     public GroupRepresentation get(@PathParam("groupId") UUID groupId) {
         iam.require(Permission.VIEW_GROUP);
-        return toRepresentation(groupManager.getGroup(groupId));
+        return detail(groupManager.getGroup(groupId));
     }
 
     @APIResponse(responseCode = "200", description = "Grupo renombrado.",
@@ -91,7 +91,7 @@ public class GroupResource {
     @Transactional
     public GroupRepresentation update(@PathParam("groupId") UUID groupId, @Valid GroupRequestRepresentation request) {
         iam.require(Permission.CHANGE_GROUP);
-        return toRepresentation(groupManager.rename(groupId, request.name()));
+        return detail(groupManager.rename(groupId, request.name()));
     }
 
     @APIResponse(responseCode = "204", description = "Grupo eliminado, con sus asignaciones de roles.")
@@ -183,8 +183,14 @@ public class GroupResource {
         return Response.noContent().build();
     }
 
-    static GroupRepresentation toRepresentation(GroupModel g) {
-        return new GroupRepresentation(g.id(), g.name(), g.createdAt());
+    static GroupRepresentation toRepresentation(GroupModel g, GroupProvider.GroupCounts counts) {
+        return new GroupRepresentation(g.id(), g.name(), g.createdAt(), counts == null ? null : counts.users(),
+                counts == null ? null : counts.roles());
+    }
+
+    /** One group with its counts; lists leave them out (PageRepresentation). */
+    private GroupRepresentation detail(GroupModel g) {
+        return toRepresentation(g, groups.getGroupCounts(g.id()));
     }
 
     static GroupUserRepresentation toRepresentation(UserModel u) {

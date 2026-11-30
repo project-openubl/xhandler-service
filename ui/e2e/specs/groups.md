@@ -28,19 +28,19 @@ Then the "Nombre" field is marked invalid with the server's message and the dial
 
 ## Detail
 
-### GRP-USR-01 Add and remove a user
+### GRP-USR-02 Pick users to add, then remove one
 
-Summary: A user is added to a group by their exact username and removed from it; an unknown username is an in-form error.
+Summary: Users are picked from a filterable list to join a group, members can't be picked twice, the tab counts them, and a member is removed.
 
 Seed: a new group
 
-Given the group's "Usuarios" tab
-When I choose "Agregar usuario" and enter a username nobody has
-Then the in-form error "No se pudo agregar a <username>" shows
-When I enter my username instead
-Then the dialog closes and I am listed
-When I choose "Quitar" on my row and confirm "¿Quitar del grupo?"
-Then I am no longer listed
+Given the group's "Usuarios (0)" tab
+When I choose "Agregar usuarios", filter by my username, select my row and press "Agregar (1)"
+Then a success toast "Se agregó 1 usuario al grupo <name>" shows, the dialog closes, I am listed and the tab reads "Usuarios (1)"
+When I open "Agregar usuarios" again and filter by my username
+Then my row can't be selected
+When I close it, choose "Quitar" on my row and confirm "¿Quitar del grupo?"
+Then I am no longer listed and the tab reads "Usuarios (0)"
 
 ### GRP-ROL-01 Assign and remove a global role
 
@@ -48,8 +48,8 @@ Summary: A global role assigned to a group from its Roles tab is listed as "Glob
 
 Seed: a new group
 
-Given the group's "Roles" tab
+Given the group's "Roles (0)" tab
 When I assign "xhandler.iam_viewer" globally
-Then the row shows the role with the scope "Global"
+Then the row shows the role with the scope "Global" and the tab reads "Roles (1)"
 When I remove it
 Then the row is gone

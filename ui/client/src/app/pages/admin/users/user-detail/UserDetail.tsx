@@ -37,6 +37,7 @@ import {
   useUserActiveMutation,
 } from "@app/queries/xhandler/users";
 import { getMutationErrorMessage } from "@app/utils/apiError";
+import { withCount } from "@app/utils/withCount";
 
 import { UserGroupsTab } from "./components/UserGroupsTab";
 import { USER_DETAIL_TABS } from "./userDetailState";
@@ -171,13 +172,22 @@ export const UserDetail: React.FC<IUserDetailProps> = ({ userId }) => {
         >
           <Tab
             eventKey="grupos"
-            title={<TabTitleText>Grupos ({user.groups.length})</TabTitleText>}
+            title={
+              <TabTitleText>
+                {withCount("Grupos", user.groups.length)}
+              </TabTitleText>
+            }
           >
             <TabContentBody hasPadding>
               <UserGroupsTab user={user} />
             </TabContentBody>
           </Tab>
-          <Tab eventKey="roles" title={<TabTitleText>Roles</TabTitleText>}>
+          <Tab
+            eventKey="roles"
+            title={
+              <TabTitleText>{withCount("Roles", user.role_count)}</TabTitleText>
+            }
+          >
             <TabContentBody hasPadding>
               <PersistentStateScopeProvider prefix="roles">
                 <RoleAssignmentsTab

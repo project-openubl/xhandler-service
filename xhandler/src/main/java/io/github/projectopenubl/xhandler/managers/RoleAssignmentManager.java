@@ -195,7 +195,7 @@ public class RoleAssignmentManager {
             return new PrincipalsRepresentation(List.of(), List.of());
         }
         return new PrincipalsRepresentation(
-                users.getUsersExact(query).stream().filter(UserModel::active)
+                users.getUsersExact(query).stream()
                         .map(u -> new GroupUserRepresentation(u.id(), u.username(), u.email())).toList(),
                 groups.getGroupByName(query).stream().map(g -> new GroupRefRepresentation(g.id(), g.name())).toList());
     }

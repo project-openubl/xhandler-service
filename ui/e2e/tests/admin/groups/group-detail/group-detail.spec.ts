@@ -3,25 +3,25 @@ import { expect, test } from "@support/fixtures";
 import { GroupsPage, RoleAssignmentsTab } from "@support/pom/adminPages";
 
 /**
- * GRP-USR-01 · Add and remove a user
+ * GRP-USR-02 · Pick users to add, then remove one
  *
- * Summary: A user is added to a group by their exact username and removed from it; an unknown username is an in-form error.
+ * Summary: Users are picked from a filterable list to join a group, members can't be picked twice, the tab counts them, and a member is removed.
  *
  * Seed: a new group
  *
- * Given the group's "Usuarios" tab
- * When I choose "Agregar usuario" and enter a username nobody has
- * Then the in-form error "No se pudo agregar a <username>" shows
- * When I enter my username instead
- * Then the dialog closes and I am listed
- * When I choose "Quitar" on my row and confirm "¿Quitar del grupo?"
- * Then I am no longer listed
+ * Given the group's "Usuarios (0)" tab
+ * When I choose "Agregar usuarios", filter by my username, select my row and press "Agregar (1)"
+ * Then a success toast "Se agregó 1 usuario al grupo <name>" shows, the dialog closes, I am listed and the tab reads "Usuarios (1)"
+ * When I open "Agregar usuarios" again and filter by my username
+ * Then my row can't be selected
+ * When I close it, choose "Quitar" on my row and confirm "¿Quitar del grupo?"
+ * Then I am no longer listed and the tab reads "Usuarios (0)"
  */
 test(
-  "A user is added to a group by their exact username and removed from it; an unknown username is an in-form error.",
+  "Users are picked from a filterable list to join a group, members can't be picked twice, the tab counts them, and a member is removed.",
   {
-    tag: "@GRP-USR-01",
-    annotation: { type: "spec", description: "e2e/specs/groups.md#GRP-USR-01" },
+    tag: "@GRP-USR-02",
+    annotation: { type: "spec", description: "e2e/specs/groups.md#GRP-USR-02" },
   },
   async ({ page }) => {
     const name = `e2e-grupo-${crypto.randomUUID().slice(0, 8)}`;
@@ -30,25 +30,39 @@ test(
     await groups.create(name);
     await groups.row(name).getByRole("link").click();
     await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Usuarios (0)" })).toBeVisible();
 
     const users = page.getByRole("grid", {
       name: "Tabla de usuarios del grupo",
     });
-    await page.getByRole("button", { name: "Agregar usuario" }).click();
-    const dialog = page.getByRole("dialog", { name: "Agregar usuario" });
-    await dialog
-      .getByRole("textbox", { name: "Usuario" })
-      .fill("nadie-se-llama-asi");
-    await dialog.getByRole("button", { name: "Agregar" }).click();
-    await expect(
-      dialog.getByText("No se pudo agregar a nadie-se-llama-asi"),
-    ).toBeVisible();
+    const dialog = page.getByRole("dialog", { name: "Agregar usuarios" });
+    const myPickerRow = dialog
+      .getByRole("grid", { name: "Tabla de usuarios para agregar" })
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("gridcell", { name: E2E_USERNAME, exact: true }),
+      });
+    const openPicker = async () => {
+      await page.getByRole("button", { name: "Agregar usuarios" }).click();
+      await dialog.getByPlaceholder("Filtrar por usuario").fill(E2E_USERNAME);
+      await expect(myPickerRow).toBeVisible();
+    };
 
-    await dialog.getByRole("textbox", { name: "Usuario" }).fill(E2E_USERNAME);
-    await dialog.getByRole("button", { name: "Agregar" }).click();
+    await openPicker();
+    await myPickerRow.getByRole("checkbox").check();
+    await dialog.getByRole("button", { name: "Agregar (1)" }).click();
+    await expect(
+      page.getByText(`Se agregó 1 usuario al grupo ${name}`),
+    ).toBeVisible();
     await expect(dialog).toBeHidden();
     const row = users.getByRole("row").filter({ hasText: E2E_USERNAME });
     await expect(row).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Usuarios (1)" })).toBeVisible();
+
+    await openPicker();
+    await expect(myPickerRow.getByRole("checkbox")).toBeDisabled();
+    await dialog.getByRole("button", { name: "Cancelar" }).click();
+    await expect(dialog).toBeHidden();
 
     await row.getByRole("button", { name: "Kebab toggle" }).click();
     await page.getByRole("menuitem", { name: "Quitar" }).click();
@@ -56,6 +70,7 @@ test(
     await confirm.getByRole("button", { name: "Quitar", exact: true }).click();
     await expect(confirm).toBeHidden();
     await expect(row).toHaveCount(0);
+    await expect(page.getByRole("tab", { name: "Usuarios (0)" })).toBeVisible();
   },
 );
 
@@ -66,9 +81,9 @@ test(
  *
  * Seed: a new group
  *
- * Given the group's "Roles" tab
+ * Given the group's "Roles (0)" tab
  * When I assign "xhandler.iam_viewer" globally
- * Then the row shows the role with the scope "Global"
+ * Then the row shows the role with the scope "Global" and the tab reads "Roles (1)"
  * When I remove it
  * Then the row is gone
  */
@@ -84,12 +99,13 @@ test(
     await groups.goto();
     await groups.create(name);
     await groups.row(name).getByRole("link").click();
-    await page.getByRole("tab", { name: "Roles" }).click();
+    await page.getByRole("tab", { name: "Roles (0)" }).click();
 
     const roles = new RoleAssignmentsTab(page);
     const assigned = { role: "xhandler.iam_viewer", scope: "Global" };
     await roles.assign({ filter: "iam_viewer", roles: [assigned.role] });
     await expect(roles.row(assigned)).toBeVisible();
+    await expect(page.getByRole("tab", { name: "Roles (1)" })).toBeVisible();
     await roles.remove(assigned);
     await expect(roles.row(assigned)).toHaveCount(0);
   },

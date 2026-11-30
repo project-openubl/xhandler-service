@@ -16,11 +16,15 @@ public interface UserProvider {
 
     /**
      * Inserts or refreshes the user of {@code claims} and stamps {@code last_login}. A username held
-     * by another (deleted and recreated) Keycloak identity is moved aside first.
+     * by another (deleted and recreated) Keycloak identity is moved aside first: renamed
+     * {@code username~<id prefix>}, deactivated and without email; its assignments stay with it.
      */
     UserModel upsertUser(UUID newId, UserClaims claims);
 
     Optional<UserModel> getUser(UUID id);
+
+    /** The user's own role assignments (any scope), not those of their groups. */
+    long countUserRoles(UUID id);
 
     Optional<UserModel> getUserByUsername(String username);
 
@@ -29,7 +33,7 @@ public interface UserProvider {
 
     void setActive(UUID id, boolean active);
 
-    /** Users whose username is {@code q} or whose email is {@code q} (case-insensitive), exact matches only. */
+    /** Active users whose username is {@code q} or whose email is {@code q} (case-insensitive), exact matches only. */
     List<UserModel> getUsersExact(String q);
 
     /** The groups of each user in {@code userIds}. */
