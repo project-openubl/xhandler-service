@@ -11,8 +11,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Deletes the data of domains whose exit period is over (daily), and finishes the deletion of
- * empty domains deleted through the API whose request failed halfway.
+ * Deletes the data of every domain due for deletion: those whose exit period is over (the daily
+ * schedule) and those deleted through the API ({@code deleting}, enqueued by the request).
  */
 @ApplicationScoped
 public class DomainDeletionJob implements JobHandler {
@@ -33,7 +33,7 @@ public class DomainDeletionJob implements JobHandler {
     public Map<String, Object> run(JobContext context) {
         List<UUID> due = QuarkusTransaction.requiringNew().call(exits::getDomainsToDelete);
         for (UUID domainId : due) {
-            deletion.purge(domainId, "after its exit period");
+            deletion.purge(domainId, "when due");
         }
         return Map.of("deleted", due.size());
     }

@@ -1,11 +1,9 @@
 package io.github.projectopenubl.xhandler.resources;
 
-import io.github.projectopenubl.xhandler.managers.DomainDeletionManager;
+import io.github.projectopenubl.xhandler.jobs.JobStore;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.models.DomainExitProvider;
-import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.ws.rs.DELETE;
-import org.jboss.logging.Logger;
 import io.github.projectopenubl.xhandler.models.utils.RepresentationToModel;
 import io.github.projectopenubl.xhandler.models.utils.ModelToRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.UpdateDomainRepresentation;
@@ -66,13 +64,17 @@ public class DomainResource {
     private final AuditManager auditor;
     private final CompanyProvider companyProvider;
     private final DomainExitProvider exits;
-    private final DomainDeletionManager deletion;
+    private final JobStore jobStore;
+
+    /** The daily schedule's job and lock (V1 baseline): a run on request never overlaps it. */
+    static final String DELETION_JOB = "domains.exit-deletion";
+    static final String DELETION_LOCK = "schedule:domain-exit-deletion";
 
     public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, AuditManager auditor, DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
-            CompanyProvider companyProvider, DomainExitProvider exits, DomainDeletionManager deletion) {
+            CompanyProvider companyProvider, DomainExitProvider exits, JobStore jobStore) {
         this.companyProvider = companyProvider;
         this.exits = exits;
-        this.deletion = deletion;
+        this.jobStore = jobStore;
         this.representationToModel = representationToModel;
         this.modelToRepresentation = modelToRepresentation;
         this.roleAssignments = roleAssignments;
@@ -93,7 +95,7 @@ public class DomainResource {
         }
         // A user holding only global identity permissions has no domain to show
         return membership.getDomainsOf(actor.userId()).stream()
-                .map(r -> new DomainSummaryRepresentation(r.id(), r.name(), r.description(), List.copyOf(Permission.domainOnly(r.permissions()))))
+                .map(r -> new DomainSummaryRepresentation(r.id(), r.name(), r.description(), r.status(), List.copyOf(Permission.domainOnly(r.permissions()))))
                 .filter(r -> !r.permissions().isEmpty())
                 .toList();
     }
@@ -190,34 +192,40 @@ public class DomainResource {
     }
 
     /**
-     * Deletes the domain, as pulpcore does: owners only, and only once it holds nothing that must
-     * be kept, i.e. no company (delete or deactivate them first; a domain whose companies hold
-     * documents leaves through the exit, DESIGN.md §13). The domain row is locked while checking,
-     * and creating a company share-locks it, so none appears in between. Then the domain becomes
-     * due for deletion and its files and rows go at once; if that fails halfway, the daily
-     * {@code domains.exit-deletion} job finishes it.
+     * Deletes the domain, as pulpcore does: owners only, only once it holds nothing that must be
+     * kept, i.e. no company (delete or deactivate them first; a domain whose companies hold
+     * documents leaves through the exit, DESIGN.md §13), and asynchronously. The domain row is
+     * locked while checking, and creating a company share-locks it, so none appears in between.
+     * The domain becomes {@code deleting} and a platform job ({@code domains.exit-deletion}, which
+     * the daily schedule also runs) deletes its files and rows. A deleting domain grants no
+     * permission (its pages are 404s at once); only its members' list still shows it, marked.
      */
-    @APIResponse(responseCode = "204", description = "Dominio eliminado.")
+    @APIResponse(responseCode = "202", description = "El dominio se está eliminando; lo borra un trabajo.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
     @APIResponse(responseCode = "409", description = "El dominio aún tiene empresas o comprobantes, o lo retiene la plataforma.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "deleteDomain")
     @DELETE
     @Path("/{domain}")
+    @Transactional
     public Response delete(@PathParam("domain") String name) {
-        UUID domainId = QuarkusTransaction.requiringNew().call(() -> markForDeletion(name));
-        try {
-            deletion.purge(domainId, "on request");
-        } catch (RuntimeException e) {
-            // Committed as due: the daily deletion job retries it
-            Logger.getLogger(DomainResource.class).warnf(e, "domain %s marked for deletion; its data will be deleted by the daily job", domainId);
-        }
-        return Response.noContent().build();
-    }
-
-    private UUID markForDeletion(String name) {
         DomainScope scope = access.enter(name, Permission.DELETE_DOMAIN);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
+        checkDeletable(domain);
+        exits.markForDeletion(domainId);
+        // A platform job: a job of the domain would be among the rows it deletes
+        jobStore.enqueuePlatform(DELETION_JOB, 2, Map.of("trigger", "request"), List.of(DELETION_LOCK));
+        jobStore.notifyWakeup();
+        auditor.record(scope, "domain.deleted", "domain", domainId, Map.of("name", domain.getName()));
+        domainProvider.refresh(domain);
+        return Response.accepted(modelToRepresentation.toRepresentation(domain, scope.permissions())).build();
+    }
+
+    private void checkDeletable(DomainModel domain) {
+        if (!"active".equals(domain.getStatus())) {
+            throw ApiException.conflict("not_active", "El dominio no está activo.");
+        }
         if (domain.isAuditHold() || domain.isArchivePlan()) {
             throw ApiException.conflict("domain_retained",
                     "La plataforma retiene este dominio (auditoría tributaria o plan de archivo): no se puede eliminar.");
@@ -234,9 +242,6 @@ public class DomainResource {
         if (exits.hasPendingExport()) {
             throw ApiException.conflict("export_in_progress", "Hay una exportación en curso. Espere a que termine.");
         }
-        exits.markForDeletion(domainId);
-        auditor.record(scope, "domain.deleted", "domain", domainId, Map.of("name", domain.getName()));
-        return domainId;
     }
 
     /** The name, or 422 if it isn't a slug of at most 50 characters (pulpcore's rule). */

@@ -174,14 +174,30 @@ class DataProtectionTest {
         as("alice").delete(base).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
         as("alice").delete(base + "/companies/" + company).then().statusCode(204);
 
-        as("alice").delete(base).then().statusCode(204);
-        as("alice").get(base).then().statusCode(404);
+        // Asynchronous, as pulpcore: 202 while a job deletes it, and its pages are gone at once
+        as("alice").delete(base).then().statusCode(202).body("status", equalTo("deleting"));
+        as("alice").delete(base).then().statusCode(404);
+        await().atMost(Duration.ofSeconds(30)).until(() -> as("alice").get(base).then().extract().statusCode() == 404);
         as("alice").get("/api/v1/domains").then().statusCode(200).body("name", not(hasItem(name)));
         assertEquals(1, count(domain, "SELECT count(*) FROM xhandler.domain_deletion WHERE domain_id = :p", domain));
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.company WHERE domain_id = :p", domain));
         assertTrue(files.list(io.github.projectopenubl.xhandler.files.FileStore.keyOf(domain, "")).isEmpty(), "every file of the domain is gone");
         // Its name is released
         as("alice").body(Map.of("name", name)).post("/api/v1/domains").then().statusCode(201);
+    }
+
+    @Test
+    void a_deleting_domain_is_listed_as_such_and_its_pages_are_gone() {
+        String name = randomDomainName();
+        UUID domain = newDomain(name);
+        // Deleting without a due date, so no job removes it under the test
+        sql("UPDATE xhandler.domain SET status = 'deleting' WHERE id = :t", Map.of("t", domain));
+
+        as("alice").get("/api/v1/domains").then().statusCode(200)
+                .body("find { it.name == '" + name + "' }.status", equalTo("deleting"));
+        as("alice").get("/api/v1/domains/" + name).then().statusCode(404);
+        as("alice").body(Map.of("ruc", Api.randomRuc(), "razon_social", "X")).post("/api/v1/domains/" + name + "/companies")
+                .then().statusCode(404);
     }
 
     @Test

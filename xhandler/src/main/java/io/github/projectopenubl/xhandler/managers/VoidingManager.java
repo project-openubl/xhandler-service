@@ -108,7 +108,7 @@ public class VoidingManager {
         // Lock order (§10.8 rule 4): company → daily counter → documents
         CompanyModel company = companyProvider.getCompanyForShare(original.getCompanyId()).orElse(null);
         DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
-        if (domain != null && "exited".equals(domain.getStatus())) {
+        if (domain != null && ("exited".equals(domain.getStatus()) || "deleting".equals(domain.getStatus()))) {
             throw ApiException.conflict("domain_exited", "El dominio dejó la plataforma: no puede anular comprobantes.");
         }
         check(original, request);

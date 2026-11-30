@@ -54,7 +54,7 @@ public interface DomainExitProvider {
     /** Whether the open domain holds any document or reception: tax records it must keep. */
     boolean hasTaxRecords();
 
-    /** The domain is deleted now (as an exit due at once): status exited, {@code delete_after} now. */
+    /** The domain is to be deleted now (as an exit due at once): status deleting, {@code delete_after} now. */
     void markForDeletion(UUID domainId);
 
     /** Whether a done export of the last 30 days is newer than every document. */

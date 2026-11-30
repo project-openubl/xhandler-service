@@ -18,12 +18,17 @@ import {
   type UpdateDomain,
   updateDomain,
 } from "@app/client/xhandler";
+import { DEFAULT_REFETCH_INTERVAL } from "@app/constants";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
 
 export const DomainsQueryKey = "domains";
+
+/** A domain a job is deleting (`DELETE /domains/{domain}` answered `202`): listed, but its pages are gone. */
+export const isDomainDeleting = (domain: { status?: string }) =>
+  domain.status === "deleting";
 
 /**
  * Query-key factory mirroring the REST paths; a prefix invalidates every variant. Keys carry the
@@ -46,6 +51,9 @@ export const myDomainsQueryOptions = queryOptions<
   queryKey: domainKeys.mine(),
   queryFn: async () => (await listDomains({ throwOnError: true })).data,
   staleTime: 60 * 1000,
+  // Server-derived state (ADR 0007): poll while a job is deleting one of them.
+  refetchInterval: (query) =>
+    query.state.data?.some(isDomainDeleting) ? DEFAULT_REFETCH_INTERVAL : false,
 });
 
 /** `options.enabled` lets the shell skip it while xhandler-service is down. */
@@ -133,26 +141,28 @@ export const useCreateDomainMutation = (
 };
 
 /**
- * `DELETE /domains/{domain}` (`delete_domain`, owners): `204` once its data is gone, `409` while
- * it still has companies or documents, or the platform retains it (pulpcore's protected delete).
+ * `DELETE /domains/{domain}` (`delete_domain`, owners): asynchronous, as pulpcore's. `202` with
+ * the domain `deleting` while a job removes it; `409` while it still has companies or
+ * documents, or the platform retains it.
  */
 export const useDomainDeleteMutation = (
   options?: IMutationCallbacks<
-    void,
+    Domain,
     Domain | DomainSummary,
     XhandlerAxiosError
   >,
 ) => {
   const queryClient = useQueryClient();
-  return useMutation<void, XhandlerAxiosError, Domain | DomainSummary>({
-    mutationFn: async (deleted) => {
-      await deleteDomain({
-        path: { domain: deleted.name ?? "" },
-        throwOnError: true,
-      });
-    },
+  return useMutation<Domain, XhandlerAxiosError, Domain | DomainSummary>({
+    mutationFn: async (deleted) =>
+      (
+        await deleteDomain({
+          path: { domain: deleted.name ?? "" },
+          throwOnError: true,
+        })
+      ).data,
     onSuccess: async (data, deleted) => {
-      // Every family's keys carry the domain's name: their reads are now 404s
+      // Its pages are 404s from now on; the list shows it deleting until the job is done
       queryClient.removeQueries({
         predicate: (query) => query.queryKey.includes(deleted.name),
       });

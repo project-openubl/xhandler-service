@@ -9,7 +9,9 @@ import {
   ContentVariants,
   Flex,
   FlexItem,
+  Label,
   PageSection,
+  Spinner,
 } from "@patternfly/react-core";
 import { DataView, DataViewTable } from "@patternfly/react-data-view";
 import { ActionsColumn } from "@patternfly/react-table";
@@ -22,6 +24,7 @@ import { TableEmptyState } from "@app/components/TableEmptyState";
 import { domainDeniedProps } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
+  isDomainDeleting,
   useDomainDeleteMutation,
   useMyDomainsQuery,
 } from "@app/queries/xhandler/domains";
@@ -45,8 +48,8 @@ export const DomainList: React.FC = () => {
   const deleteDomain = useDomainDeleteMutation({
     onSuccess: (_data, deleted) => {
       addNotification({
-        variant: "success",
-        title: `Se eliminó el dominio ${deleted.name ?? ""}`.trim(),
+        variant: "info",
+        title: `Se está eliminando el dominio ${deleted.name ?? ""}`.trim(),
       });
       const lastDomain = useLastDomainStore.getState();
       if (lastDomain.lastDomain === deleted.name) {
@@ -64,10 +67,16 @@ export const DomainList: React.FC = () => {
       }),
   });
 
+  // A Status column only while a domain is being deleted, as pulp-ui-2's task status
+  const hasDeleting = (data ?? []).some(isDomainDeleting);
   const columns: DataViewTh[] = [
     { cell: "Dominio", props: { width: 30 } },
-    { cell: "Descripción", props: { width: 50 } },
+    {
+      cell: "Descripción",
+      props: { width: hasDeleting ? (35 as const) : (50 as const) },
+    },
     { cell: "Mis permisos", props: { width: 20 } },
+    ...(hasDeleting ? [{ cell: "Estado", props: { width: 15 as const } }] : []),
     { cell: "" },
   ];
 
@@ -75,16 +84,18 @@ export const DomainList: React.FC = () => {
     id: domain.id ?? domain.name ?? "",
     row: [
       {
-        cell: domain.name ? (
-          <Link
-            to="/dominios/$domain/empresas"
-            params={{ domain: domain.name }}
-          >
-            {domain.name}
-          </Link>
-        ) : (
-          "-"
-        ),
+        cell:
+          domain.name && !isDomainDeleting(domain) ? (
+            <Link
+              to="/dominios/$domain/empresas"
+              params={{ domain: domain.name }}
+            >
+              {domain.name}
+            </Link>
+          ) : (
+            // A deleting domain's pages are gone: its name, without a link
+            domain.name || "-"
+          ),
         props: { modifier: "truncate" as const },
       },
       {
@@ -94,6 +105,23 @@ export const DomainList: React.FC = () => {
       {
         cell: String(domain.permissions?.length ?? 0),
       },
+      ...(hasDeleting
+        ? [
+            {
+              cell: isDomainDeleting(domain) ? (
+                <Label
+                  color="orange"
+                  isCompact
+                  icon={<Spinner size="sm" aria-label="Eliminando" />}
+                >
+                  Eliminando…
+                </Label>
+              ) : (
+                "Activo"
+              ),
+            },
+          ]
+        : []),
       {
         cell: (
           <ActionsColumn
@@ -102,9 +130,11 @@ export const DomainList: React.FC = () => {
                 title: "Eliminar",
                 onClick: () => setDeleteTarget(domain),
                 // The row's own permissions: the list spans domains
-                ...(domain.permissions?.includes("xhandler.delete_domain")
-                  ? {}
-                  : domainDeniedProps("xhandler.delete_domain")),
+                ...(isDomainDeleting(domain)
+                  ? { isDisabled: true }
+                  : domain.permissions?.includes("xhandler.delete_domain")
+                    ? {}
+                    : domainDeniedProps("xhandler.delete_domain")),
               },
             ]}
             popperProps={{ position: "right" }}

@@ -553,6 +553,10 @@
           "description" : {
             "type" : "string"
           },
+          "status" : {
+            "type" : "string",
+            "description" : "active, o deleting mientras un trabajo borra sus datos (DELETE /domains/{domain})."
+          },
           "permissions" : {
             "type" : "array",
             "items" : {
@@ -2781,8 +2785,15 @@
           }
         } ],
         "responses" : {
-          "204" : {
-            "description" : "Dominio eliminado."
+          "202" : {
+            "description" : "El dominio se está eliminando; lo borra un trabajo.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Domain"
+                }
+              }
+            }
           },
           "409" : {
             "description" : "El dominio aún tiene empresas o comprobantes, o lo retiene la plataforma.",

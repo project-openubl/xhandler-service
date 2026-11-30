@@ -104,7 +104,7 @@ public class JpaDomainExitProvider implements DomainExitProvider {
     @Override
     public void markForDeletion(UUID domainId) {
         em.createNativeStatement("""
-                        UPDATE xhandler.domain SET exit_requested_at = now(), delete_after = now(), status = 'exited', updated_at = now()
+                        UPDATE xhandler.domain SET exit_requested_at = now(), delete_after = now(), status = 'deleting', updated_at = now()
                         WHERE id = :id""").setParameter("id", domainId).execute();
     }
 

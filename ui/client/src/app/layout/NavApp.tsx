@@ -10,7 +10,10 @@ import { useAuth } from "@app/hooks/useAuth";
 import { useGlobalPermissions } from "@app/hooks/useGlobalPermissions";
 import { usePlatformRoles } from "@app/hooks/usePlatformRoles";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
-import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
+import {
+  isDomainDeleting,
+  useMyDomainsQuery,
+} from "@app/queries/xhandler/domains";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 
 import { type NavGroup, navGroupOf } from "./navGroup";
@@ -119,10 +122,12 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   const { data: domains } = useMyDomainsQuery({
     options: { enabled: xhandler.isAvailable && auth.isAuthenticated() },
   });
+  // A deleting domain's pages are gone: never a fallback
+  const listed = domains?.filter((item) => !isDomainDeleting(item));
   const domain =
     selectedDomain ||
-    domains?.find((item) => item.name === lastDomain)?.name ||
-    domains
+    listed?.find((item) => item.name === lastDomain)?.name ||
+    listed
       ?.map((item) => item.name ?? "")
       .filter((name) => !!name)
       .sort((a, b) => a.localeCompare(b))[0] ||

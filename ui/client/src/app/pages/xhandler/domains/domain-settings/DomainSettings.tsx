@@ -372,8 +372,8 @@ const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
   const deleteDomain = useDomainDeleteMutation({
     onSuccess: (_data, deleted) => {
       addNotification({
-        variant: "success",
-        title: `Se eliminó el dominio ${deleted.name ?? ""}`.trim(),
+        variant: "info",
+        title: `Se está eliminando el dominio ${deleted.name ?? ""}`.trim(),
       });
       const lastDomain = useLastDomainStore.getState();
       if (lastDomain.lastDomain === deleted.name) {

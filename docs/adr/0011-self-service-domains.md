@@ -32,8 +32,11 @@ a platform admin included, has no way into the domain console.
       the row's own permissions) or from **Configuración** (**Eliminar dominio**); both ask for the
       name typed to confirm. The card says only a domain without companies can go and points to the
       exit on **Exportaciones** for one whose companies hold documents; the API's refusal is
-      shown as returned. A deleted domain leaves the user on **Dominios**, and is forgotten as the
-      sidebar's last domain.
+      shown as returned. Deletion is asynchronous, as Pulp's: the toast says the domain is being
+      deleted, the user lands on **Dominios**, where its row shows **Eliminando…** in an
+      **Estado** column (shown only while a domain is being deleted), without a link or actions,
+      and the list polls until it is gone. A deleting domain is no option of the domain selector
+      nor the sidebar's last domain.
 - [ ] A company's page offers **Desactivar** / **Reactivar** and **Eliminar** (the RUC typed to
       confirm) in its actions menu; a deactivated company is labelled **Desactivada** on its page
       and in the list.

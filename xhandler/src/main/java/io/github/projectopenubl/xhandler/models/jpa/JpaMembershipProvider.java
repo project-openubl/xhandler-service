@@ -44,10 +44,10 @@ public class JpaMembershipProvider implements MembershipProvider {
     public List<MemberDomain> getDomainsOf(UUID userId) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
-                        "SELECT id, name, description, array_to_string(permissions, ',') FROM xhandler.domains_of(:user)")
+                        "SELECT id, name, description, status, array_to_string(permissions, ',') FROM xhandler.domains_of(:user)")
                 .setParameter("user", userId)
                 .getResultList();
-        return rows.stream().map(r -> new MemberDomain((UUID) r[0], (String) r[1], (String) r[2], split((String) r[3]))).toList();
+        return rows.stream().map(r -> new MemberDomain((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], split((String) r[4]))).toList();
     }
 
     static List<String> split(String codenames) {

@@ -5,7 +5,10 @@ import { useNavigate } from "@tanstack/react-router";
 import { Divider, PageSection } from "@patternfly/react-core";
 
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
-import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
+import {
+  isDomainDeleting,
+  useMyDomainsQuery,
+} from "@app/queries/xhandler/domains";
 
 import { TypeaheadSelect } from "./TypeaheadSelect";
 
@@ -20,7 +23,8 @@ export const DomainContextSelector: React.FC = () => {
   const { data: domains = [] } = useMyDomainsQuery();
 
   const options = domains
-    .filter((item) => !!item.name)
+    // A deleting domain's pages are gone
+    .filter((item) => !!item.name && !isDomainDeleting(item))
     .map((item) => ({
       value: item.name ?? "",
       label: item.name ?? "",

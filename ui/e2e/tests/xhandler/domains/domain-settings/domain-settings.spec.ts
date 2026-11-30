@@ -70,7 +70,7 @@ test("renames a domain and follows it to its new address", async ({
   await expect(page.getByText("No se pudo cargar el dominio")).toBeVisible();
 });
 
-test("deletes an empty domain, which then lists no more", async ({
+test("deletes an empty domain in the background, as Pulp", async ({
   page,
   domainsPage,
 }) => {
@@ -90,7 +90,15 @@ test("deletes an empty domain, which then lists no more", async ({
   await page.getByRole("dialog").getByRole("textbox").fill(name);
   await confirm.click();
 
+  // Answered at once; a job deletes it and the list polls until its row is gone
   await expect(page).toHaveURL(/\/dominios$/);
-  await expect(page.getByText(`Se eliminó el dominio ${name}`)).toBeVisible();
+  await expect(
+    page.getByText(`Se está eliminando el dominio ${name}`),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name, exact: true })).toHaveCount(0);
+  await expect(
+    page.getByRole("grid", { name: "Tabla de dominios" }).getByText(name, {
+      exact: true,
+    }),
+  ).toHaveCount(0, { timeout: 30_000 });
 });

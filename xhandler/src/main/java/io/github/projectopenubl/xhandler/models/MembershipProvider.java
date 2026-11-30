@@ -11,7 +11,7 @@ import java.util.UUID;
 public interface MembershipProvider {
 
     /** A domain where the user holds an assignment, with their permission codenames there. */
-    record MemberDomain(UUID id, String name, String description, List<String> permissions) {}
+    record MemberDomain(UUID id, String name, String description, String status, List<String> permissions) {}
 
     /** The user's permission codenames on the domain ({@code xhandler.domain_permissions}); empty if none. */
     List<String> getDomainPermissions(UUID domainId, UUID userId);
