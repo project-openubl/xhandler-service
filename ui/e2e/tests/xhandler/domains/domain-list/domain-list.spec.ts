@@ -16,7 +16,7 @@ test("lists the user's domains with the permissions they hold", async ({
   ).toBeVisible();
 });
 
-test("creates a domain and opens it by its name", async ({
+test("creates a domain with a label, finds it by name and label, edits and deletes it", async ({
   page,
   domainsPage,
 }) => {
@@ -35,22 +35,61 @@ test("creates a domain and opens it by its name", async ({
     dialog.getByText("Usa solo letras, números, guiones y guiones bajos"),
   ).toBeVisible();
 
-  // Names are unique and the stack outlives the run: a random one
+  // Names are unique and the stack outlives the run: a random one. The installation's storage
+  // (the stack has no second S3 for a bucket of its own)
   const domain = randomDomainName();
   await name.fill(domain);
   await dialog
     .getByRole("textbox", { name: "Descripción", exact: true })
     .fill("Dominio de prueba E2E");
+  await dialog
+    .getByRole("textbox", { name: "Nueva etiqueta" })
+    .fill(`e2e=${domain}`);
+  await dialog.getByRole("button", { name: "Agregar etiqueta" }).click();
   await dialog.getByRole("button", { name: "Crear" }).click();
 
   // Stays on the list, as Pulp's, with the new row in it
   await expect(page.getByText(`Se creó el dominio ${domain}`)).toBeVisible();
   await expect(page).toHaveURL(/\/dominios$/);
-  // The list pages by name: filter to find the new row
-  await page.getByPlaceholder("Filtrar por nombre").fill(domain);
+  // Found by its label (pulp_label_select)…
+  await page
+    .getByPlaceholder("clave, clave=valor, !clave…")
+    .fill(`e2e=${domain}`);
+  const row = domainsPage.table.getByRole("row").filter({ hasText: domain });
   await expect(
-    page.getByRole("link", { name: domain, exact: true }),
+    row.getByRole("link", { name: domain, exact: true }),
   ).toBeVisible();
+  await expect(row).toContainText("Predeterminado");
+  // …and by its name
+  await page.getByRole("button", { name: "Limpiar filtros" }).first().click();
+  await page.getByPlaceholder("Filtrar por nombre").fill(domain);
+  await expect(row).toContainText(`e2e=${domain}`);
+
+  // Edited in the modal: the description, through the update job
+  await row.getByRole("button", { name: /acciones|kebab/i }).click();
+  await page.getByRole("menuitem", { name: "Editar", exact: true }).click();
+  const edit = page.getByRole("dialog", {
+    name: `Editar el dominio ${domain}`,
+  });
+  await edit
+    .getByRole("textbox", { name: "Descripción", exact: true })
+    .fill("Editado por E2E");
+  await edit.getByRole("button", { name: "Guardar" }).click();
+  await expect(row).toContainText("Editado por E2E", { timeout: 30_000 });
+
+  // Deleted in the background, as pulpcore's: the row goes once the job ends
+  await row.getByRole("button", { name: /acciones|kebab/i }).click();
+  await page.getByRole("menuitem", { name: "Eliminar" }).click();
+  await page.getByRole("dialog").getByRole("textbox").fill(domain);
+  await page.getByRole("button", { name: "Eliminar", exact: true }).click();
+  await expect(
+    page.getByText(`Se está eliminando el dominio ${domain}`),
+  ).toBeVisible();
+  await expect(
+    domainsPage.table.getByText(domain, { exact: true }),
+  ).toHaveCount(0, {
+    timeout: 30_000,
+  });
 });
 
 test("refuses a name already taken, in the form", async ({

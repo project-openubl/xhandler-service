@@ -11,6 +11,7 @@ import {
   Flex,
   FlexItem,
   Label,
+  LabelGroup,
   PageSection,
   PaginationVariant,
   Spinner,
@@ -21,6 +22,8 @@ import {
   DataViewTable,
   DataViewTextFilter,
   DataViewToolbar,
+  type DataViewTr,
+  type ExpandableContent,
 } from "@patternfly/react-data-view";
 import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
 import { ActionsColumn } from "@patternfly/react-table";
@@ -30,6 +33,8 @@ import { ClearFiltersButton } from "@app/components/ClearFiltersButton";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
+import { DomainModal } from "@app/components/DomainModal";
+import { DomainStorageDetails } from "@app/components/DomainStorageDetails";
 import { GatedButton } from "@app/components/GatedButton";
 import { ListPagination } from "@app/components/ListPagination";
 import { TableEmptyState } from "@app/components/TableEmptyState";
@@ -42,6 +47,7 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import {
   isDomainDeleting,
+  isDomainInFlight,
   useDomainDeleteMutation,
   useDomainsListQuery,
 } from "@app/queries/xhandler/domains";
@@ -49,9 +55,12 @@ import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import type { DomainPermission } from "@app/utils/permissions";
+import { columnSort } from "@app/utils/sortHelpers";
 
-import { CreateDomainModal } from "./components/CreateDomainModal";
-import { DOMAIN_LIST_STATE } from "./domainListState";
+import { DomainMigrateModal } from "./components/DomainMigrateModal";
+import { EditDomainLabelsModal } from "./components/EditDomainLabelsModal";
+import { DOMAIN_LIST_STATE, DOMAIN_SORT_KEYS } from "./domainListState";
 
 /**
  * Dominios, mounted only with domains enabled (as pulp-ui-2's DomainsGuard), so its queries don't
@@ -88,12 +97,67 @@ export const DomainList: React.FC = () => {
   return <DomainTable />;
 };
 
+/** pulpcore forbids editing or deleting the default domain. */
+const DEFAULT_DOMAIN_REASON = {
+  isAriaDisabled: true,
+  tooltipProps: {
+    content: "El dominio predeterminado no se puede modificar ni eliminar.",
+  },
+};
+
+/** The Almacenamiento column: it expands into the domain's storage details. */
+const STORAGE_COLUMN_INDEX = 3;
+
+interface IDomainLabelsCellProps {
+  labels?: Record<string, string>;
+}
+
+const DomainLabelsCell: React.FC<IDomainLabelsCellProps> = ({ labels }) => {
+  const entries = Object.entries(labels ?? {});
+  if (entries.length === 0) return "-";
+  return (
+    <LabelGroup numLabels={3} isCompact aria-label="Etiquetas">
+      {entries.map(([key, value]) => (
+        <Label key={key} isCompact>
+          {value ? `${key}=${value}` : key}
+        </Label>
+      ))}
+    </LabelGroup>
+  );
+};
+
+interface IDomainStatusCellProps {
+  domain: Domain;
+}
+
+/** An operation in flight on the domain, as pulp-ui-2's ResourceTaskStatus. */
+const DomainStatusCell: React.FC<IDomainStatusCellProps> = ({ domain }) => {
+  if (!isDomainInFlight(domain)) return "-";
+  const text = isDomainDeleting(domain)
+    ? "Eliminando…"
+    : "Migrando almacenamiento…";
+  return (
+    <Label
+      color="orange"
+      isCompact
+      icon={<Spinner size="sm" aria-label={text} />}
+    >
+      {text}
+    </Label>
+  );
+};
+
 /**
- * The domains the user belongs to, the top of domain → company (ADR 0002), paged and filtered by
- * name as pulpcore's list. Whoever holds `xhandler.add_domain` creates them here (ADR 0011).
+ * The domains the user belongs to, as pulp-ui-2's domain list (ADR 0011): paged, filtered by
+ * name and labels, sortable by name, each row's storage in an expandable cell and a status column
+ * while an operation runs. Each row's actions follow that row's permissions.
  */
 const DomainTable: React.FC = () => {
-  const [isCreateOpen, setIsCreateOpen] = useState(false);
+  const [modalTarget, setModalTarget] = useState<"create" | Domain | null>(
+    null,
+  );
+  const [labelsTarget, setLabelsTarget] = useState<Domain | null>(null);
+  const [migrateTarget, setMigrateTarget] = useState<Domain | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Domain | null>(null);
   const { addNotification } = useNotifications();
   const { disabledProps } = useGlobalPermissions();
@@ -102,16 +166,31 @@ const DomainTable: React.FC = () => {
     ...DOMAIN_LIST_STATE.pagination,
     storage: "url",
   });
+  const toFirstPage = () => setPagination((prev) => ({ ...prev, page: 1 }));
+  const [sort, setSort] = usePersistentState({
+    ...DOMAIN_LIST_STATE.sort,
+    storage: "url",
+  });
+  const { sortProps } = columnSort({
+    columnKeys: DOMAIN_SORT_KEYS,
+    sort,
+    onSort: (next) => {
+      setSort(next);
+      toFirstPage();
+    },
+  });
   const [filters, setFilters] = usePersistentState({
     ...DOMAIN_LIST_STATE.filters,
     storage: "url",
   });
-  const toFirstPage = () => setPagination((prev) => ({ ...prev, page: 1 }));
   const clearAllFilters = () => {
     setFilters(DOMAIN_LIST_STATE.filters.defaultValue);
     toFirstPage();
   };
   const debouncedNombre = useDebouncedValue({ value: filters.nombre.trim() });
+  const debouncedEtiqueta = useDebouncedValue({
+    value: filters.etiqueta.trim(),
+  });
   const {
     data: page,
     isLoading,
@@ -119,8 +198,9 @@ const DomainTable: React.FC = () => {
   } = useDomainsListQuery({
     params: {
       ...toPageParams(pagination),
-      ordering: "name",
+      ordering: `${sort.direction === "desc" ? "-" : ""}${sort.sortBy}`,
       name__icontains: debouncedNombre || undefined,
+      pulp_label_select: debouncedEtiqueta || undefined,
     },
   });
   const data = page?.items ?? [];
@@ -147,20 +227,41 @@ const DomainTable: React.FC = () => {
       }),
   });
 
-  // A Status column only while a domain is being deleted, as pulp-ui-2's task status
-  const hasDeleting = data.some(isDomainDeleting);
+  // A status column only while an operation runs, so it isn't a column of dashes
+  const hasInFlight = data.some(isDomainInFlight);
   const columns: DataViewTh[] = [
-    { cell: "Dominio", props: { width: 30 } },
+    { cell: "Dominio", props: { sort: sortProps("name"), width: 20 } },
     {
       cell: "Descripción",
-      props: { width: hasDeleting ? (35 as const) : (50 as const) },
+      props: { width: hasInFlight ? (25 as const) : (30 as const) },
     },
-    { cell: "Mis permisos", props: { width: 20 } },
-    ...(hasDeleting ? [{ cell: "Estado", props: { width: 15 as const } }] : []),
-    { cell: "" },
+    { cell: "Etiquetas", props: { width: 20 } },
+    {
+      cell: "Almacenamiento",
+      props: { width: hasInFlight ? (15 as const) : (20 as const) },
+    },
+    { cell: "Mis permisos", props: { width: 10 } },
+    ...(hasInFlight ? [{ cell: "Estado", props: { width: 10 as const } }] : []),
+    { cell: "", props: { screenReaderText: "Acciones" } },
   ];
 
-  const rows = data.map((domain) => ({
+  /** A row action the row's own permission, the default domain and an operation in flight gate. */
+  const gate = ({
+    domain,
+    permission,
+  }: {
+    domain: Domain;
+    permission: DomainPermission;
+  }) => {
+    if (isDomainInFlight(domain)) return { isDisabled: true };
+    if (domain.name === DEFAULT_DOMAIN) return DEFAULT_DOMAIN_REASON;
+    // The row's own permissions: the list spans domains
+    return domain.permissions?.includes(permission)
+      ? {}
+      : domainDeniedProps(permission);
+  };
+
+  const rows: DataViewTr[] = data.map((domain) => ({
     id: domain.id ?? domain.name ?? "",
     row: [
       {
@@ -176,29 +277,32 @@ const DomainTable: React.FC = () => {
             // A deleting domain's pages are gone: its name, without a link
             domain.name || "-"
           ),
-        props: { modifier: "truncate" as const },
+        props: { modifier: "truncate" as const, dataLabel: "Dominio" },
       },
       {
         cell: domain.description || "-",
-        props: { modifier: "truncate" as const },
+        props: { modifier: "truncate" as const, dataLabel: "Descripción" },
+      },
+      {
+        cell: <DomainLabelsCell labels={domain.labels} />,
+        props: { dataLabel: "Etiquetas" },
+      },
+      {
+        cell:
+          domain.storage_class === "s3"
+            ? `S3: ${domain.storage_settings?.bucket ?? "-"}`
+            : "Predeterminado",
+        props: { dataLabel: "Almacenamiento" },
       },
       {
         cell: String(domain.permissions?.length ?? 0),
+        props: { dataLabel: "Mis permisos" },
       },
-      ...(hasDeleting
+      ...(hasInFlight
         ? [
             {
-              cell: isDomainDeleting(domain) ? (
-                <Label
-                  color="orange"
-                  isCompact
-                  icon={<Spinner size="sm" aria-label="Eliminando" />}
-                >
-                  Eliminando…
-                </Label>
-              ) : (
-                "Activo"
-              ),
+              cell: <DomainStatusCell domain={domain} />,
+              props: { dataLabel: "Estado" },
             },
           ]
         : []),
@@ -207,22 +311,24 @@ const DomainTable: React.FC = () => {
           <ActionsColumn
             items={[
               {
+                title: "Editar",
+                onClick: () => setModalTarget(domain),
+                ...gate({ domain, permission: "xhandler.change_domain" }),
+              },
+              {
+                title: "Editar etiquetas",
+                onClick: () => setLabelsTarget(domain),
+                ...gate({ domain, permission: "xhandler.change_domain" }),
+              },
+              {
+                title: "Migrar almacenamiento",
+                onClick: () => setMigrateTarget(domain),
+                ...gate({ domain, permission: "xhandler.change_domain" }),
+              },
+              {
                 title: "Eliminar",
                 onClick: () => setDeleteTarget(domain),
-                // The row's own permissions: the list spans domains
-                ...(isDomainDeleting(domain)
-                  ? { isDisabled: true }
-                  : domain.name === DEFAULT_DOMAIN
-                    ? {
-                        isAriaDisabled: true,
-                        tooltipProps: {
-                          content:
-                            "El dominio predeterminado no se puede eliminar.",
-                        },
-                      }
-                    : domain.permissions?.includes("xhandler.delete_domain")
-                      ? {}
-                      : domainDeniedProps("xhandler.delete_domain")),
+                ...gate({ domain, permission: "xhandler.delete_domain" }),
               },
             ]}
             popperProps={{ position: "right" }}
@@ -233,6 +339,14 @@ const DomainTable: React.FC = () => {
     ],
   }));
 
+  // The storage cell expands into the domain's storage details (compound expansion)
+  const expandedRows: ExpandableContent[] = data.map((domain) => ({
+    rowId: domain.id ?? domain.name ?? "",
+    columnId: STORAGE_COLUMN_INDEX,
+    content: <DomainStorageDetails domain={domain} />,
+  }));
+
+  const isFiltered = !!filters.nombre.trim() || !!filters.etiqueta.trim();
   const { activeState, bodyStates } = dataViewBodyStates({
     columnCount: columns.length,
     isLoading,
@@ -247,7 +361,7 @@ const DomainTable: React.FC = () => {
         }
         body="Crea un dominio, si puedes, o pide a un administrador de un dominio que te asigne un rol en él."
         filteredTitle="Ningún dominio coincide con el filtro"
-        isFiltered={!!filters.nombre.trim()}
+        isFiltered={isFiltered}
         onClearFilters={clearAllFilters}
       />
     ),
@@ -274,14 +388,14 @@ const DomainTable: React.FC = () => {
           <FlexItem>
             <Content component={ContentVariants.h1}>Dominios</Content>
             <Content component={ContentVariants.p}>
-              Los dominios en los que tienes un rol y cuántos permisos te da
-              cada uno.
+              Un dominio es un espacio aislado, como en Pulp: sus empresas,
+              comprobantes y accesos, con su propio almacenamiento.
             </Content>
           </FlexItem>
           <FlexItem>
             <GatedButton
               variant="primary"
-              onClick={() => setIsCreateOpen(true)}
+              onClick={() => setModalTarget("create")}
               {...disabledProps("xhandler.add_domain")}
             >
               Nuevo dominio
@@ -309,6 +423,11 @@ const DomainTable: React.FC = () => {
                   title="Nombre"
                   placeholder="Filtrar por nombre"
                 />
+                <DataViewTextFilter
+                  filterId="etiqueta"
+                  title="Etiqueta"
+                  placeholder="clave, clave=valor, !clave…"
+                />
               </DataViewFilters>
             }
             pagination={pager(PaginationVariant.top)}
@@ -318,10 +437,32 @@ const DomainTable: React.FC = () => {
             columns={columns}
             rows={rows}
             bodyStates={bodyStates}
+            isExpandable={expandedRows.length > 0}
+            expandedRows={expandedRows}
+            indexBy="id"
           />
           <DataViewToolbar pagination={pager(PaginationVariant.bottom)} />
         </DataView>
       </PageSection>
+      <DomainModal
+        isOpen={modalTarget !== null}
+        domain={
+          modalTarget === "create" ? undefined : (modalTarget ?? undefined)
+        }
+        onClose={() => setModalTarget(null)}
+      />
+      {labelsTarget ? (
+        <EditDomainLabelsModal
+          domain={labelsTarget}
+          onClose={() => setLabelsTarget(null)}
+        />
+      ) : null}
+      {migrateTarget ? (
+        <DomainMigrateModal
+          domain={migrateTarget}
+          onClose={() => setMigrateTarget(null)}
+        />
+      ) : null}
       <ConfirmActionModal
         isOpen={deleteTarget !== null}
         title="¿Eliminar el dominio?"
@@ -338,10 +479,6 @@ const DomainTable: React.FC = () => {
           })
         }
         onCancel={() => setDeleteTarget(null)}
-      />
-      <CreateDomainModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
       />
     </>
   );

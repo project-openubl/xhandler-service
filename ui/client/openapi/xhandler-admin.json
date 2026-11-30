@@ -421,6 +421,7 @@
       },
       "StorageSettings" : {
         "type" : "object",
+        "description" : "Un bucket S3 propio del dominio (con `s3`); sus claves no se devuelven.",
         "properties" : {
           "endpoint" : {
             "type" : "string",

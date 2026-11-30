@@ -9,8 +9,8 @@ import {
 } from "@tanstack/react-query";
 
 import {
-  type CreateDomain,
   createDomain,
+  type CreateDomainWritable,
   deleteDomain,
   type Domain,
   getDomain,
@@ -18,16 +18,20 @@ import {
   type JobView,
   listDomains,
   type ListDomainsData,
+  migrateDomainStorage,
+  type MigrateDomainStorageWritable,
   type PageDomain,
   partialUpdateDomain,
-  type PatchDomain,
+  type PatchDomainWritable,
+  setDomainLabel,
+  unsetDomainLabel,
 } from "@app/client/xhandler";
 import { DEFAULT_REFETCH_INTERVAL } from "@app/constants";
-import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
+import { type IBatchResult, settleBatch } from "../utils/settleBatch";
 import { isTerminalJobState, jobKeys } from "./jobs";
 
 export const DomainsQueryKey = "domains";
@@ -37,6 +41,14 @@ export type IDomainListParams = ListParams<ListDomainsData>;
 /** A domain a job is deleting (`DELETE /domains/{domain}` answered `202`): listed, but its pages are gone. */
 export const isDomainDeleting = (domain: { status?: string }) =>
   domain.status === "deleting";
+
+/** A domain whose files a job is moving (`POST …/migrate`); it keeps working meanwhile. */
+export const isDomainMigrating = (domain: { status?: string }) =>
+  domain.status === "migrating";
+
+/** A domain with an operation in flight, as pulp-ui-2's resource tasks: the list polls it. */
+export const isDomainInFlight = (domain: { status?: string }) =>
+  isDomainDeleting(domain) || isDomainMigrating(domain);
 
 /**
  * Query-key factory mirroring the REST paths; a prefix invalidates every variant. Keys carry the
@@ -68,9 +80,9 @@ export const domainsListQueryOptions = ({
 }) =>
   queryOptions<PageDomain, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
-    // Server-derived state (ADR 0007): poll while a job is deleting one of them.
+    // Server-derived state (ADR 0007): poll while a job is deleting or migrating one of them.
     refetchInterval: (query) =>
-      query.state.data?.items?.some(isDomainDeleting)
+      query.state.data?.items?.some(isDomainInFlight)
         ? DEFAULT_REFETCH_INTERVAL
         : false,
     ...options,
@@ -139,6 +151,12 @@ const waitForDomainJob = async ({
   }
 };
 
+export interface IDomainUpdateVariables {
+  /** The domain's current name (its path). */
+  domain: string;
+  body: PatchDomainWritable;
+}
+
 /**
  * `PATCH /domains/{domain}` (`change_domain`): asynchronous, as pulpcore's AsyncUpdateMixin.
  * Answers `202` with a job; this waits for it and answers the domain as it ended, so a rename
@@ -147,14 +165,17 @@ const waitForDomainJob = async ({
 export const useDomainUpdateMutation = (
   options?: IMutationCallbacks<
     Domain,
-    PatchDomain,
+    IDomainUpdateVariables,
     XhandlerAxiosError | DomainJobError
   >,
 ) => {
-  const domain = useSelectedDomain();
   const queryClient = useQueryClient();
-  return useMutation<Domain, XhandlerAxiosError | DomainJobError, PatchDomain>({
-    mutationFn: async (body) => {
+  return useMutation<
+    Domain,
+    XhandlerAxiosError | DomainJobError,
+    IDomainUpdateVariables
+  >({
+    mutationFn: async ({ domain, body }) => {
       const job = (
         await partialUpdateDomain({
           path: { domain },
@@ -174,10 +195,12 @@ export const useDomainUpdateMutation = (
         .data;
     },
     onSuccess: async (data, variables) => {
-      const name = data.name ?? domain;
-      if (name !== domain) {
+      const name = data.name ?? variables.domain;
+      if (name !== variables.domain) {
         // Every cached read under the old name is now a 404
-        queryClient.removeQueries({ queryKey: domainKeys.detail(domain) });
+        queryClient.removeQueries({
+          queryKey: domainKeys.detail(variables.domain),
+        });
       }
       queryClient.setQueryData(domainKeys.detail(name), data);
       await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
@@ -190,14 +213,18 @@ export const useDomainUpdateMutation = (
 
 /**
  * `POST /domains` (`xhandler.add_domain`, as pulpcore's `core.add_domain`): creates a domain with
- * a unique name and makes the caller its owner; `201` with the domain, `409 name_taken` if the
- * name is used.
+ * a unique name, its labels and storage, and makes the caller its owner; `201` with the domain,
+ * `409 name_taken` if the name is used, `422 invalid_storage` if its bucket can't be used.
  */
 export const useCreateDomainMutation = (
-  options?: IMutationCallbacks<Domain, CreateDomain, XhandlerAxiosError>,
+  options?: IMutationCallbacks<
+    Domain,
+    CreateDomainWritable,
+    XhandlerAxiosError
+  >,
 ) => {
   const queryClient = useQueryClient();
-  return useMutation<Domain, XhandlerAxiosError, CreateDomain>({
+  return useMutation<Domain, XhandlerAxiosError, CreateDomainWritable>({
     mutationFn: async (body) =>
       (await createDomain({ body, throwOnError: true })).data,
     onSuccess: async (data, variables) => {
@@ -205,6 +232,96 @@ export const useCreateDomainMutation = (
         queryClient.setQueryData(domainKeys.detail(data.name), data);
       }
       await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
+      await options?.onSuccess?.(data, variables);
+    },
+    onError: options?.onError,
+  });
+};
+
+export interface IDomainLabelsVariables {
+  domain: string;
+  /** Labels to add or change. */
+  set: Record<string, string>;
+  /** Keys to remove. */
+  unset: string[];
+}
+
+/**
+ * pulpcore's `set_label` / `unset_label` (`change_domain`), one request per changed label as
+ * pulp-ui-2 applies a label edit: answers which keys passed and which failed, and why.
+ */
+export const useDomainLabelsMutation = (
+  options?: IMutationCallbacks<
+    IBatchResult,
+    IDomainLabelsVariables,
+    XhandlerAxiosError
+  >,
+) => {
+  const queryClient = useQueryClient();
+  return useMutation<IBatchResult, XhandlerAxiosError, IDomainLabelsVariables>({
+    mutationFn: ({ domain, set, unset }) =>
+      settleBatch({
+        items: [
+          ...Object.entries(set).map(([key, value]) => ({ key, value })),
+          ...unset.map((key) => ({ key, value: undefined })),
+        ],
+        label: (item) => item.key,
+        request: (item) =>
+          item.value === undefined
+            ? unsetDomainLabel({
+                path: { domain },
+                body: { key: item.key },
+                throwOnError: true,
+              })
+            : setDomainLabel({
+                path: { domain },
+                body: { key: item.key, value: item.value },
+                throwOnError: true,
+              }),
+      }),
+    onSuccess: async (data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
+      await queryClient.invalidateQueries({
+        queryKey: domainKeys.detail(variables.domain),
+      });
+      await options?.onSuccess?.(data, variables);
+    },
+    onError: options?.onError,
+  });
+};
+
+export interface IDomainMigrateVariables {
+  domain: string;
+  body: MigrateDomainStorageWritable;
+}
+
+/**
+ * `POST /domains/{domain}/migrate` (`change_domain`), pulpcore's storage migration: `202` with
+ * the job that copies the domain's files and switches it; the domain shows `migrating` meanwhile.
+ */
+export const useDomainMigrateMutation = (
+  options?: IMutationCallbacks<
+    JobView,
+    IDomainMigrateVariables,
+    XhandlerAxiosError
+  >,
+) => {
+  const queryClient = useQueryClient();
+  return useMutation<JobView, XhandlerAxiosError, IDomainMigrateVariables>({
+    mutationFn: async ({ domain, body }) =>
+      (
+        await migrateDomainStorage({
+          path: { domain },
+          body,
+          throwOnError: true,
+        })
+      ).data,
+    onSuccess: async (data, variables) => {
+      await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
+      await queryClient.invalidateQueries({
+        queryKey: domainKeys.detail(variables.domain),
+      });
+      await queryClient.invalidateQueries({ queryKey: jobKeys.all() });
       await options?.onSuccess?.(data, variables);
     },
     onError: options?.onError,

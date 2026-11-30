@@ -1,0 +1,1 @@
+export { EditDomainLabelsModal } from "./EditDomainLabelsModal";

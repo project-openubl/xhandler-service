@@ -12,5 +12,5 @@ public record PatchDomainRepresentation(
         @Schema(description = "Reemplaza todas las etiquetas; omitidas, no cambian.") Map<String, String> labels,
         @Schema(description = "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore."
                 + " Omitido, no cambia.") String storageClass,
-        @Schema(description = "El bucket propio con `s3`; sus claves no se devuelven.") @jakarta.validation.Valid StorageSettingsRepresentation storageSettings,
+        @jakarta.validation.Valid StorageSettingsRepresentation storageSettings,
         @Schema(description = "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión no cambia.") Boolean redirectToObjectStorage) {}

@@ -4,12 +4,12 @@ import type { Link } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 
+import type { Domain } from "@app/client/xhandler";
 import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
   useDomainDeleteMutation,
   useDomainDetailQuery,
-  useDomainUpdateMutation,
 } from "@app/queries/xhandler/domains";
 import {
   useNotificationSettingsMutation,
@@ -43,14 +43,47 @@ vi.mock(import("@app/queries/xhandler/notifications"), () => ({
   useNotificationSettingsMutation: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/domains"), () => ({
+  isDomainMigrating: (domain: { status?: string }) =>
+    domain.status === "migrating",
   useDomainDeleteMutation: vi.fn(),
   useDomainDetailQuery: vi.fn(),
-  useDomainUpdateMutation: vi.fn(),
+}));
+// The modal has tests of its own: here it only reports a rename
+vi.mock(import("@app/components/DomainModal"), () => ({
+  DomainModal: (({
+    isOpen,
+    domain,
+    onSaved,
+  }: {
+    isOpen: boolean;
+    domain?: Domain;
+    onSaved?: (domain: Domain) => void;
+  }) =>
+    isOpen ? (
+      <button onClick={() => onSaved?.({ ...domain, name: "bodega-norte" })}>
+        Renombrar a bodega-norte
+      </button>
+    ) : null) as never,
+}));
+vi.mock(import("@app/stores/useLastDomainStore"), () => ({
+  useLastDomainStore: {
+    getState: () => ({
+      setLastDomain: vi.fn(),
+      lastDomain: null,
+      reset: vi.fn(),
+    }),
+  } as never,
 }));
 
 const remove = vi.fn();
 
-const setUp = ({ isAdmin }: { isAdmin: boolean }) => {
+const setUp = ({
+  isAdmin,
+  name = "bodega",
+}: {
+  isAdmin: boolean;
+  name?: string;
+}) => {
   vi.mocked(useDomainDeleteMutation).mockReturnValue({
     mutate: remove,
     isPending: false,
@@ -75,9 +108,11 @@ const setUp = ({ isAdmin }: { isAdmin: boolean }) => {
   vi.mocked(useDomainDetailQuery).mockReturnValue({
     data: {
       id: "t1",
-      name: "bodega",
+      name,
       description: "Bodega SAC",
       status: "active",
+      labels: { env: "prod" },
+      storage_class: "default",
     },
     isLoading: false,
     error: null,
@@ -87,88 +122,61 @@ const setUp = ({ isAdmin }: { isAdmin: boolean }) => {
     isLoading: false,
     error: null,
   } as unknown as ReturnType<typeof useNotificationSettingsQuery>);
-  const rename = vi.fn();
-  vi.mocked(useDomainUpdateMutation).mockReturnValue({
-    mutate: rename,
-    isPending: false,
-  } as unknown as ReturnType<typeof useDomainUpdateMutation>);
   vi.mocked(useNotificationSettingsMutation).mockReturnValue({
     mutate: vi.fn(),
     isPending: false,
   } as unknown as ReturnType<typeof useNotificationSettingsMutation>);
-  return rename;
 };
 
 describe("DomainSettings", () => {
-  it("starts the forms with the current name, description and notification email", async () => {
+  it("shows the domain's data, labels, storage and notification email", async () => {
     setUp({ isAdmin: true });
     const screen = await render(<DomainSettings />);
 
     await expect
-      .element(screen.getByRole("textbox", { name: "Nombre", exact: true }))
-      .toHaveValue("bodega");
+      .element(screen.getByLabelText("Datos del dominio"))
+      .toHaveTextContent("Bodega SAC");
+    await expect.element(screen.getByText("env=prod")).toBeVisible();
     await expect
-      .element(
-        screen.getByRole("textbox", { name: "Descripción", exact: true }),
-      )
-      .toHaveValue("Bodega SAC");
+      .element(screen.getByText("El de la instalación"))
+      .toBeVisible();
     await expect
       .element(screen.getByRole("textbox", { name: "Correo", exact: true }))
       .toHaveValue("avisos@bodega.pe");
   });
 
-  it("renames the domain", async () => {
-    const rename = setUp({ isAdmin: true });
+  it("edits the domain in the domain modal and follows a rename", async () => {
+    setUp({ isAdmin: true });
+    navigate.mockClear();
     const screen = await render(<DomainSettings />);
 
+    await screen.getByRole("button", { name: "Editar dominio" }).click();
     await screen
-      .getByRole("textbox", { name: "Nombre", exact: true })
-      .fill("bodega-norte");
-    await screen.getByRole("button", { name: "Guardar dominio" }).click();
+      .getByRole("button", { name: "Renombrar a bodega-norte" })
+      .click();
 
-    await expect.poll(() => rename.mock.calls.length).toBe(1);
-    expect(rename.mock.calls[0][0]).toEqual({
-      name: "bodega-norte",
-      description: "Bodega SAC",
+    expect(navigate).toHaveBeenCalledWith({
+      to: "/dominios/$domain/configuracion",
+      params: { domain: "bodega-norte" },
+      replace: true,
     });
   });
 
-  it("rejects a name that can't be a path segment", async () => {
-    const rename = setUp({ isAdmin: true });
-    const screen = await render(<DomainSettings />);
-
-    await screen
-      .getByRole("textbox", { name: "Nombre", exact: true })
-      .fill("bodega norte");
-    await screen.getByRole("button", { name: "Guardar dominio" }).click();
-
-    await expect
-      .element(
-        screen.getByText("Usa solo letras, números, guiones y guiones bajos"),
-      )
-      .toBeVisible();
-    expect(rename).not.toHaveBeenCalled();
-  });
-
-  it("asks for a name", async () => {
-    const rename = setUp({ isAdmin: true });
-    const screen = await render(<DomainSettings />);
-
-    await screen.getByRole("textbox", { name: "Nombre", exact: true }).fill("");
-    await screen.getByRole("button", { name: "Guardar dominio" }).click();
-
-    await expect
-      .element(screen.getByText("Ingresa el nombre del dominio"))
-      .toBeVisible();
-    expect(rename).not.toHaveBeenCalled();
-  });
-
-  it("doesn't let a viewer rename", async () => {
+  it("doesn't let a viewer edit the domain", async () => {
     setUp({ isAdmin: false });
     const screen = await render(<DomainSettings />);
 
     await expect
-      .element(screen.getByRole("button", { name: "Guardar dominio" }))
+      .element(screen.getByRole("button", { name: "Editar dominio" }))
+      .toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("doesn't let the default domain be edited", async () => {
+    setUp({ isAdmin: true, name: "default" });
+    const screen = await render(<DomainSettings />);
+
+    await expect
+      .element(screen.getByRole("button", { name: "Editar dominio" }))
       .toHaveAttribute("aria-disabled", "true");
   });
 

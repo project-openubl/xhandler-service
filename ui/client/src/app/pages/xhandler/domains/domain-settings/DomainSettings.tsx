@@ -18,6 +18,8 @@ import {
   DescriptionListGroup,
   DescriptionListTerm,
   Form,
+  Label,
+  LabelGroup,
   PageSection,
   Spinner,
   Stack,
@@ -29,6 +31,8 @@ import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { ControlledTextField } from "@app/components/ControlledTextField";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { DomainContextSelector } from "@app/components/DomainContextSelector";
+import { DomainModal } from "@app/components/DomainModal";
+import { DomainStorageDetails } from "@app/components/DomainStorageDetails";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { GatedButton } from "@app/components/GatedButton";
 import { DEFAULT_DOMAIN } from "@app/constants";
@@ -37,36 +41,38 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
 import {
+  isDomainMigrating,
   useDomainDeleteMutation,
   useDomainDetailQuery,
-  useDomainUpdateMutation,
 } from "@app/queries/xhandler/domains";
 import {
   useNotificationSettingsMutation,
   useNotificationSettingsQuery,
 } from "@app/queries/xhandler/notifications";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
-import { getApiErrorKind, getMutationErrorMessage } from "@app/utils/apiError";
+import { getMutationErrorMessage } from "@app/utils/apiError";
 import { domainStatusLabel } from "@app/utils/domainPresentation";
-import {
-  DOMAIN_NAME_HELPER,
-  domainSchema,
-  type IDomainValues,
-} from "@app/utils/domainSchema";
 
 import { notificationEmailSchema } from "./notificationEmailSchema";
 
 const permissionCount = (count: number) =>
   count === 1 ? "1 permiso" : `${count} permisos`;
 
-/** The domain's data, its name and description, and its notification address. */
+/**
+ * The domain's data (name, description, labels, storage), edited in the same modal as on
+ * Dominios, its notification address and its deletion.
+ */
 export const DomainSettings: React.FC = () => {
   const domainName = useSelectedDomain();
+  const navigate = useNavigate();
+  const { disabledProps } = useDomainPermissions();
+  const [isEditOpen, setIsEditOpen] = useState(false);
   const {
     data: domain,
     isLoading,
     error,
   } = useDomainDetailQuery({ domain: domainName });
+  const isDefault = domain?.name === DEFAULT_DOMAIN;
 
   const domainBody = (() => {
     if (isLoading) return <Spinner aria-label="Cargando dominio" />;
@@ -81,54 +87,85 @@ export const DomainSettings: React.FC = () => {
         </Alert>
       );
     }
+    const labels = Object.entries(domain.labels ?? {});
     return (
-      <DescriptionList
-        aria-label="Datos del dominio"
-        columnModifier={{ md: "2Col" }}
-      >
-        <DescriptionListGroup>
-          <DescriptionListTerm>Nombre</DescriptionListTerm>
-          <DescriptionListDescription>
-            {domain.name ?? "-"}
-          </DescriptionListDescription>
-        </DescriptionListGroup>
-        <DescriptionListGroup>
-          <DescriptionListTerm>Descripción</DescriptionListTerm>
-          <DescriptionListDescription>
-            {domain.description || "-"}
-          </DescriptionListDescription>
-        </DescriptionListGroup>
-        <DescriptionListGroup>
-          <DescriptionListTerm>Estado</DescriptionListTerm>
-          <DescriptionListDescription>
-            {domainStatusLabel(domain.status)}
-          </DescriptionListDescription>
-        </DescriptionListGroup>
-        <DescriptionListGroup>
-          <DescriptionListTerm>Almacenamiento</DescriptionListTerm>
-          <DescriptionListDescription>
-            {domain.storage_class === "s3" && domain.storage_settings
-              ? `S3: ${domain.storage_settings.bucket ?? "-"} en ${domain.storage_settings.endpoint ?? "-"} (${domain.storage_settings.region ?? "-"})`
-              : "El de la instalación"}
-          </DescriptionListDescription>
-        </DescriptionListGroup>
-        {domain.storage_class === "s3" ? (
-          <DescriptionListGroup>
-            <DescriptionListTerm>Descargas</DescriptionListTerm>
-            <DescriptionListDescription>
-              {domain.redirect_to_object_storage
-                ? "Se descargan directamente del bucket, con un enlace temporal"
-                : "Se descargan a través de la plataforma"}
-            </DescriptionListDescription>
-          </DescriptionListGroup>
-        ) : null}
-        <DescriptionListGroup>
-          <DescriptionListTerm>Mis permisos</DescriptionListTerm>
-          <DescriptionListDescription>
-            {permissionCount(domain.permissions?.length ?? 0)}
-          </DescriptionListDescription>
-        </DescriptionListGroup>
-      </DescriptionList>
+      <Stack hasGutter>
+        <StackItem>
+          <DescriptionList
+            aria-label="Datos del dominio"
+            columnModifier={{ md: "2Col" }}
+          >
+            <DescriptionListGroup>
+              <DescriptionListTerm>Nombre</DescriptionListTerm>
+              <DescriptionListDescription>
+                {domain.name ?? "-"}
+              </DescriptionListDescription>
+            </DescriptionListGroup>
+            <DescriptionListGroup>
+              <DescriptionListTerm>Descripción</DescriptionListTerm>
+              <DescriptionListDescription>
+                {domain.description || "-"}
+              </DescriptionListDescription>
+            </DescriptionListGroup>
+            <DescriptionListGroup>
+              <DescriptionListTerm>Estado</DescriptionListTerm>
+              <DescriptionListDescription>
+                {domainStatusLabel(domain.status)}
+              </DescriptionListDescription>
+            </DescriptionListGroup>
+            <DescriptionListGroup>
+              <DescriptionListTerm>Etiquetas</DescriptionListTerm>
+              <DescriptionListDescription>
+                {labels.length > 0 ? (
+                  <LabelGroup numLabels={10} aria-label="Etiquetas">
+                    {labels.map(([key, value]) => (
+                      <Label key={key} isCompact>
+                        {value ? `${key}=${value}` : key}
+                      </Label>
+                    ))}
+                  </LabelGroup>
+                ) : (
+                  "-"
+                )}
+              </DescriptionListDescription>
+            </DescriptionListGroup>
+            <DescriptionListGroup>
+              <DescriptionListTerm>Mis permisos</DescriptionListTerm>
+              <DescriptionListDescription>
+                {permissionCount(domain.permissions?.length ?? 0)}
+              </DescriptionListDescription>
+            </DescriptionListGroup>
+          </DescriptionList>
+        </StackItem>
+        <StackItem>
+          <DomainStorageDetails domain={domain} />
+        </StackItem>
+        <StackItem>
+          <GatedButton
+            variant="secondary"
+            onClick={() => setIsEditOpen(true)}
+            {...(isDefault
+              ? {
+                  isAriaDisabled: true,
+                  tooltipProps: {
+                    content:
+                      "El dominio predeterminado no se puede modificar ni eliminar.",
+                  },
+                }
+              : isDomainMigrating(domain)
+                ? {
+                    isAriaDisabled: true,
+                    tooltipProps: {
+                      content:
+                        "El dominio está migrando su almacenamiento: espera a que termine.",
+                    },
+                  }
+                : disabledProps("xhandler.change_domain"))}
+          >
+            Editar dominio
+          </GatedButton>
+        </StackItem>
+      </Stack>
     );
   })();
 
@@ -141,7 +178,8 @@ export const DomainSettings: React.FC = () => {
           Configuración del dominio
         </Content>
         <Content component={ContentVariants.p}>
-          Los datos del dominio y a dónde llegan sus avisos.
+          Los datos del dominio, dónde guarda sus archivos y a dónde llegan sus
+          avisos.
         </Content>
       </PageSection>
       <PageSection>
@@ -152,15 +190,6 @@ export const DomainSettings: React.FC = () => {
               <CardBody>{domainBody}</CardBody>
             </Card>
           </StackItem>
-          {domain ? (
-            <StackItem>
-              <DomainNameCard
-                key={`${domain.name}/${domain.description ?? ""}`}
-                name={domain.name ?? ""}
-                description={domain.description ?? ""}
-              />
-            </StackItem>
-          ) : null}
           <StackItem>
             <NotificationEmailCard />
           </StackItem>
@@ -171,125 +200,23 @@ export const DomainSettings: React.FC = () => {
           ) : null}
         </Stack>
       </PageSection>
+      <DomainModal
+        isOpen={isEditOpen}
+        domain={domain}
+        onClose={() => setIsEditOpen(false)}
+        onSaved={(saved) => {
+          // A rename moves every page to the new name: follow it, replacing the address
+          if (saved.name && saved.name !== domainName) {
+            useLastDomainStore.getState().setLastDomain(saved.name);
+            void navigate({
+              to: "/dominios/$domain/configuracion",
+              params: { domain: saved.name },
+              replace: true,
+            });
+          }
+        }}
+      />
     </>
-  );
-};
-
-interface IDomainNameCardProps {
-  name: string;
-  description: string;
-}
-
-/**
- * Renames the domain or changes its description (admin), asynchronously as Pulp: saving waits
- * for the update job. A rename moves every page to the new name, so it follows it (replacing the
- * address) and old links stop working.
- */
-const DomainNameCard: React.FC<IDomainNameCardProps> = ({
-  name,
-  description,
-}) => {
-  const formId = useId();
-  const isDefault = name === DEFAULT_DOMAIN;
-  const navigate = useNavigate();
-  const { addNotification } = useNotifications();
-  const { disabledProps } = useDomainPermissions();
-  const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
-  const { control, handleSubmit, setError } = useForm<IDomainValues>({
-    resolver: yupResolver(domainSchema),
-    defaultValues: { name, description },
-    mode: "onTouched",
-  });
-
-  const update = useDomainUpdateMutation({
-    onSuccess: (data) => {
-      addNotification({
-        variant: "success",
-        title:
-          data.name && data.name !== name
-            ? `El dominio ahora se llama ${data.name}`
-            : "Se guardaron los datos del dominio",
-      });
-      if (data.name && data.name !== name) {
-        useLastDomainStore.getState().setLastDomain(data.name);
-        void navigate({
-          to: "/dominios/$domain/configuracion",
-          params: { domain: data.name },
-          replace: true,
-        });
-      }
-    },
-    onError: (error) => {
-      const message = getMutationErrorMessage({
-        error,
-        fallback: "No se pudo guardar el dominio",
-      });
-      // A taken name is the name field's problem: show it there
-      if (getApiErrorKind(error) === "name_taken") {
-        setError("name", { message: message.description });
-        return;
-      }
-      setSubmitError(message);
-    },
-  });
-
-  const onSubmit = handleSubmit((values) => {
-    clearSubmitError();
-    update.mutate({
-      name: values.name,
-      description: values.description || undefined,
-    });
-  });
-
-  return (
-    <Card>
-      <CardTitle component="h2">Nombre y descripción</CardTitle>
-      <CardBody>
-        <Form id={formId} onSubmit={onSubmit} maxWidth="600px">
-          <FormSubmitError error={submitError} />
-          <ControlledTextField
-            control={control}
-            name="name"
-            label="Nombre"
-            isRequired
-            autoComplete="off"
-            // pulpcore's default domain can't be changed at all
-            isDisabled={isDefault}
-            helperText={
-              isDefault
-                ? "El dominio predeterminado no se puede modificar."
-                : `${DOMAIN_NAME_HELPER} Si lo cambias, cambian las direcciones del dominio: los enlaces y marcadores con el nombre anterior dejan de funcionar.`
-            }
-          />
-          <ControlledTextField
-            control={control}
-            name="description"
-            label="Descripción"
-            isDisabled={isDefault}
-            helperText="Opcional."
-          />
-          <ActionGroup>
-            <GatedButton
-              type="submit"
-              form={formId}
-              isLoading={update.isPending}
-              isDisabled={update.isPending}
-              {...(isDefault
-                ? {
-                    isAriaDisabled: true,
-                    tooltipProps: {
-                      content:
-                        "El dominio predeterminado no se puede modificar.",
-                    },
-                  }
-                : disabledProps("xhandler.change_domain"))}
-            >
-              Guardar dominio
-            </GatedButton>
-          </ActionGroup>
-        </Form>
-      </CardBody>
-    </Card>
   );
 };
 

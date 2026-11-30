@@ -256,8 +256,6 @@
             "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore."
           },
           "storage_settings" : {
-            "description" : "El bucket propio con `s3`; sus claves no se devuelven.",
-            "type" : "object",
             "$ref" : "#/components/schemas/StorageSettings"
           },
           "redirect_to_object_storage" : {
@@ -1140,8 +1138,6 @@
             "pattern" : "\\S"
           },
           "storage_settings" : {
-            "description" : "Requerido con `s3`.",
-            "type" : "object",
             "$ref" : "#/components/schemas/StorageSettings"
           }
         }
@@ -1236,8 +1232,6 @@
             "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore. Omitido, no cambia."
           },
           "storage_settings" : {
-            "description" : "El bucket propio con `s3`; sus claves no se devuelven.",
-            "type" : "object",
             "$ref" : "#/components/schemas/StorageSettings"
           },
           "redirect_to_object_storage" : {
@@ -1957,6 +1951,7 @@
       },
       "StorageSettings" : {
         "type" : "object",
+        "description" : "Un bucket S3 propio del dominio (con `s3`); sus claves no se devuelven.",
         "properties" : {
           "endpoint" : {
             "type" : "string",

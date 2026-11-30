@@ -37,15 +37,20 @@ test("renames a domain and follows it to its new address", async ({
     page.getByRole("link", { name: original, exact: true }),
   ).toBeVisible();
 
+  // Edited in the same modal as on Dominios
   await page.goto(`/dominios/${original}/configuracion`);
-  const name = page.getByRole("textbox", { name: "Nombre", exact: true });
+  await page.getByRole("button", { name: "Editar dominio" }).click();
+  const edit = page.getByRole("dialog", {
+    name: `Editar el dominio ${original}`,
+  });
+  const name = edit.getByRole("textbox", { name: "Nombre", exact: true });
   await expect(name).toHaveValue(original);
   const renamed = `${original}-renombrado`;
   await name.fill(renamed);
-  await page
+  await edit
     .getByRole("textbox", { name: "Descripción", exact: true })
     .fill("Renombrado por E2E");
-  await page.getByRole("button", { name: "Guardar dominio" }).click();
+  await edit.getByRole("button", { name: "Guardar" }).click();
 
   // Saving waits for the update job (asynchronous, as pulpcore's)
   await expect(page).toHaveURL(
@@ -65,7 +70,7 @@ test("renames a domain and follows it to its new address", async ({
 
   // Both come back from the API after a reload
   await page.reload();
-  await expect(name).toHaveValue(renamed);
+  await expect(page.getByLabel("Datos del dominio")).toContainText(renamed);
   await expect(correo).toHaveValue(email);
 
   // The old name no longer resolves
