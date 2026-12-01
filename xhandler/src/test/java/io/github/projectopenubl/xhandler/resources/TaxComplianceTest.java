@@ -169,15 +169,15 @@ class TaxComplianceTest {
 
         // The stored rows don't match SUNAT's proposal: submitting them needs an explicit acknowledgement
         as("alice").contentType("application/json").body(Map.of()).post(sireBase + "/replace").then().statusCode(409)
-                .body("kind", equalTo("sire_differences"));
+                .body(org.hamcrest.Matchers.containsString("La propuesta de SUNAT no coincide con los comprobantes registrados. Revise la conciliación y confirme las diferencias."));
         // The answer to the replacement is lost: unknown, and nothing is resent without confirmation
         EngineStub.on("/v1/sire/replace", body -> EngineStub.Reply.ok("{\"state\":\"unknown\",\"ticket\":null,\"description\":\"timeout\"}"));
         as("alice").body(Map.of("acknowledge_differences", true)).post(sireBase + "/replace").then().statusCode(202)
                 .body("status", equalTo("submitting"));
         await().atMost(Duration.ofSeconds(20)).until(() -> "unknown".equals(as("alice").get(sireBase).then().extract().path("status")));
         as("alice").body(Map.of("acknowledge_differences", true)).post(sireBase + "/replace").then().statusCode(409)
-                .body("kind", equalTo("sire_unknown"));
-        as("alice").post(sireBase + "/proposal").then().statusCode(409).body("kind", equalTo("sire_unknown"));
+                .body(org.hamcrest.Matchers.containsString("No sabemos si SUNAT recibió el último reemplazo."));
+        as("alice").post(sireBase + "/proposal").then().statusCode(409).body(org.hamcrest.Matchers.containsString("No sabemos si SUNAT recibió el último reemplazo."));
 
         // Checked in SOL that SUNAT didn't get it: an admin sends it again and SUNAT accepts it
         EngineStub.on("/v1/sire/replace", body -> EngineStub.Reply.ok("{\"state\":\"ok\",\"ticket\":\"REPLACE-1\",\"description\":null}"));
@@ -221,7 +221,7 @@ class TaxComplianceTest {
         as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("results.kind", hasItem("conformity.objected"));
         String export = as("alice").get(base + "/conformity/export?state=objected").then().statusCode(200).extract().asString();
         assertTrue(export.contains(serieNumero(credit)) && export.contains("objected"), export);
-        as("alice").get(base + "/conformity?state=bad").then().statusCode(422);
+        as("alice").get(base + "/conformity?state=bad").then().statusCode(400);
         as("alice").get(base + "/conformity?state=objected").then().statusCode(200)
                 .body("results.serie_numero", hasItem(serieNumero(credit))).body("count", org.hamcrest.Matchers.greaterThan(0));
         as("alice").get(base + "/conformity?limit=1").then().statusCode(200).body("results.size()", equalTo(1));

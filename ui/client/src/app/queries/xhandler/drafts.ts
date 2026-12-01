@@ -22,7 +22,6 @@ import {
   updateDraft,
 } from "@app/client/xhandler";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
-import { getApiErrorKind } from "@app/utils/apiError";
 import { isHttpError } from "@app/utils/isHttpError";
 
 import type { ListParams } from "../utils/listParams";
@@ -42,23 +41,12 @@ export type DraftStatus = (typeof DRAFT_STATUSES)[number];
 export const isDraftStatus = (value: string): value is DraftStatus =>
   (DRAFT_STATUSES as readonly string[]).includes(value);
 
-/** The `409` kinds of a draft write: issued, or changed since the version the user edited. */
-export const DRAFT_CONFLICT_KINDS = ["draft_issued", "draft_changed"] as const;
-
-export type DraftConflictKind = (typeof DRAFT_CONFLICT_KINDS)[number];
-
-/** The conflict a failed draft write reports, if it is one. */
-export const getDraftConflictKind = (
-  error: unknown,
-): DraftConflictKind | undefined => {
-  if (!isHttpError({ error, status: 409 })) return undefined;
-  const kind = getApiErrorKind(error);
-  return (DRAFT_CONFLICT_KINDS as readonly (string | undefined)[]).includes(
-    kind,
-  )
-    ? (kind as DraftConflictKind)
-    : undefined;
-};
+/**
+ * A draft write refused with `409`: the draft was issued, or changed since the version the user
+ * edited. As pulpcore's errors carry no code, the refreshed draft tells which (its status).
+ */
+export const isDraftConflict = (error: unknown): boolean =>
+  isHttpError({ error, status: 409 });
 
 export const draftKeys = {
   all: () => [DraftsQueryKey] as const,
@@ -191,7 +179,7 @@ const invalidateOnConflict = async ({
   draftId: string;
   error: unknown;
 }) => {
-  if (!getDraftConflictKind(error)) return;
+  if (!isDraftConflict(error)) return;
   await Promise.all([
     queryClient.invalidateQueries({
       queryKey: draftKeys.detail(domain, draftId),

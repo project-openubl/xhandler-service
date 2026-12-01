@@ -72,6 +72,6 @@ public class GroupManager {
     }
 
     private static ApiException nameTaken() {
-        return ApiException.conflict("name_taken", "Ya existe un grupo con ese nombre.");
+        return ApiException.field("name", "Ya existe un grupo con ese nombre.");
     }
 }

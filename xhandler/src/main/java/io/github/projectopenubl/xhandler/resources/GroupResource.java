@@ -122,7 +122,7 @@ public class GroupResource {
 
     @APIResponse(responseCode = "201", description = "Usuario agregado al grupo (o ya estaba).",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = GroupUserRepresentation.class)))
-    @APIResponse(responseCode = "422", description = "Usuario desconocido (unknown_user): debe haber ingresado al menos una vez.",
+    @APIResponse(responseCode = "400", description = "Usuario desconocido (unknown_user): debe haber ingresado al menos una vez.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "addGroupUser", summary = "Agrega un usuario a un grupo (permiso xhandler.change_group)")
     @POST
@@ -164,7 +164,7 @@ public class GroupResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "El grupo ya tiene el rol ahí (role_assigned).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Rol desconocido (unknown_role).",
+    @APIResponse(responseCode = "400", description = "Rol desconocido (unknown_role).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "addGroupRole",
             summary = "Asigna un rol a un grupo, en un dominio o global (xhandler.manage_roles_group, o xhandler.manage_roles_domain en el dominio)")

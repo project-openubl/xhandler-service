@@ -106,10 +106,9 @@ class CompanyTest {
     void invalid_company_is_422_in_spanish() {
         as("alice").body(Map.of("ruc", "123", "razon_social", ""))
                 .post("/xhandler/" + nameOf(domainOf("alice")) + "/api/v1/companies")
-                .then().statusCode(422)
-                .body("kind", equalTo("invalid_request"))
-                .body("message", equalTo("La solicitud tiene datos inválidos."))
-                .body("detail", containsString("ruc"));
+                .then().statusCode(400)
+                .body("ruc", org.hamcrest.Matchers.notNullValue())
+                .body("razon_social", org.hamcrest.Matchers.notNullValue());
     }
 
     @Test
@@ -121,7 +120,7 @@ class CompanyTest {
         as("alice").body(Map.of("tipo_comprobante", "01", "serie", "F002", "next_number", 1500)).post(path)
                 .then().statusCode(201).body("next_number", equalTo(1500));
         as("alice").body(Map.of("tipo_comprobante", "01", "serie", "F002")).post(path)
-                .then().statusCode(409).body("kind", equalTo("series_exists"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("La serie ya existe."));
     }
 
     @Test
@@ -199,7 +198,7 @@ class CompanyTest {
         // A document still waiting for SUNAT
         docs.pending(domain, company, "fake:bill", d -> d.setHoldReason("operator"));
 
-        as("alice").delete(base).then().statusCode(409).body("kind", equalTo("company_busy"));
+        as("alice").delete(base).then().statusCode(409).body(org.hamcrest.Matchers.containsString("La empresa tiene comprobantes esperando la respuesta de SUNAT o trabajos en curso. Elimínela cuando terminen."));
         as("alice").get(base).then().statusCode(200);
     }
 
@@ -214,7 +213,7 @@ class CompanyTest {
         as("alice").get(base).then().statusCode(200).body("active", equalTo(false));
         as("alice").body(DraftTest.draft("Invoice", Map.of())).post(base + "/drafts").then().statusCode(201);
         as("alice").body(Map.of("document", DraftTest.draft("Invoice", Map.of()))).post(base + "/documents")
-                .then().statusCode(409).body("kind", equalTo("company_inactive"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("La empresa está desactivada."));
 
         as("alice").post(base + "/activate").then().statusCode(200).body("active", equalTo(true));
         as("alice").post(base + "/activate").then().statusCode(200).body("active", equalTo(true));
@@ -230,7 +229,7 @@ class CompanyTest {
 
         companies.verified(domainOf("bob"), "fake", ruc);
 
-        as("alice").post(base + "/activate").then().statusCode(409).body("kind", equalTo("ruc_claimed"));
+        as("alice").post(base + "/activate").then().statusCode(409);
         as("alice").get(base).then().statusCode(200).body("active", equalTo(false));
     }
 

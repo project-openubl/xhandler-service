@@ -49,7 +49,7 @@ public class DomainRoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRoleRepresentation.class)))
     @APIResponse(responseCode = "403", description = "Sin permiso, o el rol tiene permisos que usted no tiene en el dominio (permission_escalation).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "addDomainRole", summary = "Da un rol en el dominio a usuarios y grupos (xhandler.manage_roles_domain)")
     @POST
@@ -65,7 +65,7 @@ public class DomainRoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "Dejaría al dominio sin propietario directo (last_owner).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "removeDomainRole", summary = "Quita un rol en el dominio a usuarios y grupos (xhandler.manage_roles_domain)")
     @POST

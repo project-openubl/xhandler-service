@@ -69,12 +69,12 @@ class ConsoleApiTest {
 
         // No escalation: an admin can't give or take the owner role
         as("dave").body(Map.of("role", "xhandler.domain_owner", "users", List.of("dave"))).post(Api.self(base) + "/roles/add")
-                .then().statusCode(403).body("kind", equalTo("permission_escalation"));
+                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No puede asignar ni quitar un rol con permisos que usted no tiene"));
         as("dave").body(Map.of("role", "xhandler.domain_owner", "users", List.of("alice"))).post(Api.self(base) + "/roles/remove")
-                .then().statusCode(403).body("kind", equalTo("permission_escalation"));
+                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No puede asignar ni quitar un rol con permisos que usted no tiene"));
         // The last direct owner stays
         as("alice").body(Map.of("role", "xhandler.domain_owner", "users", List.of("alice"))).post(Api.self(base) + "/roles/remove")
-                .then().statusCode(409).body("kind", equalTo("last_owner"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio debe conservar al menos un propietario."));
 
         as("alice").body(Map.of("role", "xhandler.domain_viewer", "users", List.of("dave"))).post(Api.self(base) + "/roles/add").then().statusCode(200);
         as("alice").body(Map.of("role", "xhandler.domain_admin", "users", List.of("dave"))).post(Api.self(base) + "/roles/remove").then().statusCode(200)
@@ -100,7 +100,7 @@ class ConsoleApiTest {
         String base = "/xhandler/" + renamed + "/api/v1";
         as("alice").get(Api.self(base)).then().body("description", equalTo("Nombre nuevo"));
         as("alice").queryParam("name", renamed).get("/xhandler/default/api/v1/domains").then().body("results[0].description", equalTo("Nombre nuevo"));
-        as("alice").body(Map.of("name", " ")).put(Api.self(base)).then().statusCode(422);
+        as("alice").body(Map.of("name", " ")).put(Api.self(base)).then().statusCode(400);
 
         as("alice").get(base + "/notification-settings").then().statusCode(200).body("notification_email", nullValue());
         as("alice").body(Map.of("notification_email", "avisos@example.com")).put(base + "/notification-settings").then().statusCode(200)
@@ -123,17 +123,17 @@ class ConsoleApiTest {
         as("alice").body(invoice()).post(base + "/documents").then().statusCode(201).body("serie_numero", equalTo("F001-1"));
         // Numbers already used are never reused
         as("alice").body(Map.of("next_number", 1)).put(base + "/series/" + series).then().statusCode(409)
-                .body("kind", equalTo("series_number_used"));
+                .body(org.hamcrest.Matchers.containsString("La serie ya usó números hasta"));
         as("alice").body(Map.of("next_number", 500)).put(base + "/series/" + series).then().statusCode(200)
                 .body("next_number", equalTo(500)).body("active", equalTo(true));
         as("alice").body(invoice()).post(base + "/documents").then().statusCode(201).body("serie_numero", equalTo("F001-500"));
 
         as("alice").body(Map.of("active", false)).put(base + "/series/" + series).then().statusCode(200).body("active", equalTo(false));
-        as("alice").body(invoice()).post(base + "/documents").then().statusCode(422).body("kind", equalTo("series_not_found"));
+        as("alice").body(invoice()).post(base + "/documents").then().statusCode(400);
         as("alice").body(Map.of("active", true)).put(base + "/series/" + series).then().statusCode(200);
         as("alice").body(invoice()).post(base + "/documents").then().statusCode(201).body("serie_numero", equalTo("F001-501"));
 
-        as("alice").body(Map.of("next_number", 0)).put(base + "/series/" + series).then().statusCode(422);
+        as("alice").body(Map.of("next_number", 0)).put(base + "/series/" + series).then().statusCode(400);
         as("alice").body(Map.of("active", false)).put(base + "/series/" + UUID.randomUUID()).then().statusCode(404);
     }
 
@@ -154,7 +154,7 @@ class ConsoleApiTest {
         as("alice").header("Idempotency-Key", seriesKey).body(series).post(base + "/" + id + "/series")
                 .then().statusCode(201).body("id", equalTo(created));
         // The same key for a different create is refused
-        as("alice").header("Idempotency-Key", seriesKey).body(company).post(base).then().statusCode(422);
+        as("alice").header("Idempotency-Key", seriesKey).body(company).post(base).then().statusCode(400);
     }
 
     @Test
@@ -186,7 +186,7 @@ class ConsoleApiTest {
         as("alice").get(base).then().statusCode(200).body("results.period", contains("202602", "202602", "202601"))
                 .body("results.book", contains("rce", "rvie", "rvie")).body("results[0].status", equalTo("requested"));
         as("alice").get(base + "?book=rvie&limit=1").then().statusCode(200).body("results.period", contains("202602")).body("count", equalTo(2));
-        as("alice").get(base + "?book=otro").then().statusCode(422);
+        as("alice").get(base + "?book=otro").then().statusCode(400);
         as("alice").get(base + "/rvie/202601").then().statusCode(200).body("book", equalTo("rvie"));
         as("bob").get(base).then().statusCode(404);
     }

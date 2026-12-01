@@ -9,7 +9,7 @@ import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import {
   draftKeys,
-  getDraftConflictKind,
+  isDraftConflict,
   useDraftIssueMutation,
   useDraftUpdateMutation,
 } from "./drafts";
@@ -33,9 +33,9 @@ vi.mock(import("./documents"), () => ({
 
 const INPUT = { kind: "Invoice", spec: {}, version: 4 };
 
-const conflict = (kind: string, status = 409) => ({
+const conflict = (status = 409) => ({
   isAxiosError: true,
-  response: { status, data: { kind, message: "Conflicto" } },
+  response: { status, data: { detail: "Conflicto" } },
 });
 
 const setUp = () => {
@@ -57,33 +57,25 @@ const invalidatedKeys = (invalidate: {
     ([filters]) => (filters as { queryKey: unknown }).queryKey,
   );
 
-describe("getDraftConflictKind", () => {
-  it("reads the 409 kinds of a draft write only", () => {
-    expect(getDraftConflictKind(conflict("draft_issued"))).toBe("draft_issued");
-    expect(getDraftConflictKind(conflict("draft_changed"))).toBe(
-      "draft_changed",
-    );
-    expect(getDraftConflictKind(conflict("other_conflict"))).toBeUndefined();
-    expect(
-      getDraftConflictKind(conflict("draft_changed", 422)),
-    ).toBeUndefined();
-    expect(getDraftConflictKind(new Error("x"))).toBeUndefined();
+describe("isDraftConflict", () => {
+  it("is a draft write refused with 409", () => {
+    expect(isDraftConflict(conflict())).toBe(true);
+    expect(isDraftConflict(conflict(400))).toBe(false);
+    expect(isDraftConflict(new Error("x"))).toBe(false);
   });
 });
 
 describe("draft writes after a 409", () => {
   it("refetch the draft and the lists when a save conflicts", async () => {
     const { invalidate, wrapper } = setUp();
-    vi.mocked(updateDraft).mockRejectedValue(conflict("draft_changed"));
+    vi.mocked(updateDraft).mockRejectedValue(conflict());
     const onError = vi.fn();
     const { result } = await renderHook(
       () => useDraftUpdateMutation("d1", { onError }),
       { wrapper },
     );
 
-    await expect(result.current.mutateAsync(INPUT)).rejects.toEqual(
-      conflict("draft_changed"),
-    );
+    await expect(result.current.mutateAsync(INPUT)).rejects.toEqual(conflict());
 
     expect(invalidatedKeys(invalidate)).toEqual(
       expect.arrayContaining([
@@ -96,7 +88,7 @@ describe("draft writes after a 409", () => {
 
   it("refetch the draft and the lists when an issue conflicts", async () => {
     const { invalidate, wrapper } = setUp();
-    vi.mocked(issueDraft).mockRejectedValue(conflict("draft_issued"));
+    vi.mocked(issueDraft).mockRejectedValue(conflict());
     const { result } = await renderHook(() => useDraftIssueMutation(), {
       wrapper,
     });
@@ -107,7 +99,7 @@ describe("draft writes after a 409", () => {
         version: 4,
         idempotencyKey: "k",
       }),
-    ).rejects.toEqual(conflict("draft_issued"));
+    ).rejects.toEqual(conflict());
 
     expect(invalidatedKeys(invalidate)).toEqual(
       expect.arrayContaining([
@@ -119,13 +111,13 @@ describe("draft writes after a 409", () => {
 
   it("leave the cache alone on any other failure", async () => {
     const { invalidate, wrapper } = setUp();
-    vi.mocked(updateDraft).mockRejectedValue(conflict("invalid_document", 422));
+    vi.mocked(updateDraft).mockRejectedValue(conflict(400));
     const { result } = await renderHook(() => useDraftUpdateMutation("d1"), {
       wrapper,
     });
 
     await expect(result.current.mutateAsync(INPUT)).rejects.toEqual(
-      conflict("invalid_document", 422),
+      conflict(400),
     );
 
     expect(invalidate).not.toHaveBeenCalled();

@@ -116,7 +116,7 @@ public class RoleManager {
     }
 
     private static ApiException nameTaken() {
-        return ApiException.conflict("name_taken", "Ya existe un rol con ese nombre.");
+        return ApiException.field("name", "Ya existe un rol con ese nombre.");
     }
 
     public static RoleRepresentation toRepresentation(RoleModel r) {

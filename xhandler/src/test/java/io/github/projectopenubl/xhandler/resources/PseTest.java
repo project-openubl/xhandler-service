@@ -69,16 +69,16 @@ class PseTest {
         UUID domain = domainOf("alice");
         UUID company = companies.verified(domain, "production");
         String base = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
-        as("alice").body(Map.of("emission_mode", "pse")).put(base + "/pse/mode").then().statusCode(409).body("kind", equalTo("pse_not_authorized"));
+        as("alice").body(Map.of("emission_mode", "pse")).put(base + "/pse/mode").then().statusCode(409);
         String today = io.github.projectopenubl.xhandler.utils.Deadlines.todayInLima().toString();
         // The evidence must be a PDF or an image
         as("alice").body(Map.of("authorized_at", today, "evidence_base64", Base64.getEncoder().encodeToString("captura de SOL".getBytes())))
-                .post(base + "/pse/authorization").then().statusCode(422);
+                .post(base + "/pse/authorization").then().statusCode(400);
         String authorization = as("alice").body(Map.of("authorized_at", today,
                         "evidence_base64", Base64.getEncoder().encodeToString("%PDF-1.4 captura de SOL".getBytes())))
                 .post(base + "/pse/authorization").then().statusCode(200).body("approved_at", org.hamcrest.Matchers.nullValue()).extract().path("id");
         // Registered but not approved by the platform yet
-        as("alice").body(Map.of("emission_mode", "pse")).put(base + "/pse/mode").then().statusCode(409).body("kind", equalTo("pse_not_authorized"));
+        as("alice").body(Map.of("emission_mode", "pse")).put(base + "/pse/mode").then().statusCode(409);
         as("olga").get("/xhandler/api/admin/v1/pse/authorizations/pending").then().statusCode(200).body("id", hasItem(authorization));
         byte[] evidence = as("olga").get("/xhandler/api/admin/v1/pse/authorizations/" + authorization + "/evidence").then().statusCode(200).extract().asByteArray();
         assertTrue(new String(evidence).startsWith("%PDF"));

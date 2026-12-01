@@ -202,7 +202,7 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o los dominios están desactivados.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
+    @APIResponse(responseCode = "400", description = "Nombre o etiquetas inválidos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createDomain")
     @POST
@@ -265,7 +265,7 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
+    @APIResponse(responseCode = "400", description = "Nombre o etiquetas inválidos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "updateDomain")
     @PUT
@@ -286,7 +286,7 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
+    @APIResponse(responseCode = "400", description = "Nombre o etiquetas inválidos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "partialUpdateDomain")
     @PATCH
@@ -366,7 +366,7 @@ public class DomainResource {
     /** pulpcore's LabelsMixin.unset_label: removes a label that is set; answers it with the value it had. */
     @APIResponse(responseCode = "201", description = "Etiqueta quitada.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = UnsetLabelRepresentation.class)))
-    @APIResponse(responseCode = "422", description = "La etiqueta no está puesta.",
+    @APIResponse(responseCode = "400", description = "La etiqueta no está puesta.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "unsetDomainLabel")
     @POST
@@ -443,7 +443,7 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Es el dominio predeterminado, o ya se está migrando.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Almacenamiento inválido o inaccesible.",
+    @APIResponse(responseCode = "400", description = "Almacenamiento inválido o inaccesible.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "migrateDomainStorage")
     @POST
@@ -515,6 +515,6 @@ public class DomainResource {
     }
 
     private static ApiException nameTaken() {
-        return ApiException.conflict("name_taken", "Ya existe un dominio con ese nombre.");
+        return ApiException.field("name", "Ya existe un dominio con ese nombre.");
     }
 }

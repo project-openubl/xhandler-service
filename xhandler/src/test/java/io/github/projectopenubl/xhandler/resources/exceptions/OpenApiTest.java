@@ -75,7 +75,7 @@ class OpenApiTest {
 
     @Test
     void errors_reference_the_api_error_schema() {
-        assertEquals(Set.of("kind", "message", "detail"), names(spec.at("/components/schemas/ApiError/properties")));
+        assertEquals(Set.of("detail", "non_field_errors"), names(spec.at("/components/schemas/ApiError/properties")));
         for (Map.Entry<String, JsonNode> op : operations()) {
             if (op.getKey().contains(" /api/")) {
                 assertEquals("#/components/schemas/ApiError",
@@ -118,7 +118,7 @@ class OpenApiTest {
         for (String id : List.of("emitDocument", "emitSfsDocument")) {
             JsonNode responses = operation(id).get("responses");
             assertEquals("#/components/schemas/DocumentView", responses.at("/201/content/application~1json/schema/$ref").asString(), id);
-            for (String code : List.of("409", "422", "503", "4XX", "5XX")) {
+            for (String code : List.of("400", "409", "503", "4XX", "5XX")) {
                 assertEquals("#/components/schemas/ApiError", responses.at("/" + code + "/content/application~1json/schema/$ref").asString(),
                         id + " " + code);
             }

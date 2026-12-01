@@ -50,8 +50,7 @@ import { useSubmitError } from "@app/hooks/useSubmitError";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import { useDocumentDetailQuery } from "@app/queries/xhandler/documents";
 import {
-  type DraftConflictKind,
-  getDraftConflictKind,
+  isDraftConflict,
   useDraftDeleteMutation,
   useDraftIssueMutation,
   useDraftUpdateMutation,
@@ -90,6 +89,9 @@ interface IDraftEditProps {
   draftId: string;
 }
 
+/** A refused write: the draft was issued meanwhile, or changed since the version edited. */
+type DraftConflictKind = "draft_issued" | "draft_changed";
+
 const CONFLICT_MESSAGES: Record<DraftConflictKind, string> = {
   draft_issued:
     "Este borrador ya se emitió en otra sesión, así que tus cambios no se guardaron.",
@@ -109,10 +111,16 @@ export const DraftEdit: React.FC<IDraftEditProps> = ({ draftId }) => {
   });
   const title = `${draftTypeLabel(draft)}: borrador`;
   // A 409 already refetched the draft (drafts.ts): remount the form on the stored version.
-  const [conflict, setConflict] = useState<DraftConflictKind | null>(null);
+  const [hasConflict, setHasConflict] = useState(false);
+  // The refreshed draft tells which conflict it was (the 409 carries no code, as pulpcore's)
+  const conflict: DraftConflictKind | null = hasConflict
+    ? draft.status === "issued"
+      ? "draft_issued"
+      : "draft_changed"
+    : null;
   const [formGeneration, setFormGeneration] = useState(0);
-  const onConflict = (kind: DraftConflictKind) => {
-    setConflict(kind);
+  const onConflict = () => {
+    setHasConflict(true);
     setFormGeneration((generation) => generation + 1);
   };
 
@@ -143,7 +151,7 @@ export const DraftEdit: React.FC<IDraftEditProps> = ({ draftId }) => {
             actionClose={
               <AlertActionCloseButton
                 aria-label="Cerrar el aviso"
-                onClose={() => setConflict(null)}
+                onClose={() => setHasConflict(false)}
               />
             }
           />
@@ -212,7 +220,7 @@ interface IDraftFormProps {
   draft: DraftView;
   company: CompanyView;
   /** A save or issue answered 409: the draft was issued or changed elsewhere. */
-  onConflict: (kind: DraftConflictKind) => void;
+  onConflict: () => void;
 }
 
 const DraftForm: React.FC<IDraftFormProps> = ({
@@ -350,9 +358,8 @@ const DraftForm: React.FC<IDraftFormProps> = ({
     error: unknown;
     fallback: string;
   }) => {
-    const conflict = getDraftConflictKind(error);
-    if (conflict) {
-      onConflict(conflict);
+    if (isDraftConflict(error)) {
+      onConflict();
     } else {
       setSubmitError(getMutationErrorMessage({ error, fallback }));
     }

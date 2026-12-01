@@ -477,22 +477,31 @@
       },
       "ApiError" : {
         "type" : "object",
-        "description" : "Error de la API (AGENTS.md: `{ kind, message, detail }`).",
+        "description" : "Error de la API, como los de pulpcore (Django REST framework): `detail`, o en un 400 los mensajes de cada campo inválido bajo su nombre y los demás en `non_field_errors`. En español.",
         "properties" : {
-          "kind" : {
-            "type" : "string",
-            "description" : "Código estable del error, p. ej. `not_found`, `invalid_request`, `invalid_document`."
-          },
-          "message" : {
-            "type" : "string",
-            "description" : "Mensaje para personas, en español."
-          },
           "detail" : {
-            "type" : [ "string", "null" ],
-            "description" : "Detalle opcional (p. ej. el campo inválido o el código SUNAT)."
+            "type" : "string",
+            "description" : "El motivo (errores que no son de validación)."
+          },
+          "non_field_errors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Errores de validación que no son de un campo."
           }
         },
-        "required" : [ "kind", "message", "detail" ]
+        "additionalProperties" : {
+          "description" : "Los errores de validación de un campo, bajo su nombre.",
+          "anyOf" : [ {
+            "type" : "string"
+          }, {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          } ]
+        }
       },
       "PageAdminDomain" : {
         "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
@@ -560,7 +569,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -613,7 +622,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -666,7 +675,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -732,7 +741,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -785,7 +794,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -841,7 +850,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -901,7 +910,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -961,7 +970,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1027,7 +1036,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1080,7 +1089,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1133,7 +1142,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1199,7 +1208,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1247,7 +1256,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1313,7 +1322,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1366,7 +1375,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1419,7 +1428,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1472,7 +1481,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1525,7 +1534,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1578,7 +1587,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1623,7 +1632,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1671,7 +1680,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1719,7 +1728,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1772,7 +1781,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1826,7 +1835,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1871,7 +1880,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1933,7 +1942,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1985,7 +1994,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2033,7 +2042,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2089,7 +2098,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2142,7 +2151,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2195,7 +2204,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2240,7 +2249,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2285,7 +2294,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2346,7 +2355,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2399,7 +2408,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {

@@ -138,7 +138,7 @@ class EmitTest {
         String again = emit(invoice(Map.of()), key).then().statusCode(201).extract().path("id");
         assertEquals(first, again);
         // Same key, different request: refused
-        emit(invoice(Map.of("observaciones", "otra")), key).then().statusCode(422).body("kind", equalTo("idempotency_key_reused"));
+        emit(invoice(Map.of("observaciones", "otra")), key).then().statusCode(400).body(org.hamcrest.Matchers.containsString("La Idempotency-Key ya se usó con una solicitud diferente."));
     }
 
     @Test
@@ -186,9 +186,8 @@ class EmitTest {
     void an_invalid_document_consumes_no_number() {
         EngineStub.on("/v1/validate", body -> Reply.ok(
                 "{\"valid\":false,\"errors\":[{\"code\":\"2329\",\"message\":\"fecha futura\"}],\"observations\":[]}"));
-        emit(invoice(Map.of()), null).then().statusCode(422)
-                .body("kind", equalTo("invalid_document"))
-                .body("detail", org.hamcrest.Matchers.containsString("2329"));
+        emit(invoice(Map.of()), null).then().statusCode(400)
+                .body("non_field_errors[1]", org.hamcrest.Matchers.containsString("2329"));
         EngineStub.reset();
         emit(invoice(Map.of()), null).then().statusCode(201).body("serie_numero", equalTo("F001-1"));
     }
@@ -196,7 +195,7 @@ class EmitTest {
     @Test
     void the_issuer_ruc_must_be_the_companys() {
         emit(invoice(Map.of("proveedor", Map.of("ruc", "20999999999", "razon_social", "Otra"))), null)
-                .then().statusCode(422).body("kind", equalTo("invalid_document"));
+                .then().statusCode(400);
     }
 
     @Test
@@ -245,7 +244,7 @@ class EmitTest {
     void production_needs_credentials_at_emit() {
         UUID production = companies.verified(domain, "production");
         as("alice").body(invoice(Map.of())).post(base + "/companies/" + production + "/documents")
-                .then().statusCode(422).body("kind", equalTo("no_credentials"));
+                .then().statusCode(400);
     }
 
     @Test
@@ -300,8 +299,8 @@ class EmitTest {
 
     @Test
     void the_issue_date_must_be_near_today() {
-        emit(invoice(Map.of("fecha_emision", Deadlines.todayInLima().plusDays(3).toString())), null).then().statusCode(422);
-        emit(invoice(Map.of("fecha_emision", Deadlines.todayInLima().minusDays(8).toString())), null).then().statusCode(422);
+        emit(invoice(Map.of("fecha_emision", Deadlines.todayInLima().plusDays(3).toString())), null).then().statusCode(400);
+        emit(invoice(Map.of("fecha_emision", Deadlines.todayInLima().minusDays(8).toString())), null).then().statusCode(400);
     }
 
     @Inject

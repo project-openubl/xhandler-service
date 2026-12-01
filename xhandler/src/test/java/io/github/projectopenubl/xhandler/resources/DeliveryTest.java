@@ -127,7 +127,7 @@ class DeliveryTest {
         assertTrue(mail.getHtml().contains("/p/documentos/"), "with the buyer's link");
         await().atMost(WAIT).until(() -> "service".equals(as("alice").get(base + "/documents/" + id).then().extract().path("delivered_source")));
 
-        as("alice").body(Map.of("to", List.of("not-an-email"))).post(base + "/documents/" + id + "/email").then().statusCode(422);
+        as("alice").body(Map.of("to", List.of("not-an-email"))).post(base + "/documents/" + id + "/email").then().statusCode(400);
     }
 
     @Test
@@ -180,8 +180,8 @@ class DeliveryTest {
         String address = "rebote-" + UUID.randomUUID() + "@comprador.pe";
         as("olga").body(Map.of("address", address, "reason", "hard_bounce"))
                 .post("/xhandler/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
-        as("alice").body(Map.of("to", List.of(address))).post(base + "/documents/" + id + "/email").then().statusCode(422)
-                .body("kind", equalTo("email_suppressed"));
+        as("alice").body(Map.of("to", List.of(address))).post(base + "/documents/" + id + "/email").then().statusCode(400)
+                .body(org.hamcrest.Matchers.containsString("Los destinatarios rebotaron antes y no se les envía correo."));
         as("alice").get(base + "/email-suppressions").then().statusCode(200).body("address", hasItem(address));
         as("alice").delete(base + "/email-suppressions/" + address).then().statusCode(204);
     }
@@ -214,7 +214,7 @@ class DeliveryTest {
         as("alice").body(Map.of("tipo_documento_identidad", "6", "numero_documento_identidad", "20222222222", "nombre", "Otro"))
                 .post(path + "/customer").then().statusCode(409);
         as("alice").body(Map.of("codigo", "P-1", "descripcion", "Producto", "precio", 10)).post(path + "/product").then().statusCode(201);
-        as("alice").body(Map.of("descripcion", "sin código")).post(path + "/product").then().statusCode(422);
+        as("alice").body(Map.of("descripcion", "sin código")).post(path + "/product").then().statusCode(400);
         as("alice").get(path + "/customer?q=Uno").then().statusCode(200).body("results", hasSize(1));
         as("alice").body(Map.of("tipo_documento_identidad", "6", "numero_documento_identidad", "20222222222", "nombre", "Cliente Uno SAC"))
                 .put(path + "/customer/" + id).then().statusCode(200).body("data.nombre", equalTo("Cliente Uno SAC"));
@@ -232,7 +232,7 @@ class DeliveryTest {
         as("alice").get(path).then().statusCode(200).body("cached", equalTo(true));
         as("alice").get(base + "/companies/" + company + "/catalogs/customer?q=20333333333").then().body("results", hasSize(1));
         assertTrue(EngineStub.requests().stream().anyMatch(r -> r.body().equals("Bearer tok")), "the domain's token is sent");
-        as("alice").get(base + "/companies/" + company + "/lookup/dni/123").then().statusCode(422);
+        as("alice").get(base + "/companies/" + company + "/lookup/dni/123").then().statusCode(400);
     }
 
     @Test
@@ -262,7 +262,7 @@ class DeliveryTest {
         as("alice").body(Map.of("domain", domain)).post(base + "/sender-domains").then().statusCode(201)
                 .body("txt_name", equalTo("_xhandler." + domain))
                 .body("txt_value", org.hamcrest.Matchers.startsWith("xhandler-verification="));
-        as("alice").post(base + "/sender-domains/" + domain + "/verify").then().statusCode(409).body("kind", equalTo("dns_record_missing"));
+        as("alice").post(base + "/sender-domains/" + domain + "/verify").then().statusCode(409).body(org.hamcrest.Matchers.containsString("No se encontró el registro TXT"));
     }
 
     /** The public API behind a buyer's link (the link is the UI page /p/documentos/{token}). */

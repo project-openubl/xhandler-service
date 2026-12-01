@@ -120,9 +120,9 @@ class DomainStorageTest {
     @Test
     void a_bucket_that_doesnt_answer_is_refused() {
         as("alice").body(Map.of("name", randomDomainName(), "storage_class", "s3", "storage_settings", s3Settings("no-such-bucket")))
-                .post("/xhandler/default/api/v1/domains").then().statusCode(422).body("kind", equalTo("invalid_storage"));
+                .post("/xhandler/default/api/v1/domains").then().statusCode(400).body("storage_settings", org.hamcrest.Matchers.notNullValue());
         as("alice").body(Map.of("name", randomDomainName(), "storage_class", "filesystem"))
-                .post("/xhandler/default/api/v1/domains").then().statusCode(422).body("kind", equalTo("invalid_storage"));
+                .post("/xhandler/default/api/v1/domains").then().statusCode(400).body("storage_settings", org.hamcrest.Matchers.notNullValue());
     }
 
     @Test
@@ -139,9 +139,9 @@ class DomainStorageTest {
         String job = as("alice").body(Map.of("storage_class", "s3", "storage_settings", s3Settings("tenant-b")))
                 .post(Api.self(base) + "/migrate").then().statusCode(202).extract().path("id");
         as("alice").get(Api.self(base)).then().body("status", equalTo("migrating"));
-        as("alice").body(Map.of("description", "x")).patch(Api.self(base)).then().statusCode(409).body("kind", equalTo("domain_migrating"));
+        as("alice").body(Map.of("description", "x")).patch(Api.self(base)).then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio está migrando sus archivos a otro almacenamiento. Espere a que termine."));
         as("alice").body(Map.of("storage_class", "default")).post(Api.self(base) + "/migrate").then().statusCode(409)
-                .body("kind", equalTo("domain_migrating"));
+                .body(org.hamcrest.Matchers.containsString("El dominio está migrando sus archivos a otro almacenamiento. Espere a que termine."));
         assertEquals("completed", Api.awaitDomainJob("alice", job, name));
         as("alice").get(Api.self(base)).then().body("status", equalTo("active")).body("storage_settings.bucket", equalTo("tenant-b"));
         // Every old file was copied; files created meanwhile (a CDR from the worker) went to the target
@@ -185,6 +185,6 @@ class DomainStorageTest {
         assertTrue(status == 201 || status == 409, "assigned: " + status);
         as("dave").get("/xhandler/default/api/v1/domains/default").then().statusCode(200).body("storage_class", equalTo("default"));
         as("dave").body(Map.of("storage_class", "s3", "storage_settings", s3Settings("tenant-a"))).post("/xhandler/default/api/v1/domains/default/migrate")
-                .then().statusCode(409).body("kind", equalTo("default_domain"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio predeterminado no se puede modificar ni eliminar."));
     }
 }

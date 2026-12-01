@@ -57,7 +57,7 @@ public class RoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = RoleRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un rol con ese nombre (name_taken).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
+    @APIResponse(responseCode = "400", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createRole", summary = "Crea un rol (permiso xhandler.add_role)")
     @POST
@@ -82,7 +82,7 @@ public class RoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "Ya existe un rol con ese nombre (name_taken).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
+    @APIResponse(responseCode = "400", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "updateRole", summary = "Cambia un rol no bloqueado (permiso xhandler.change_role)")
     @PATCH

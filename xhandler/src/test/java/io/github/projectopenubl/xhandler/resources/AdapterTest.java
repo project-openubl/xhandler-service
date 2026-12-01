@@ -67,7 +67,7 @@ class AdapterTest {
                         "detalles", List.of()))))
                 .post(base + "/documents").then().statusCode(201).body("serie_numero", equalTo("F777-6"));
         // Someone else's XML, or the same number again
-        as("alice").contentType("application/xml").body(xml.replace(ruc, "20999999999")).post(base + "/documents/ubl").then().statusCode(422);
+        as("alice").contentType("application/xml").body(xml.replace(ruc, "20999999999")).post(base + "/documents/ubl").then().statusCode(400);
         as("alice").contentType("application/xml").body(xml).post(base + "/documents/ubl").then().statusCode(409);
     }
 
@@ -79,7 +79,7 @@ class AdapterTest {
         as("alice").body(Map.of("file_name", ruc + "-01-F778-10", "cab", cab, "det", det)).post(base + "/documents/sfs").then().statusCode(201)
                 .body("serie_numero", equalTo("F778-10"));
         as("alice").body(Map.of("file_name", "20999999999-01-F778-11", "cab", cab, "det", det)).post(base + "/documents/sfs").then()
-                .statusCode(422);
+                .statusCode(400);
     }
 
     @Test
@@ -123,7 +123,7 @@ class AdapterTest {
         // Detracción, a 10% IGV, an ISO date, a debit note for exports: refused (422), never a silent 500
         for (Map<String, Object> bad : List.<Map<String, Object>>of(Map.of("sunat_transaction", 30), Map.of("porcentaje_de_igv", 10),
                 Map.of("fecha_de_emision", "2027-01-15"), Map.of("moneda", 9), Map.of("total_descuento", "5.00"))) {
-            given().contentType("application/json").header("Authorization", token).body(factura.apply(bad)).post(url).then().statusCode(422);
+            given().contentType("application/json").header("Authorization", token).body(factura.apply(bad)).post(url).then().statusCode(400);
         }
         given().contentType("application/json").header("Authorization", token).body(factura.apply(Map.of())).post(url).then().statusCode(200);
 
@@ -141,7 +141,7 @@ class AdapterTest {
         given().contentType("application/json").header("Authorization", token)
                 .body(Map.of("operacion", "generar_anulacion", "tipo_de_comprobante", 1, "serie", "F780", "numero", Long.parseLong(apiDoc.split("-")[1]),
                         "motivo", "Error"))
-                .post(url).then().statusCode(409).body("kind", equalTo("not_an_adapter_document"));
+                .post(url).then().statusCode(409).body(org.hamcrest.Matchers.containsString("El comprobante no fue emitido por la API compatible con Nubefact."));
     }
 
     @Test
@@ -151,13 +151,13 @@ class AdapterTest {
         String det = "NIU|1|P001|-|PRODUCTO|100|18.00|1000|18.00|100.00|IGV|VAT|10|18.00";
         as("alice").body(Map.of("file_name", ruc + "-01-F781-1", "cab", cab, "det", det)).post(base + "/documents/sfs").then().statusCode(201);
         as("alice").body(Map.of("file_name", ruc + "-01-F781-99999999", "cab", cab, "det", det)).post(base + "/documents/sfs").then()
-                .statusCode(422);
+                .statusCode(400);
         // A boleta series for a factura, a bad date, a 10% IGV rate
-        as("alice").body(Map.of("file_name", ruc + "-01-B781-1", "cab", cab, "det", det)).post(base + "/documents/sfs").then().statusCode(422);
+        as("alice").body(Map.of("file_name", ruc + "-01-B781-1", "cab", cab, "det", det)).post(base + "/documents/sfs").then().statusCode(400);
         as("alice").body(Map.of("file_name", ruc + "-01-F781-2", "cab", cab.replace("|10:30", "x|10:30"), "det", det)).post(base + "/documents/sfs")
-                .then().statusCode(422);
+                .then().statusCode(400);
         as("alice").body(Map.of("file_name", ruc + "-01-F781-3", "cab", cab, "det", det.replace("|10|18.00", "|10|10.00")))
-                .post(base + "/documents/sfs").then().statusCode(422);
+                .post(base + "/documents/sfs").then().statusCode(400);
     }
 
     @Test
@@ -179,7 +179,7 @@ class AdapterTest {
         given().auth().oauth2(token).multiPart("xml", file.toFile(), "application/xml").post(base + "/receptions").then().statusCode(409);
         // A document addressed to someone else
         Files.writeString(file, xml.replace("6|" + ruc, "6|20666666666"), StandardCharsets.UTF_8);
-        given().auth().oauth2(token).multiPart("xml", file.toFile(), "application/xml").post(base + "/receptions").then().statusCode(422);
+        given().auth().oauth2(token).multiPart("xml", file.toFile(), "application/xml").post(base + "/receptions").then().statusCode(400);
         as("alice").get(base + "/receptions").then().statusCode(200).body("results.supplier_ruc", org.hamcrest.Matchers.hasItem("20555555555"));
     }
 }

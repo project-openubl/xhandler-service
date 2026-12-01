@@ -75,7 +75,7 @@ class RbacTest {
         as("bob").get(base(domain) + "/companies").then().statusCode(200);
         as("bob").get(base(domain) + "/jobs").then().statusCode(200);
         as("bob").body(Map.of("ruc", randomRuc(), "razon_social", "X")).post(base(domain) + "/companies")
-                .then().statusCode(403).body("kind", equalTo("forbidden"));
+                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No tiene permiso para realizar esta acción."));
         as("bob").get(Api.self(base(domain)) + "/roles").then().statusCode(403);
 
         as("alice").body(Map.of("role", "xhandler.domain_operator", "users", List.of("bob"))).post(Api.self(base(domain)) + "/roles/add")
@@ -98,7 +98,7 @@ class RbacTest {
         String group = randomName("g");
         String groupId = as("olga").body(Map.of("name", group)).post("/xhandler/default/api/v1/groups").then().statusCode(201).extract().path("id");
         try {
-            as("olga").body(Map.of("name", group)).post("/xhandler/default/api/v1/groups").then().statusCode(409).body("kind", equalTo("name_taken"));
+            as("olga").body(Map.of("name", group)).post("/xhandler/default/api/v1/groups").then().statusCode(400).body("name", org.hamcrest.Matchers.notNullValue());
             as("olga").body(Map.of("username", "carol")).post("/xhandler/default/api/v1/groups/" + groupId + "/users").then().statusCode(201);
             as("alice").body(Map.of("role", "xhandler.domain_viewer", "groups", List.of(group))).post(Api.self(base(domain)) + "/roles/add")
                     .then().statusCode(200).body("groups.name", contains(group));
@@ -144,14 +144,14 @@ class RbacTest {
     void locked_roles_cant_change_and_custom_roles_grant_exactly_their_permissions() {
         String owner = roleId("xhandler.domain_owner");
         as("olga").body(Map.of("description", "x")).patch("/xhandler/default/api/v1/roles/" + owner)
-                .then().statusCode(403).body("kind", equalTo("role_locked"));
-        as("olga").delete("/xhandler/default/api/v1/roles/" + owner).then().statusCode(403).body("kind", equalTo("role_locked"));
+                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("El rol está bloqueado."));
+        as("olga").delete("/xhandler/default/api/v1/roles/" + owner).then().statusCode(403).body(org.hamcrest.Matchers.containsString("El rol está bloqueado."));
         as("olga").queryParam("locked", true).get("/xhandler/default/api/v1/roles").then().statusCode(200)
                 .body("results.name", hasItem("xhandler.iam_admin"));
 
         as("olga").body(Map.of("name", randomName("r"), "permissions", List.of("xhandler.view_domain", "xhandler.fly")))
-                .post("/xhandler/default/api/v1/roles").then().statusCode(422).body("kind", equalTo("unknown_permission"));
-        as("olga").body(Map.of("name", "xhandler.mine", "permissions", List.of())).post("/xhandler/default/api/v1/roles").then().statusCode(422);
+                .post("/xhandler/default/api/v1/roles").then().statusCode(400).body(org.hamcrest.Matchers.containsString("Permiso desconocido:"));
+        as("olga").body(Map.of("name", "xhandler.mine", "permissions", List.of())).post("/xhandler/default/api/v1/roles").then().statusCode(400);
         as("bob").body(Map.of("name", randomName("r"), "permissions", List.of())).post("/xhandler/default/api/v1/roles").then().statusCode(403);
 
         String name = randomName("r");
@@ -159,7 +159,7 @@ class RbacTest {
                 .post("/xhandler/default/api/v1/roles").then().statusCode(201).body("locked", equalTo(false)).extract().path("id");
         try {
             as("olga").body(Map.of("name", name, "permissions", List.of())).post("/xhandler/default/api/v1/roles")
-                    .then().statusCode(409).body("kind", equalTo("name_taken"));
+                    .then().statusCode(400).body("name", org.hamcrest.Matchers.notNullValue());
             UUID domain = newDomain();
             Api.grant("alice", domain, name, "bob");
             as("bob").get(Api.self(base(domain)) + "/my_permissions").then().statusCode(200)
@@ -185,7 +185,7 @@ class RbacTest {
         String alice = userId("alice");
         // An admin can't give the owner role, through either endpoint
         as("bob").body(Map.of("role", "xhandler.domain_owner", "domain", nameOf(domain))).post("/xhandler/default/api/v1/users/" + bob + "/roles")
-                .then().statusCode(403).body("kind", equalTo("permission_escalation"));
+                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No puede asignar ni quitar un rol con permisos que usted no tiene"));
         // An admin of a domain assigns there, not elsewhere
         as("bob").body(Map.of("role", "xhandler.domain_viewer", "domain", nameOf(newDomain()))).post("/xhandler/default/api/v1/users/" + bob + "/roles")
                 .then().statusCode(404);
@@ -193,7 +193,7 @@ class RbacTest {
         String ownerAssignment = as("olga").queryParam("domain", nameOf(domain)).get("/xhandler/default/api/v1/users/" + alice + "/roles")
                 .then().statusCode(200).extract().path("results.find { it.role == 'xhandler.domain_owner' }.id");
         as("alice").delete("/xhandler/default/api/v1/users/" + alice + "/roles/" + ownerAssignment)
-                .then().statusCode(409).body("kind", equalTo("last_owner"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio debe conservar al menos un propietario."));
     }
 
     @Test
@@ -209,11 +209,11 @@ class RbacTest {
                 .body("find { it.codename == 'xhandler.view_user' }.scope", equalTo("global"))
                 .body("find { it.codename == 'xhandler.emit_document' }.scope", equalTo("domain"));
         as("olga").body(Map.of("is_active", false)).patch("/xhandler/default/api/v1/users/" + olga)
-                .then().statusCode(409).body("kind", equalTo("cannot_deactivate_self"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("No puede desactivar su propio usuario."));
 
         try {
             as("olga").body(Map.of("is_active", false)).patch("/xhandler/default/api/v1/users/" + carol).then().statusCode(200).body("is_active", equalTo(false));
-            as("carol").get("/xhandler/default/api/v1/me").then().statusCode(403).body("kind", equalTo("user_inactive"));
+            as("carol").get("/xhandler/default/api/v1/me").then().statusCode(403).body(org.hamcrest.Matchers.containsString("Tu usuario está desactivado."));
             as("olga").queryParam("is_active", false).get("/xhandler/default/api/v1/users").then().statusCode(200).body("results.id", hasItem(carol));
         } finally {
             as("olga").body(Map.of("is_active", true)).patch("/xhandler/default/api/v1/users/" + carol).then().statusCode(200);

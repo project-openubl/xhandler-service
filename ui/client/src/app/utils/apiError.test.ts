@@ -6,7 +6,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import {
-  getApiErrorKind,
+  getApiFieldErrors,
   getMutationErrorMessage,
   httpStatusDescription,
   NETWORK_ERROR_DESCRIPTION,
@@ -25,13 +25,11 @@ const httpError = ({ status, data }: { status: number; data: unknown }) =>
   });
 
 describe("getMutationErrorMessage", () => {
-  it("shows xhandler's message and detail, never its kind", () => {
+  it("shows xhandler's validation messages, pulpcore's shape", () => {
     const error = httpError({
-      status: 422,
+      status: 400,
       data: {
-        kind: "invalid_document",
-        message: "El comprobante no es válido.",
-        detail: "SUNAT 2335",
+        non_field_errors: ["El comprobante no es válido.", "SUNAT 2335"],
       },
     });
 
@@ -42,7 +40,36 @@ describe("getMutationErrorMessage", () => {
       description: "El comprobante no es válido.",
       detail: "SUNAT 2335",
     });
-    expect(getApiErrorKind(error)).toBe("invalid_document");
+  });
+
+  it("shows xhandler's detail", () => {
+    const error = httpError({
+      status: 409,
+      data: { detail: "El dominio aún tiene empresas." },
+    });
+
+    expect(
+      getMutationErrorMessage({ error, fallback: "No se pudo eliminar" }),
+    ).toEqual({
+      title: "No se pudo eliminar",
+      description: "El dominio aún tiene empresas.",
+      detail: undefined,
+    });
+  });
+
+  it("gives forms the messages of each field", () => {
+    const error = httpError({
+      status: 400,
+      data: { name: ["Ya existe un dominio con ese nombre."] },
+    });
+
+    expect(getApiFieldErrors(error)).toEqual({
+      name: ["Ya existe un dominio con ese nombre."],
+    });
+    expect(
+      getMutationErrorMessage({ error, fallback: "No se pudo crear" })
+        .description,
+    ).toBe("name: Ya existe un dominio con ese nombre.");
   });
 
   it("shows searchpe's message", () => {

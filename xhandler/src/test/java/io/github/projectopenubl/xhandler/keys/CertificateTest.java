@@ -99,16 +99,15 @@ class CertificateTest {
     void expired_certificate_is_rejected() {
         UUID domain = domainOf("alice");
         UUID company = createCompany("alice", domain, randomRuc());
-        upload(domain, company, EXPIRED, "password").statusCode(422)
-                .body("kind", equalTo("invalid_certificate"))
-                .body("message", equalTo("El certificado digital está vencido."));
+        upload(domain, company, EXPIRED, "password").statusCode(400)
+                .body("non_field_errors", org.hamcrest.Matchers.hasItem("El certificado digital está vencido."));
     }
 
     @Test
     void wrong_password_is_rejected() {
         UUID domain = domainOf("alice");
         UUID company = createCompany("alice", domain, randomRuc());
-        upload(domain, company, VALID, "not-the-password").statusCode(422).body("kind", equalTo("wrong_password"));
+        upload(domain, company, VALID, "not-the-password").statusCode(400).body(org.hamcrest.Matchers.containsString("La contraseña del certificado digital es incorrecta."));
     }
 
     @Test

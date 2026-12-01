@@ -1,5 +1,5 @@
 ---
-description: 'Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its { kind, message, detail } errors, Pulp-like jobs, permission gates (the endpoint''s xhandler.* permission, per domain or global), and only public endpoints from public pages.'
+description: 'Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its pulpcore (DRF) error bodies, Pulp-like jobs, permission gates (the endpoint''s xhandler.* permission, per domain or global), and only public endpoints from public pages.'
 globs: ui/client/src/app/queries/xhandler/**,ui/client/src/app/queries/xhandler-admin/**,ui/client/src/app/pages/platform/**,ui/client/src/app/hooks/**,ui/client/src/app/pages/xhandler/**,ui/client/src/app/pages/admin/**,ui/client/src/app/pages/public/**,ui/client/config/**
 ---
 
@@ -29,15 +29,17 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 
 ## Errors
 
-- Every error body is `{ kind, message, detail }` (the generated `ApiError`): turn it into UI text
-  with `getMutationErrorMessage({ error, fallback })`; never parse `error.response.data` ad hoc.
-- Branch on `getApiErrorKind(error)` (`invalid_document`, `wrong_password`, …), never on the
-  Spanish `message`, which can change.
+- Error bodies are pulpcore's (DRF): `{ detail }`, or a 400 with messages per field and
+  `non_field_errors` (the generated `ApiError`). Turn them into UI text with
+  `getMutationErrorMessage({ error, fallback })`; never parse `error.response.data` ad hoc.
+- Put a field's messages on its form field with `getApiFieldErrors(error)` (a taken name is
+  `{ name: [...] }`). There is no error code: tell refusals apart by status, field or by reading
+  the resource again, never by the Spanish message.
 
 ## Writes and jobs
 
 - Type a write by the responses its operation declares: `201` emit, `202` + job link for long
-  operations, `409` guard violations, `422` invalid documents (DESIGN.md §12).
+  operations, `409` guard violations, `400` invalid input and documents (DESIGN.md §12).
 - Creates send an `Idempotency-Key` header (a fresh UUID per user intent, reused on retry of
   the same submission).
 - Jobs are Pulp-like ([ADR 0007](../../../docs/adr/0007-job-reporting.md)): terminal states via
@@ -86,7 +88,8 @@ Pass/fail rubric for `/eval`. Check changed xhandler queries, hooks and pages.
 - [ ] Calls go through `@app/client/xhandler` with snake_case types; no hand-built URLs.
 - [ ] Domain-scoped calls take the domain from `useSelectedDomain()`; domain 404s read as
       "no existe".
-- [ ] Errors become text via `getMutationErrorMessage`; logic branches on `kind`, not `message`.
+- [ ] Errors become text via `getMutationErrorMessage`; field errors go to their fields via
+      `getApiFieldErrors`; logic never branches on a message.
 - [ ] Writes are typed from their declared statuses; creates send an `Idempotency-Key`.
 - [ ] Job state uses `isTerminalJobState` / `isJobCancelable`; cancel is the `POST …/cancel`.
 - [ ] Actions are gated with `useDomainPermissions` / `useGlobalPermissions` at the permission the

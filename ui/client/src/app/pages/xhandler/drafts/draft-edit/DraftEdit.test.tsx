@@ -9,7 +9,7 @@ import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import { useDocumentDetailQuery } from "@app/queries/xhandler/documents";
 import {
-  getDraftConflictKind,
+  isDraftConflict,
   useDraftDeleteMutation,
   useDraftIssueMutation,
   useDraftUpdateMutation,
@@ -53,7 +53,7 @@ vi.mock(import("@app/queries/xhandler/identity"), async (importOriginal) => ({
   useIdentityLookupMutation: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/drafts"), () => ({
-  getDraftConflictKind: vi.fn(),
+  isDraftConflict: vi.fn(),
   useSuspenseDraftDetailQuery: vi.fn(),
   useDraftUpdateMutation: vi.fn(),
   useDraftIssueMutation: vi.fn(),
@@ -91,7 +91,7 @@ const setUp = ({
   vi.mocked(useNotifications).mockReturnValue({
     addNotification: vi.fn(),
   } as unknown as ReturnType<typeof useNotifications>);
-  vi.mocked(getDraftConflictKind).mockReturnValue(undefined);
+  vi.mocked(isDraftConflict).mockReturnValue(false);
   vi.mocked(useSelectedDomain).mockReturnValue("t1");
   vi.mocked(useDomainPermissions).mockReturnValue({
     permissions: [],
@@ -275,11 +275,12 @@ describe("DraftEdit", () => {
     issueAsync.mockRejectedValue({
       isAxiosError: true,
       response: {
-        status: 422,
+        status: 400,
         data: {
-          kind: "invalid_document",
-          message: "El documento no cumple las validaciones de SUNAT.",
-          detail: "3105: falta algo",
+          non_field_errors: [
+            "El documento no cumple las validaciones de SUNAT.",
+            "3105: falta algo",
+          ],
         },
       },
     });
@@ -332,13 +333,13 @@ describe("DraftEdit", () => {
       isAxiosError: true,
       response: {
         status: 409,
-        data: { kind: "draft_changed", message: "El borrador cambió." },
+        data: { detail: "El borrador cambió." },
       },
     };
     update.mockImplementationOnce(
       (_input, { onError }: { onError: (error: unknown) => void }) => {
         // The mutation hook already refetched the draft: the page now reads version 6.
-        vi.mocked(getDraftConflictKind).mockReturnValue("draft_changed");
+        vi.mocked(isDraftConflict).mockReturnValue(true);
         vi.mocked(useSuspenseDraftDetailQuery).mockReturnValue({
           data: {
             ...DRAFT,
@@ -378,7 +379,7 @@ describe("DraftEdit", () => {
       screen.getByText("No se pudo guardar el borrador").elements(),
     ).toHaveLength(0);
 
-    vi.mocked(getDraftConflictKind).mockReturnValue(undefined);
+    vi.mocked(isDraftConflict).mockReturnValue(false);
     await screen.getByRole("button", { name: "Guardar borrador" }).click();
     await expect.poll(() => update.mock.calls.length).toBe(2);
     expect(update.mock.calls[1][0]).toMatchObject({ version: 6 });
@@ -387,7 +388,7 @@ describe("DraftEdit", () => {
   it("shows the draft as issued when it was issued elsewhere", async () => {
     const { issueAsync } = setUp();
     issueAsync.mockImplementationOnce(() => {
-      vi.mocked(getDraftConflictKind).mockReturnValue("draft_issued");
+      vi.mocked(isDraftConflict).mockReturnValue(true);
       vi.mocked(useSuspenseDraftDetailQuery).mockReturnValue({
         data: { ...DRAFT, status: "issued", document_id: "doc1" },
       } as unknown as ReturnType<typeof useSuspenseDraftDetailQuery>);

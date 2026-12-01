@@ -36,10 +36,9 @@ export const SEARCHPE_API_ROUTE: IApiProxyRoute = {
   extraBackendPaths: [SEARCHPE_HEALTH_BACKEND_PATH],
 };
 
-/** The 400 body for a rejected API path (xhandler's error shape, Spanish message). */
+/** The 400 body for a rejected API path (xhandler's error shape, pulpcore's `{detail}`, in Spanish). */
 export const INVALID_API_PATH_ERROR = {
-  kind: "invalid_request",
-  message: "La ruta solicitada no es válida.",
+  detail: "La ruta solicitada no es válida.",
 } as const;
 
 const pathOf = (url: string): string => url.split(/[?#]/, 1)[0];

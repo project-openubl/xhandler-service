@@ -89,7 +89,7 @@ public class DraftResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DraftRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Idempotency-Key en proceso.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Borrador inválido, o Idempotency-Key reutilizada con otra solicitud.",
+    @APIResponse(responseCode = "400", description = "Borrador inválido, o Idempotency-Key reutilizada con otra solicitud.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createDraft", summary = "Crea un borrador de documento, sin número (emisión manual)")
     public Response create(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
@@ -175,7 +175,7 @@ public class DraftResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DraftRepresentation.class)))
     @APIResponse(responseCode = "409", description = "El borrador ya se emitió (draft_issued) o cambió desde la versión editada (draft_changed).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Borrador inválido.",
+    @APIResponse(responseCode = "400", description = "Borrador inválido.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "updateDraft", summary = "Reemplaza el contenido de un borrador")
     public DraftRepresentation update(@PathParam("domain") String domainName, @PathParam("draftId") UUID draftId, @Valid DraftInputRepresentation input) {
@@ -221,7 +221,7 @@ public class DraftResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DocumentRepresentation.class)))
     @APIResponse(responseCode = "409", description = "El borrador ya se emitió o cambió mientras se emitía, Idempotency-Key en proceso, empresa desactivada o no autorizada.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "El documento no cumple las validaciones (el borrador sigue editable).",
+    @APIResponse(responseCode = "400", description = "El documento no cumple las validaciones (el borrador sigue editable).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "503", description = "Servicio o serie ocupados (busy): reintente en unos segundos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))

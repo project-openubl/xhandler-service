@@ -103,7 +103,7 @@ public class UserResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "El usuario ya tiene el rol ahí (role_assigned).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Rol desconocido (unknown_role).",
+    @APIResponse(responseCode = "400", description = "Rol desconocido (unknown_role).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "addUserRole",
             summary = "Asigna un rol a un usuario, en un dominio o global (xhandler.manage_roles_user, o xhandler.manage_roles_domain en el dominio)")

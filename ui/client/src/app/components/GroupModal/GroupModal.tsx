@@ -22,7 +22,10 @@ import {
   useGroupCreateMutation,
   useGroupRenameMutation,
 } from "@app/queries/xhandler/groups";
-import { getApiErrorKind, getMutationErrorMessage } from "@app/utils/apiError";
+import {
+  getApiFieldErrors,
+  getMutationErrorMessage,
+} from "@app/utils/apiError";
 
 import { groupSchema, type IGroupValues } from "./groupSchema";
 
@@ -72,8 +75,10 @@ const GroupForm: React.FC<IGroupFormProps> = ({ group, onClose }) => {
         ? "No se pudo renombrar el grupo"
         : "No se pudo crear el grupo",
     });
-    if (getApiErrorKind(error) === "name_taken") {
-      setError("name", { message: message.description });
+    // A field error (pulpcore's 400 `{name: [...]}`, e.g. a taken name) shows on its field
+    const nameErrors = getApiFieldErrors(error).name;
+    if (nameErrors) {
+      setError("name", { message: nameErrors.join(" ") });
       return;
     }
     setSubmitError(message);

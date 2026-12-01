@@ -170,7 +170,8 @@ public class OpenApiDocumentFilter implements OASFilter {
                     .description("Sin token o con un token inválido (sin cuerpo)."));
         }
         if (!responses.hasAPIResponse("4XX")) {
-            responses.addAPIResponse("4XX", errorResponse("Error de la solicitud: `kind` estable, `message` en español."));
+            responses.addAPIResponse("4XX", errorResponse("Error de la solicitud, como en pulpcore: 400 con los mensajes por campo"
+                    + " (o en `non_field_errors`), y `{detail}` en los demás; en español."));
         }
         if (!responses.hasAPIResponse("5XX")) {
             responses.addAPIResponse("5XX", errorResponse("Error del servicio (p. ej. 502 cuando falla el motor)."));
@@ -187,16 +188,19 @@ public class OpenApiDocumentFilter implements OASFilter {
     private static Schema errorSchema() {
         return OASFactory.createSchema()
                 .type(List.of(Schema.SchemaType.OBJECT))
-                .description("Error de la API (AGENTS.md: `{ kind, message, detail }`).")
-                .addProperty("kind", OASFactory.createSchema()
-                        .type(List.of(Schema.SchemaType.STRING))
-                        .description("Código estable del error, p. ej. `not_found`, `invalid_request`, `invalid_document`."))
-                .addProperty("message", OASFactory.createSchema()
-                        .type(List.of(Schema.SchemaType.STRING))
-                        .description("Mensaje para personas, en español."))
+                .description("Error de la API, como los de pulpcore (Django REST framework): `detail`, o en un 400 los mensajes de cada"
+                        + " campo inválido bajo su nombre y los demás en `non_field_errors`. En español.")
                 .addProperty("detail", OASFactory.createSchema()
-                        .type(List.of(Schema.SchemaType.STRING, Schema.SchemaType.NULL))
-                        .description("Detalle opcional (p. ej. el campo inválido o el código SUNAT)."))
-                .required(List.of("kind", "message", "detail"));
+                        .type(List.of(Schema.SchemaType.STRING))
+                        .description("El motivo (errores que no son de validación)."))
+                .addProperty("non_field_errors", OASFactory.createSchema()
+                        .type(List.of(Schema.SchemaType.ARRAY))
+                        .items(OASFactory.createSchema().type(List.of(Schema.SchemaType.STRING)))
+                        .description("Errores de validación que no son de un campo."))
+                .additionalPropertiesSchema(OASFactory.createSchema()
+                        .description("Los errores de validación de un campo, bajo su nombre.")
+                        .anyOf(List.of(OASFactory.createSchema().type(List.of(Schema.SchemaType.STRING)),
+                                OASFactory.createSchema().type(List.of(Schema.SchemaType.ARRAY))
+                                        .items(OASFactory.createSchema().type(List.of(Schema.SchemaType.STRING))))));
     }
 }

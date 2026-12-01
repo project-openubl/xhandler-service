@@ -7,7 +7,8 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
   `/api/xhandler/{domain}/api/v1/…`. Global resources take `default` as the domain.
 - **JSON is snake_case** everywhere, including bodies the UI sends. The spec documents the
   snake_case names, so the generated types match the wire ([api-clients.md](api-clients.md)).
-- **Errors** are `{ kind, message, detail }` (the spec's `ApiError`), `message` in Spanish
+- **Errors** are pulpcore's (DRF): `{ detail }`, or a 400 with messages per field and
+  `non_field_errors` (the spec's `ApiError`), in Spanish
   ([ADR 0006](../../adr/0006-api-error-display.md)).
 - **Domains.** Every domain route is `/{domain}/api/v1/…`, where `{domain}` is the domain's
   unique, case-sensitive name (`^[-a-zA-Z0-9_]+$`, up to 50 characters); a foreign and an

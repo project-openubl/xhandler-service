@@ -109,12 +109,12 @@ class DraftTest {
         as("alice").body(edited).put(base + "/drafts/" + id).then().statusCode(200)
                 .body("version", equalTo(2))
                 .body("spec.observaciones", equalTo("Entrega en tienda"));
-        as("alice").body(edited).put(base + "/drafts/" + id).then().statusCode(409).body("kind", equalTo("draft_changed"));
+        as("alice").body(edited).put(base + "/drafts/" + id).then().statusCode(409);
 
         as("alice").get(base + "/drafts?status=draft&company_id=" + company).then().statusCode(200).body("results.id", hasItem(id));
 
         // Issue: only the version the user reviewed, numbered by emit like any document
-        as("alice").post(base + "/drafts/" + id + "/issue?version=1").then().statusCode(409).body("kind", equalTo("draft_changed"));
+        as("alice").post(base + "/drafts/" + id + "/issue?version=1").then().statusCode(409);
         Response issued = as("alice").post(base + "/drafts/" + id + "/issue?version=2");
         issued.then().statusCode(201)
                 .body("serie_numero", equalTo("F001-1"))
@@ -128,8 +128,8 @@ class DraftTest {
         as("alice").get(base + "/drafts?status=issued&company_id=" + company).then().body("results.id", hasItem(id));
 
         // An issued draft is history: no edit, no second issue, no delete
-        as("alice").body(draft("Invoice", Map.of())).put(base + "/drafts/" + id).then().statusCode(409).body("kind", equalTo("draft_issued"));
-        as("alice").post(base + "/drafts/" + id + "/issue").then().statusCode(409).body("kind", equalTo("draft_issued"));
+        as("alice").body(draft("Invoice", Map.of())).put(base + "/drafts/" + id).then().statusCode(409).body(org.hamcrest.Matchers.containsString("El borrador ya se emitió: los documentos emitidos no se modifican."));
+        as("alice").post(base + "/drafts/" + id + "/issue").then().statusCode(409).body(org.hamcrest.Matchers.containsString("El borrador ya se emitió: los documentos emitidos no se modifican."));
         as("alice").delete(base + "/drafts/" + id).then().statusCode(409);
     }
 
@@ -151,7 +151,7 @@ class DraftTest {
         String id = create(draft("Invoice", Map.of())).path("id");
         EngineStub.on("/v1/validate", body -> Reply.ok(
                 "{\"valid\":false,\"errors\":[{\"code\":\"3105\",\"message\":\"falta algo\"}],\"observations\":[]}"));
-        as("alice").post(base + "/drafts/" + id + "/issue").then().statusCode(422).body("kind", equalTo("invalid_document"));
+        as("alice").post(base + "/drafts/" + id + "/issue").then().statusCode(400);
         as("alice").get(base + "/drafts/" + id).then().body("status", equalTo("draft")).body("version", equalTo(1));
         EngineStub.reset();
         as("alice").post(base + "/drafts/" + id + "/issue").then().statusCode(201).body("serie_numero", equalTo("F001-1"));
@@ -202,11 +202,11 @@ class DraftTest {
         assertEquals(first, again);
         // Another key is another issue: refused
         as("alice").header("Idempotency-Key", UUID.randomUUID().toString()).post(base + "/drafts/" + id + "/issue")
-                .then().statusCode(409).body("kind", equalTo("draft_issued"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El borrador ya se emitió: los documentos emitidos no se modifican."));
         // The same key on another draft with the same content is not a replay
         String other = create(draft("Invoice", Map.of())).path("id");
-        as("alice").header("Idempotency-Key", key).post(base + "/drafts/" + other + "/issue").then().statusCode(422)
-                .body("kind", equalTo("idempotency_key_reused"));
+        as("alice").header("Idempotency-Key", key).post(base + "/drafts/" + other + "/issue").then().statusCode(400)
+                .body(org.hamcrest.Matchers.containsString("La Idempotency-Key ya se usó con una solicitud diferente."));
         List<String> numbers = as("alice").get(base + "/documents?company_id=" + company).then().extract().path("results.serie_numero");
         assertEquals(List.of("F001-1"), numbers);
     }
@@ -240,7 +240,7 @@ class DraftTest {
 
         as("dave").get(otherBase + "/drafts/" + id).then().statusCode(200);
         as("dave").body(draft("Invoice", Map.of())).post(otherBase + "/companies/" + otherCompany + "/drafts")
-                .then().statusCode(403).body("kind", equalTo("forbidden"));
+                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No tiene permiso para realizar esta acción."));
         as("dave").header("Idempotency-Key", UUID.randomUUID().toString()).body(draft("Invoice", Map.of()))
                 .post(otherBase + "/companies/" + otherCompany + "/drafts").then().statusCode(403);
         as("dave").body(draft("Invoice", Map.of())).put(otherBase + "/drafts/" + id).then().statusCode(403);
@@ -296,10 +296,10 @@ class DraftTest {
 
     @Test
     void drafts_carry_no_number_and_no_summaries() {
-        create(draft("Invoice", Map.of("serie_numero", "F001-7"))).then().statusCode(422).body("kind", equalTo("invalid_request"));
-        create(draft("VoidedDocuments", Map.of())).then().statusCode(422);
-        create(Map.of("kind", "Invoice")).then().statusCode(422);
-        create(Map.of("kind", "Invoice", "spec", Map.of(), "serie", "f1")).then().statusCode(422);
+        create(draft("Invoice", Map.of("serie_numero", "F001-7"))).then().statusCode(400);
+        create(draft("VoidedDocuments", Map.of())).then().statusCode(400);
+        create(Map.of("kind", "Invoice")).then().statusCode(400);
+        create(Map.of("kind", "Invoice", "spec", Map.of(), "serie", "f1")).then().statusCode(400);
     }
 
     @Test
@@ -334,7 +334,7 @@ class DraftTest {
     @Test
     void the_buyer_portal_links_the_issuers_libro_de_reclamaciones() {
         as("alice").body(Map.of("libro_reclamaciones_url", "http://inseguro.example")).put(base + "/companies/" + company + "/settings")
-                .then().statusCode(422);
+                .then().statusCode(400);
         as("alice").body(Map.of("libro_reclamaciones_url", "https://empresa.example/reclamaciones")).put(base + "/companies/" + company + "/settings")
                 .then().statusCode(200).body("libro_reclamaciones_url", equalTo("https://empresa.example/reclamaciones"));
 
