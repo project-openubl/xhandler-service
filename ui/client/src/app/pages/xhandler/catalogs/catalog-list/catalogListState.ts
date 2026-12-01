@@ -9,7 +9,7 @@ export const CATALOG_LIST_STATE = defineListState({
   pagination: PAGINATION_STATE,
   filters: definePersistentState({
     key: "filters",
-    schema: z.object({ catalogo: z.enum(CATALOG_SLUGS), q: z.string() }),
-    defaultValue: { catalogo: "clientes", q: "" },
+    schema: z.object({ catalogo: z.enum(CATALOG_SLUGS), texto: z.string() }),
+    defaultValue: { catalogo: "clientes", texto: "" },
   }),
 });

@@ -73,19 +73,29 @@ public class JpaWebhookDeliveryProvider implements WebhookDeliveryProvider {
         repository.flush();
     }
 
+    /** Deliveries' filterset: status, event type, timestamps. */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet DELIVERIES = io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", null)
+            .exact("status", "status").exact("event_type", "event_type").datetime("delivered_at", "delivered_at")
+            .timestamps("created_at", "updated_at").orderable("delivered_at", "delivered_at");
+
     @Override
-    public List<WebhookDeliveryModel> getWebhookDeliveries(UUID subscriptionId, String status, int offset, int limit) {
-        var query = status == null
-                ? repository.find("subscriptionId = ?1 order by createdAt desc", subscriptionId)
-                : repository.find("subscriptionId = ?1 and status = ?2 order by createdAt desc", subscriptionId, status);
-        return wrap(query.range(offset, offset + limit - 1).list());
+    public List<WebhookDeliveryModel> getWebhookDeliveries(UUID subscriptionId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        List<UUID> ids = io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.ids(repository.getEntityManager(), "xhandler.webhook_delivery", "subscription_id = " + params.add(subscriptionId),
+                params, DELIVERIES, query, "-xh_created", "id DESC", offset, limit);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        java.util.Map<UUID, WebhookDeliveryEntity> byId = new java.util.HashMap<>();
+        repository.find("id in ?1", ids).list().forEach(e -> byId.put(e.getId(), e));
+        return wrap(ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList());
     }
 
     @Override
-    public long countWebhookDeliveries(UUID subscriptionId, String status) {
-        return status == null
-                ? repository.count("subscriptionId = ?1", subscriptionId)
-                : repository.count("subscriptionId = ?1 and status = ?2", subscriptionId, status);
+    public long countWebhookDeliveries(UUID subscriptionId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(repository.getEntityManager(), "xhandler.webhook_delivery", "subscription_id = " + params.add(subscriptionId),
+                params, DELIVERIES, query);
     }
 
     private static List<WebhookDeliveryModel> wrap(List<WebhookDeliveryEntity> entities) {

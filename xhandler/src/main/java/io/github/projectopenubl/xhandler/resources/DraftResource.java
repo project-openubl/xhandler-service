@@ -147,15 +147,18 @@ public class DraftResource {
             @PathParam("domain") String domainName,
             @QueryParam("company_id") UUID companyId,
             @Schema(description = "draft o issued; sin filtro, ambos.") @QueryParam("status") String status,
+            @QueryParam("xh_id__in") String ids, @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        List<DocumentDraftModel> page = documentDraftProvider.getDocumentDrafts(companyId, status, start, size);
+        var query = io.github.projectopenubl.xhandler.resources.BaseFilters.with(
+                io.github.projectopenubl.xhandler.resources.BaseFilters.own("company_id", companyId, "status", status), ids, null, null, q, ordering);
+        List<DocumentDraftModel> page = documentDraftProvider.searchDrafts(query, start, size);
         return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(),
-                documentDraftProvider.countDocumentDrafts(companyId, status), size, start);
+                documentDraftProvider.countDrafts(query), size, start);
     }
 
     @GET

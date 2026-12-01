@@ -1,7 +1,7 @@
 ---
 name: identity-and-permissions
 description: Identities live only in Keycloak (OIDC, one realm); searchpe's basic-auth user management is dropped; xhandler's roles and groups are managed in the UI (ADR 0017); actions the user can't run are disabled with a tooltip, from searchpe's whoami permissions and xhandler's permissions per domain and global.
-status: Accepted
+status: Accepted (superseded in part by 0018)
 ---
 
 # 0004. Keycloak owns users; actions the user can't run are disabled

@@ -13,6 +13,9 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
 - **Errors** are pulpcore's (DRF): `{ detail }`, or a 400 with messages per field and
   `non_field_errors` (the spec's `ApiError`), in Spanish
   ([ADR 0006](../../adr/0006-api-error-display.md)).
+- **Lists.** Every list takes pulp's base filters on top of its own (`xh_id__in`, `prn__in` where
+  objects have a PRN, `q`, `ordering`, `fields`/`exclude_fields`); free-text search is the list's
+  own parameter (catalogs: `search`), since `q` is pulp's expression filter.
 - **Domains.** Every domain route is `/{domain}/api/v1/…`, where `{domain}` is the domain's
   unique, case-sensitive name (`^[-a-zA-Z0-9_]+$`, up to 50 characters); a foreign and an
   unknown domain are both `404`. The domains resource itself is pulpcore's DomainViewSet: listed

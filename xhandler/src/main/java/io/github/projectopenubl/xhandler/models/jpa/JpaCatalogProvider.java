@@ -19,33 +19,34 @@ public class JpaCatalogProvider implements CatalogProvider {
         this.em = em;
     }
 
+    /** Catalog entries' filterset: {@code search} over the values people look for, key lookups, timestamps. */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet ENTRIES = io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", null)
+            .custom("search", (v, p) -> {
+                // Searches values people look for (not JSON keys): key, name, description, document, plate, address
+                String like = p.add("%" + v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+                return "(key ILIKE " + like + " OR data ->> 'nombre' ILIKE " + like + " OR data ->> 'descripcion' ILIKE " + like
+                        + " OR data ->> 'numero_documento_identidad' ILIKE " + like + " OR data ->> 'placa' ILIKE " + like
+                        + " OR data ->> 'direccion' ILIKE " + like + ")";
+            })
+            .text("key", "key").timestamps("created_at", "updated_at").orderable("key", "key");
+
     @Override
-    public List<CatalogRow> searchEntries(UUID companyId, String kind, String q, int limit, int offset) {
-        // Searches values people look for (not JSON keys): key, name, description, document, plate
-        String filter = q == null || q.isBlank() ? "" : " AND (key ILIKE :q OR data ->> 'nombre' ILIKE :q OR data ->> 'descripcion' ILIKE :q"
-                + " OR data ->> 'numero_documento_identidad' ILIKE :q OR data ->> 'placa' ILIKE :q OR data ->> 'direccion' ILIKE :q)";
-        var query = em.createNativeQuery("SELECT id, kind, key, CAST(data AS text), created_at, updated_at FROM xhandler.catalog_entry "
-                        + "WHERE company_id = :c AND kind = :k AND deleted_at IS NULL" + filter + " ORDER BY key LIMIT :l OFFSET :o")
-                .setParameter("c", companyId).setParameter("k", kind).setParameter("l", limit).setParameter("o", offset);
-        if (!filter.isEmpty()) {
-            query.setParameter("q", "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
-        }
+    public List<CatalogRow> searchEntries(UUID companyId, String kind, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        var q = em.createNativeQuery("SELECT id, kind, key, CAST(data AS text), created_at, updated_at FROM xhandler.catalog_entry WHERE company_id = "
+                + params.add(companyId) + " AND kind = " + params.add(kind) + " AND deleted_at IS NULL AND (" + ENTRIES.where(query, params)
+                + ") ORDER BY " + ENTRIES.orderBy(query, "key", "id") + " LIMIT " + limit + " OFFSET " + offset);
+        params.values().forEach(q::setParameter);
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = query.getResultList();
+        List<Object[]> rows = q.getResultList();
         return rows.stream().map(JpaCatalogProvider::row).toList();
     }
 
     @Override
-    public long countEntries(UUID companyId, String kind, String q) {
-        String filter = q == null || q.isBlank() ? "" : " AND (key ILIKE :q OR data ->> 'nombre' ILIKE :q OR data ->> 'descripcion' ILIKE :q"
-                + " OR data ->> 'numero_documento_identidad' ILIKE :q OR data ->> 'placa' ILIKE :q OR data ->> 'direccion' ILIKE :q)";
-        var query = em.createNativeQuery("SELECT count(*) FROM xhandler.catalog_entry WHERE company_id = :c AND kind = :k AND deleted_at IS NULL"
-                        + filter)
-                .setParameter("c", companyId).setParameter("k", kind);
-        if (!filter.isEmpty()) {
-            query.setParameter("q", "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
-        }
-        return ((Number) query.getSingleResult()).longValue();
+    public long countEntries(UUID companyId, String kind, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(em, "xhandler.catalog_entry", "company_id = " + params.add(companyId) + " AND kind = " + params.add(kind)
+                + " AND deleted_at IS NULL", params, ENTRIES, query);
     }
 
     @Override

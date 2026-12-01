@@ -7,6 +7,11 @@ electronic documents, built, tested and deployed together. This is the only agen
 plus the platform admin side that runs them. OSE, billing and plans, data-subject requests, support
 sessions and an audit table, API or page are out of scope: don't add them back without an ADR.
 
+**pulpcore is the reference design** ([ADR 0018](docs/adr/0018-pulpcore-reference-design.md)):
+before designing anything pulpcore or pulp-ui-2 also has (domains, URLs, lists, errors, tasks, RBAC,
+their screens), read their code (`pulp/pulpcore`, `pulp/pulp-ui-2`) and copy its semantics; only the
+divergences listed in that ADR are accepted.
+
 **Behavior is defined in [docs/DESIGN.md](docs/DESIGN.md)** (UI: the ADRs in
 [docs/adr/](docs/adr/)). Read the relevant section before changing behavior; a behavior
 change updates DESIGN.md or an ADR in the same commit. How to run the stack locally:
@@ -101,6 +106,14 @@ Code in `xhandler/src` lives under `io.github.projectopenubl.xhandler`, layered 
 - All SQL goes into a `Jpa*Provider` (`@Transactional(MANDATORY)`), never into resources,
   managers or jobs. Providers return models, `Optional`s or records and never throw `ApiException`.
 - Representations keep a stable `@Schema(name)`: the SDKs and the UI are generated from the OpenAPI.
+  They carry pulpcore's identity fields with the `xh_` prefix: `xh_href` (build it through
+  `resources/ApiPaths`, never by hand), `prn` (`utils/Prn`), `xh_created`, `xh_last_updated`.
+- URLs are pulpcore's: `{API_ROOT}{domain}/api/v1/…` (`/xhandler/`); objects by pk; lists are
+  `PageRepresentation` (`{count, next, previous, results}`) with pulp's base filters through a
+  `FilterSet` (`models/jpa/filters/`: own fields, `xh_id__in`, `prn__in`, `q`, `ordering`); an
+  undeclared query parameter is a 400.
+- Background work is pulpcore's tasks: dispatch with exclusive/shared resources (PRNs); async
+  endpoints answer `202 {"task": href}`.
 - API errors are pulpcore's (DRF): a validation error is a 400 with Spanish messages per field
   (`{"name": ["…"]}`, `non_field_errors`), the rest `{"detail": "…"}`; no 422, no error code on the
   wire (`ApiException` names the case for code and logs). Internals are logged, not returned.
@@ -109,11 +122,16 @@ Code in `xhandler/src` lives under `io.github.projectopenubl.xhandler`, layered 
   and sessions never cross threads. Concurrency rules (§10.8) apply to jobs, documents, numbering.
 - **Domains (§6)**, the tenants, as in pulpcore: paths name them (`/xhandler/{domain}/api/v1/…`,
   a slug that can be renamed); everything below the resource works on the `uuid`. Every
-  `@Transactional` method on domain data calls `DomainAccess.enter(domain, Permission.X)` first
-  (or `access.idOf(domain)`, then `enter(domainId, …)`); permissions come from roles assigned to
-  users and groups, pulpcore's RBAC, with `security/Permission` the catalog. PostgreSQL row-level security isolates
-  domains; the app runs as `xhandler_app`, never as owner or superuser. Cross-domain lookups
-  are `SECURITY DEFINER` functions in migrations. Foreign and unknown domains are both 404.
+  `@Transactional` method on domain data enters the domain first (`access.idOf(domain)`, then
+  `access.enter(domainId)`), which sets PostgreSQL row-level security (defense in depth under
+  pulp's scoping); the app runs as `xhandler_app`, never as owner or superuser. Cross-domain
+  lookups are `SECURITY DEFINER` functions in migrations. Unknown domains are 404.
+- **RBAC** is pulpcore's: each resource class has a default access policy
+  (`security/policy/DefaultAccessPolicies`: statements with pulp's conditions, creation hooks,
+  queryset scoping), synced to the `access_policy` table at startup; roles are assigned globally,
+  on a domain or on one object; locked roles per model (`<model>_creator/owner/viewer`,
+  `security/LockedRole`) hold only their model's permissions (`security/Permission` is the
+  catalog); Keycloak's `platform-admin` is the superuser.
 - **Secrets**: private keys only through `KeyVault`, secrets only through
   `CredentialManager`/`SecretBox`; never log or return them; reads are audited (`AuditManager`:
   log lines on `xhandler.audit`, no table).

@@ -33,7 +33,7 @@ public interface WebhookDeliveryProvider {
     void flush();
 
     /** Deliveries of a subscription, newest first; {@code status} is an optional filter. */
-    List<WebhookDeliveryModel> getWebhookDeliveries(UUID subscriptionId, String status, int offset, int limit);
+    List<WebhookDeliveryModel> getWebhookDeliveries(UUID subscriptionId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit);
 
-    long countWebhookDeliveries(UUID subscriptionId, String status);
+    long countWebhookDeliveries(UUID subscriptionId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 }

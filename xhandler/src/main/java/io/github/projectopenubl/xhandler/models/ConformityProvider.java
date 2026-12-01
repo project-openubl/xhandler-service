@@ -27,9 +27,9 @@ public interface ConformityProvider {
     Optional<ConformityRow> getDocumentConformity(UUID documentId);
 
     /** The company's conformities, newest acceptance first; {@code state} (optional) filters. */
-    List<ConformityRow> getConformities(UUID companyId, String state, int limit, int offset);
+    List<ConformityRow> getConformities(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset);
 
-    long countConformities(UUID companyId, String state);
+    long countConformities(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     /** Follows a factura accepted at {@code acceptedAt}; does nothing when it's already followed. */
     void addConformity(UUID id, UUID domainId, UUID companyId, UUID documentId, String buyerRuc, Instant acceptedAt, Instant windowEndsAt);

@@ -1,7 +1,7 @@
 ---
 name: api-error-display
 description: A failed request shows what failed in the UI's words ("No se pudo …") and the server's own message and detail as returned; xhandler's errors are pulpcore's (DRF) bodies; field errors go to their fields. the UI never branches on a message; form submissions fail inside the form, other actions as toasts.
-status: Accepted
+status: Accepted (superseded in part by 0018)
 ---
 
 # 0006. How API errors are shown

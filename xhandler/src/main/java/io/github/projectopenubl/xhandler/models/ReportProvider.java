@@ -35,9 +35,9 @@ public interface ReportProvider {
     void setReportJob(UUID id, UUID jobId);
 
     /** Ids of the company's reports, newest first. */
-    List<UUID> getReportIds(UUID companyId, int limit, int offset);
+    List<UUID> getReportIds(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset);
 
-    long countReports(UUID companyId);
+    long countReports(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     Optional<ReportRow> getReport(UUID id);
 

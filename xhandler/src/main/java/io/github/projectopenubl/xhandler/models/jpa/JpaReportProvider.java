@@ -39,19 +39,22 @@ public class JpaReportProvider implements ReportProvider {
                 .execute();
     }
 
+    /** The reports' filterset: register, format, period, status, timestamps. */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet REPORTS = io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", null)
+            .exact("register", "register").exact("format", "format").text("period", "period").exact("status", "status")
+            .timestamps("created_at", null).orderable("period", "period");
+
     @Override
-    public List<UUID> getReportIds(UUID companyId, int limit, int offset) {
-        @SuppressWarnings("unchecked")
-        List<UUID> ids = em.createNativeQuery("""
-                        SELECT id FROM xhandler.report WHERE company_id = :c ORDER BY created_at DESC, id DESC LIMIT :limit OFFSET :offset""")
-                .setParameter("c", companyId).setParameter("limit", limit).setParameter("offset", offset).getResultList();
-        return ids;
+    public List<UUID> getReportIds(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.ids(em, "xhandler.report", "company_id = " + params.add(companyId), params, REPORTS, query, "-xh_created",
+                "id DESC", offset, limit);
     }
 
     @Override
-    public long countReports(UUID companyId) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.report WHERE company_id = :c")
-                .setParameter("c", companyId).getSingleResult()).longValue();
+    public long countReports(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(em, "xhandler.report", "company_id = " + params.add(companyId), params, REPORTS, query);
     }
 
     @Override

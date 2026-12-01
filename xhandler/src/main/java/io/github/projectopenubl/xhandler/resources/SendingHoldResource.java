@@ -136,7 +136,7 @@ public class SendingHoldResource {
 
     private static SendingHoldRepresentation view(String domain, SendingHoldProvider.Hold h) {
         return new SendingHoldRepresentation(ApiPaths.domainApi(domain) + "sending-holds/" + h.id() + "/", Prn.of("sendinghold", h.id()),
-                h.createdAt(), h.updatedAt(), h.companyId() == null ? null : ApiPaths.domainApi(domain) + "companies/" + h.companyId() + "/",
+                h.createdAt(), h.updatedAt(), h.companyId() == null ? null : ApiPaths.companyHref(domain, h.companyId()),
                 h.createdBy());
     }
 }

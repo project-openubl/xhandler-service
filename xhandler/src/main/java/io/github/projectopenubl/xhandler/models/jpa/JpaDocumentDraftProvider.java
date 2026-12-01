@@ -75,36 +75,30 @@ public class JpaDocumentDraftProvider implements DocumentDraftProvider {
         repository.flush();
     }
 
+    /** The drafts' filterset (pulp style): company, status, kind, tipo, serie, timestamps. */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet DRAFTS =
+            io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", null)
+                    .uuid("company_id", "company_id").exact("status", "status").exact("kind", "kind")
+                    .exact("tipo_comprobante", "tipo_comprobante").text("serie", "serie")
+                    .timestamps("created_at", "updated_at").orderable("serie", "serie").orderable("status", "status");
+
     @Override
-    public List<DocumentDraftModel> getDocumentDrafts(UUID companyId, String status, int offset, int limit) {
-        StringBuilder query = new StringBuilder("deletedAt is null");
-        Map<String, Object> params = new HashMap<>();
-        if (companyId != null) {
-            query.append(" and companyId = :companyId");
-            params.put("companyId", companyId);
+    public List<DocumentDraftModel> searchDrafts(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit) {
+        List<UUID> ids = io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.ids(repository.getEntityManager(), "xhandler.document_draft",
+                "deleted_at IS NULL", new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params(), DRAFTS, query, "-xh_created", "id DESC",
+                offset, limit);
+        if (ids.isEmpty()) {
+            return List.of();
         }
-        if (status != null) {
-            query.append(" and status = :status");
-            params.put("status", status);
-        }
-        query.append(" order by createdAt desc, id desc");
-        return repository.find(query.toString(), params).range(offset, offset + limit - 1).list().stream()
-                .map(e -> (DocumentDraftModel) new DocumentDraftAdapter(e)).toList();
+        Map<UUID, DocumentDraftEntity> byId = new HashMap<>();
+        repository.find("id in ?1", ids).list().forEach(e -> byId.put(e.getId(), e));
+        return ids.stream().map(byId::get).filter(java.util.Objects::nonNull).map(e -> (DocumentDraftModel) new DocumentDraftAdapter(e)).toList();
     }
 
     @Override
-    public long countDocumentDrafts(UUID companyId, String status) {
-        StringBuilder query = new StringBuilder("deletedAt is null");
-        Map<String, Object> params = new HashMap<>();
-        if (companyId != null) {
-            query.append(" and companyId = :companyId");
-            params.put("companyId", companyId);
-        }
-        if (status != null) {
-            query.append(" and status = :status");
-            params.put("status", status);
-        }
-        return repository.count(query.toString(), params);
+    public long countDrafts(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(repository.getEntityManager(), "xhandler.document_draft",
+                "deleted_at IS NULL", new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params(), DRAFTS, query);
     }
 
     private static List<DocumentDraftModel> wrap(List<DocumentDraftEntity> entities) {

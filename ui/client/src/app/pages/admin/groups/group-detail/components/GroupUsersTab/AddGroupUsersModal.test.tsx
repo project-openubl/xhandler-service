@@ -27,9 +27,11 @@ vi.mock(import("@app/queries/xhandler/groups"), () => ({
 }));
 
 const group: GroupView = {
+  xh_href: "/xhandler/default/api/v1/groups/g1/",
+  prn: "prn:xhandler.group:g1",
   id: "g1",
   name: "contadores",
-  created_at: "2026-11-01T10:00:00Z",
+  xh_created: "2026-11-01T10:00:00Z",
 };
 
 const user = (
@@ -37,6 +39,8 @@ const user = (
   username: string,
   groups: UserView["groups"] = [],
 ): UserView => ({
+  xh_href: `/xhandler/default/api/v1/users/${id}/`,
+  prn: `prn:xhandler.user:${id}`,
   id,
   kind: "user",
   username,

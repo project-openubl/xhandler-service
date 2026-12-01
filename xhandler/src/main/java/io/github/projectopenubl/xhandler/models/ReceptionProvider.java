@@ -33,9 +33,9 @@ public interface ReceptionProvider {
     void addReception(NewReception reception);
 
     /** Ids of the company's receptions, newest first; {@code from} and {@code to} are optional. */
-    List<UUID> getReceptionIds(UUID companyId, LocalDate from, LocalDate to, int limit, int offset);
+    List<UUID> getReceptionIds(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset);
 
-    long countReceptions(UUID companyId, LocalDate from, LocalDate to);
+    long countReceptions(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     boolean existsReception(UUID id, UUID companyId);
 

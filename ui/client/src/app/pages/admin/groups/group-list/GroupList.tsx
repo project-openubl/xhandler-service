@@ -121,7 +121,7 @@ const GroupListContent: React.FC = () => {
         ),
         props: { modifier: "truncate" as const },
       },
-      { cell: dayjs(group.created_at).format(RENDER_DATE_FORMAT) },
+      { cell: dayjs(group.xh_created).format(RENDER_DATE_FORMAT) },
       {
         cell: (
           <ActionsColumn

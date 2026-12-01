@@ -1,10 +1,14 @@
 ---
 name: no-support-sessions
-description: Platform operators never browse a domain's data — there are no support sessions, no Acceso de soporte or Soporte pages and no support role; operators work through the admin API's identifiers and states, and domains share what a case needs.
-status: Accepted
+description: Platform operators never browse a domain's data — there are no support sessions, no Acceso de soporte or Soporte pages and no support role; operators work through superuser endpoints' identifiers and states, and domains share what a case needs.
+status: Accepted (superseded in part by 0018)
 ---
 
 # 0015. No support sessions: operators work through the admin API
+
+> Superseded in part by [0018](0018-pulpcore-reference-design.md): the admin API became ordinary
+> superuser-only endpoints, and the superuser (`platform-admin`) bypasses RBAC as pulp's does,
+> so it can read domain data; there are still no support sessions or support role.
 
 ## Context
 

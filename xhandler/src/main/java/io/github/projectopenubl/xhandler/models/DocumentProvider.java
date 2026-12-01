@@ -66,9 +66,9 @@ public interface DocumentProvider {
     /** Expires the document's open access links; returns how many. */
     int revokeAccessLinks(UUID documentId);
 
-    List<DocumentModel> searchDocuments(DocumentSearch search, int offset, int limit);
+    List<DocumentModel> searchDocuments(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit);
 
-    long countDocuments(DocumentSearch search);
+    long countDocuments(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     /** A row of a cross-domain SECURITY DEFINER listing: the domain and the row's id. */
     record DomainRow(UUID domainId, UUID id) {}

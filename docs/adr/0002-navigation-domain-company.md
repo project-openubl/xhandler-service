@@ -1,7 +1,7 @@
 ---
 name: navigation-domain-company
 description: xhandler pages follow the account hierarchy domain (dominio) → company (empresa); domain- and company-owned pages carry the domain's unique name and the company's id in the URL, a typeahead selector switches the domain in place, and the sidebar always shows the domain links, remembering the last domain.
-status: Accepted
+status: Accepted (superseded in part by 0018)
 ---
 
 # 0002. Navigation follows domain → company

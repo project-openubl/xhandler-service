@@ -114,7 +114,8 @@ public class UserManager {
 
     /** {@code roleCount} is null on lists: counts are for the detail only. */
     public static UserRepresentation toRepresentation(UserModel u, List<GroupModel> groups, Long roleCount) {
-        return new UserRepresentation(u.id(), u.kind(), u.username(), u.email(), u.firstName(), u.lastName(), u.active(), u.dateJoined(),
+        return new UserRepresentation(io.github.projectopenubl.xhandler.resources.ApiPaths.userHref(u.id()),
+                io.github.projectopenubl.xhandler.utils.Prn.user(u.id()), u.id(), u.kind(), u.username(), u.email(), u.firstName(), u.lastName(), u.active(), u.dateJoined(),
                 u.lastLogin(), groups.stream().map(g -> new GroupRefRepresentation(g.id(), g.name())).toList(), roleCount);
     }
 }

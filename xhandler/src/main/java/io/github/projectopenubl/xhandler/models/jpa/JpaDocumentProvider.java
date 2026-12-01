@@ -180,52 +180,39 @@ public class JpaDocumentProvider implements DocumentProvider {
                 .execute();
     }
 
+    /**
+     * The documents' filterset (pulp style): company, status, tipo, serie, hold, buyer, issue dates
+     * ({@code from}/{@code to} kept), labels ({@code label=key:value} kept, plus {@code xh_label_select}), timestamps.
+     */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet DOCUMENTS = io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", null)
+            .uuid("company_id", "company_id").exact("status", "status").exact("tipo_comprobante", "tipo_comprobante").text("serie", "serie")
+            .exact("hold_reason", "hold_reason").exact("customer_numero", "customer_numero").exact("sunat_env", "sunat_env")
+            .custom("customer_nombre", (v, p) -> "lower(customer_nombre) LIKE " + p.add(v.strip().toLowerCase(java.util.Locale.ROOT)
+                    .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%") + " ESCAPE '\\'")
+            .custom("from", (v, p) -> "fecha_emision >= " + p.add(java.time.LocalDate.parse(v)))
+            .custom("to", (v, p) -> "fecha_emision <= " + p.add(java.time.LocalDate.parse(v)))
+            .date("fecha_emision", "fecha_emision")
+            .custom("label", (v, p) -> io.github.projectopenubl.xhandler.models.jpa.filters.Filters.labels("labels", v, p, "label"))
+            .custom("xh_label_select", (v, p) -> io.github.projectopenubl.xhandler.models.jpa.filters.Filters.labels("labels", v, p, "xh_label_select"))
+            .timestamps("created_at", "updated_at")
+            .orderable("fecha_emision", "fecha_emision").orderable("serie", "serie").orderable("numero", "numero").orderable("total", "total")
+            .orderable("status", "status");
+
     @Override
-    public List<DocumentModel> searchDocuments(DocumentSearch search, int offset, int limit) {
-        Map<String, Object> params = new HashMap<>();
-        StringBuilder query = where(search, params);
-        query.append(" order by createdAt desc, id desc");
-        return wrap(repository.find(query.toString(), params).range(offset, offset + limit - 1).list());
+    public List<DocumentModel> searchDocuments(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit) {
+        List<UUID> ids = io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.ids(repository.getEntityManager(), "xhandler.document", "TRUE", new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params(), DOCUMENTS, query,
+                "-xh_created", "id DESC", offset, limit);
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, DocumentEntity> byId = new HashMap<>();
+        repository.find("id in ?1", ids).list().forEach(e -> byId.put(e.getId(), e));
+        return wrap(ids.stream().map(byId::get).filter(java.util.Objects::nonNull).toList());
     }
 
     @Override
-    public long countDocuments(DocumentSearch search) {
-        Map<String, Object> params = new HashMap<>();
-        return repository.count(where(search, params).toString(), params);
-    }
-
-    private static StringBuilder where(DocumentSearch search, Map<String, Object> params) {
-        StringBuilder query = new StringBuilder("1 = 1");
-        equal(query, params, "companyId", search.companyId());
-        equal(query, params, "status", search.status());
-        equal(query, params, "tipoComprobante", search.tipoComprobante());
-        equal(query, params, "serie", search.serie());
-        equal(query, params, "holdReason", search.holdReason());
-        if (search.customerNumero() != null) {
-            query.append(" and customerNumero = :customerNumero");
-            params.put("customerNumero", search.customerNumero());
-        }
-        if (search.customerNombrePrefix() != null) {
-            // A prefix match, served by the document_customer_nombre index
-            query.append(" and lower(customerNombre) like :customerNombre escape '\\'");
-            params.put("customerNombre", search.customerNombrePrefix());
-        }
-        if (search.from() != null) {
-            query.append(" and fechaEmision >= :from");
-            params.put("from", search.from());
-        }
-        if (search.to() != null) {
-            query.append(" and fechaEmision <= :to");
-            params.put("to", search.to());
-        }
-        int i = 0;
-        for (Map.Entry<String, String> label : search.labels().entrySet()) {
-            query.append(" and function('jsonb_extract_path_text', labels, :labelKey").append(i).append(") = :labelValue").append(i);
-            params.put("labelKey" + i, label.getKey());
-            params.put("labelValue" + i, label.getValue());
-            i++;
-        }
-        return query;
+    public long countDocuments(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(repository.getEntityManager(), "xhandler.document", "TRUE", new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params(), DOCUMENTS, query);
     }
 
 

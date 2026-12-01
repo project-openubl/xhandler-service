@@ -44,24 +44,25 @@ public class JpaReceptionProvider implements ReceptionProvider {
         em.flush();
     }
 
+    /** The receptions' filterset: issue dates ({@code from}/{@code to} kept), supplier, tipo, serie, validity, timestamps. */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet RECEPTIONS = io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", null)
+            .custom("from", (v, p) -> "fecha_emision >= " + p.add(java.time.LocalDate.parse(v)))
+            .custom("to", (v, p) -> "fecha_emision <= " + p.add(java.time.LocalDate.parse(v)))
+            .date("fecha_emision", "fecha_emision").text("supplier_ruc", "supplier_ruc").exact("tipo_comprobante", "tipo_comprobante")
+            .text("serie", "serie").exact("validity_state", "validity_state").timestamps("created_at", null)
+            .orderable("fecha_emision", "coalesce(fecha_emision, '-infinity'::date)").orderable("serie", "serie").orderable("numero", "numero");
+
     @Override
-    public List<UUID> getReceptionIds(UUID companyId, LocalDate from, LocalDate to, int limit, int offset) {
-        @SuppressWarnings("unchecked")
-        List<UUID> ids = em.createNativeQuery("""
-                        SELECT id FROM xhandler.reception WHERE company_id = :c
-                          AND (CAST(:from AS date) IS NULL OR fecha_emision >= :from) AND (CAST(:to AS date) IS NULL OR fecha_emision <= :to)
-                        ORDER BY fecha_emision DESC NULLS LAST, created_at DESC LIMIT :l OFFSET :o""")
-                .setParameter("c", companyId).setParameter("from", from).setParameter("to", to).setParameter("l", limit).setParameter("o", offset)
-                .getResultList();
-        return ids;
+    public List<UUID> getReceptionIds(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.ids(em, "xhandler.reception", "company_id = " + params.add(companyId), params, RECEPTIONS, query,
+                "-fecha_emision,-xh_created", "id DESC", offset, limit);
     }
 
     @Override
-    public long countReceptions(UUID companyId, LocalDate from, LocalDate to) {
-        return ((Number) em.createNativeQuery("""
-                        SELECT count(*) FROM xhandler.reception WHERE company_id = :c
-                          AND (CAST(:from AS date) IS NULL OR fecha_emision >= :from) AND (CAST(:to AS date) IS NULL OR fecha_emision <= :to)""")
-                .setParameter("c", companyId).setParameter("from", from).setParameter("to", to).getSingleResult()).longValue();
+    public long countReceptions(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(em, "xhandler.reception", "company_id = " + params.add(companyId), params, RECEPTIONS, query);
     }
 
     @Override

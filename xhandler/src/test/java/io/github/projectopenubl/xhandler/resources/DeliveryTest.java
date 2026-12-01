@@ -169,7 +169,7 @@ class DeliveryTest {
                 "email", "contacto@cliente.pe")).post(path + "/catalogs/customer").then().statusCode(201);
         as("alice").body(Map.of("url", EngineStub.BASE_URL.get() + "/lookup/{tipo}/{numero}")).put(path + "/credentials/lookup").then().statusCode(200);
         as("alice").get(path + "/lookup/ruc/20444444444").then().statusCode(200);
-        as("alice").get(path + "/catalogs/customer?q=20444444444").then().statusCode(200)
+        as("alice").get(path + "/catalogs/customer?search=20444444444").then().statusCode(200)
                 .body("results[0].data.email", equalTo("contacto@cliente.pe"))
                 .body("results[0].data.nombre", equalTo("EMPRESA 20444444444 S.A.C."));
     }
@@ -215,7 +215,7 @@ class DeliveryTest {
                 .post(path + "/customer").then().statusCode(409);
         as("alice").body(Map.of("codigo", "P-1", "descripcion", "Producto", "precio", 10)).post(path + "/product").then().statusCode(201);
         as("alice").body(Map.of("descripcion", "sin código")).post(path + "/product").then().statusCode(400);
-        as("alice").get(path + "/customer?q=Uno").then().statusCode(200).body("results", hasSize(1));
+        as("alice").get(path + "/customer?search=Uno").then().statusCode(200).body("results", hasSize(1));
         as("alice").body(Map.of("tipo_documento_identidad", "6", "numero_documento_identidad", "20222222222", "nombre", "Cliente Uno SAC"))
                 .put(path + "/customer/" + id).then().statusCode(200).body("data.nombre", equalTo("Cliente Uno SAC"));
         as("alice").delete(path + "/customer/" + id).then().statusCode(204);
@@ -230,7 +230,7 @@ class DeliveryTest {
         String path = base + "/companies/" + company + "/lookup/ruc/20333333333";
         as("alice").get(path).then().statusCode(200).body("nombre", equalTo("EMPRESA 20333333333 S.A.C.")).body("cached", equalTo(false));
         as("alice").get(path).then().statusCode(200).body("cached", equalTo(true));
-        as("alice").get(base + "/companies/" + company + "/catalogs/customer?q=20333333333").then().body("results", hasSize(1));
+        as("alice").get(base + "/companies/" + company + "/catalogs/customer?search=20333333333").then().body("results", hasSize(1));
         assertTrue(EngineStub.requests().stream().anyMatch(r -> r.body().equals("Bearer tok")), "the domain's token is sent");
         as("alice").get(base + "/companies/" + company + "/lookup/dni/123").then().statusCode(400);
     }

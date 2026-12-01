@@ -79,7 +79,8 @@ wait_for http://localhost:8080/q/health/ready "app"
 echo "==> sign up and set up a company (alice)"
 TOKEN=$(curl -fsS http://localhost:8180/realms/xhandler/protocol/openid-connect/token \
   -d grant_type=password -d client_id=xhandler-service -d client_secret=secret \
-  -d username=alice -d password=alice | jq -r .access_token)
+  -d username=olga -d password=olga | jq -r .access_token)
+# olga is the superuser (platform-admin): domains need add_domain and roles inside them (pulpcore RBAC)
 api() { curl -fsS -H "authorization: Bearer $TOKEN" "$@"; }
 # Domains are named in the API paths (DESIGN.md §6): a slug, unique on the platform
 DOMAIN="e2e-$(date +%s)-$RANDOM"
