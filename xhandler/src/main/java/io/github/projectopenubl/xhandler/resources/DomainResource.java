@@ -47,7 +47,9 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -74,6 +76,7 @@ import tools.jackson.databind.node.ObjectNode;
  * are set one by one. The default domain can't be updated, deleted or migrated.
  */
 @Path("/{domain}/api/v1/domains")
+@Produces(MediaType.APPLICATION_JSON)
 public class DomainResource {
 
     private static final Pattern NAME = Pattern.compile("[-a-zA-Z0-9_]{1,50}");

@@ -108,7 +108,13 @@ export class RolesPage extends DataViewList {
   }
 
   async openRowMenu(name: string) {
-    await this.row(name).getByRole("button", { name: "Kebab toggle" }).click();
+    const toggle = this.row(name).getByRole("button", { name: "Kebab toggle" });
+    // A debounced filter can refetch and re-render the table right after the click, closing the
+    // menu: open it again until it stays open.
+    await expect(async () => {
+      await toggle.click();
+      await expect(this.page.getByRole("menu")).toBeVisible({ timeout: 1_000 });
+    }).toPass();
   }
 }
 
