@@ -50,11 +50,13 @@ public class Rbac {
     private final CurrentActor currentActor;
     private final RoleAssignmentProvider assignments;
     private final Grants grants;
+    private final DomainsConfig domains;
 
-    public Rbac(CurrentActor currentActor, RoleAssignmentProvider assignments, Grants grants) {
+    public Rbac(CurrentActor currentActor, RoleAssignmentProvider assignments, Grants grants, DomainsConfig domains) {
         this.currentActor = currentActor;
         this.assignments = assignments;
         this.grants = grants;
+        this.domains = domains;
     }
 
     public boolean isSuperuser() {
@@ -92,11 +94,12 @@ public class Rbac {
                 .anyMatch(g -> g.codename().equals(permission.codename()) && g.domainId() == null && g.objectId() == null);
     }
 
+    /** pulp's {@code has_domain_perms}: always false while domains are disabled (global_access_conditions.py). */
     public boolean hasDomainPerm(Permission permission, UUID domainId) {
         if (isSuperuser()) {
             return true;
         }
-        if (domainId == null || !permission.model().domainScoped()) {
+        if (!domains.enabled() || domainId == null || !permission.model().domainScoped()) {
             return false;
         }
         return grants().stream().anyMatch(g -> g.codename().equals(permission.codename()) && domainId.equals(g.domainId()));
@@ -190,9 +193,11 @@ public class Rbac {
             return Permission.codenames(Set.of(Permission.values()));
         }
         String id = domainId.toString();
+        boolean domainLevel = domains.enabled();
         return grants().stream()
                 .filter(g -> (g.domainId() == null && g.objectId() == null)
-                        || (domainId.equals(g.domainId()) && Permission.byCodename(g.codename()).map(p -> p.model().domainScoped()).orElse(false))
+                        || (domainLevel && domainId.equals(g.domainId())
+                            && Permission.byCodename(g.codename()).map(p -> p.model().domainScoped()).orElse(false))
                         || (Model.DOMAIN.label().equals(g.objectType()) && id.equals(g.objectId())
                             && Objects.equals(g.permissionType(), Model.DOMAIN.label())))
                 .map(Grant::codename)
