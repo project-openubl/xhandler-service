@@ -340,8 +340,7 @@
             "description" : "Nombre del dominio en las rutas de la API: letras, números, guiones y guiones bajos; hasta 50 caracteres; no puede ser `api` ni `content`."
           },
           "description" : {
-            "type" : "string",
-            "maxLength" : 200
+            "type" : "string"
           },
           "xh_labels" : {
             "type" : "object",
@@ -1398,8 +1397,7 @@
             "pattern" : "^[-a-zA-Z0-9_]+$"
           },
           "description" : {
-            "type" : "string",
-            "maxLength" : 200
+            "type" : "string"
           },
           "xh_labels" : {
             "type" : "object",
@@ -2522,8 +2520,7 @@
             "pattern" : "^[-a-zA-Z0-9_]+$"
           },
           "description" : {
-            "type" : "string",
-            "maxLength" : 200
+            "type" : "string"
           },
           "xh_labels" : {
             "type" : "object",

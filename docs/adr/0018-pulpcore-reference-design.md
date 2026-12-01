@@ -32,15 +32,19 @@ The reference code is pulpcore (`pulpcore/app`: `models/domain.py`, `viewsets/ba
       filters (`xh_id__in`, `prn__in`, `xh_href__in`, `q`, `ordering` with a stable tiebreak,
       `fields`/`exclude_fields`); an undeclared query parameter is a 400.
 - [ ] Representations carry pulpcore's identity fields: `xh_href` (relative, with its domain),
-      `prn` (`prn:xhandler.<model>:<uuid>`), `xh_created`, `xh_last_updated`, `xh_labels`.
+      `prn` (`prn:xhandler.<model>:<uuid>`), `xh_created`, `xh_last_updated`; labelled models
+      (domains) also `xh_labels`.
 - [ ] Errors are pulpcore's (DRF): 400 with messages per field or `non_field_errors` for
       validation, `{detail}` otherwise; tasks fail with `{description, traceback, error_code}`
       (`XHnnnn`).
 - [ ] Background work is pulpcore's tasks: `202 {task}`, shared and exclusive reservations with
       the implicit shared lock on the domain, cancel by `PATCH {state: canceled}`.
 - [ ] Permissions are pulpcore's RBAC: global, domain-level and object-level role assignments,
-      access policies with conditions, creation hooks and queryset scoping, locked roles per model
-      (`<model>_creator/owner/viewer`), and a superuser who bypasses them.
+      access policies with conditions (drf-access-policy's statement grammar), creation hooks and
+      queryset scoping, managed through the AccessPolicy API; locked roles per model
+      (`<model>_creator/owner/viewer`); RolesMixin (`list_roles`, `add_role`, `remove_role`,
+      `my_permissions`) on objects whose model has a `manage_roles_<model>` permission; and a
+      superuser who bypasses them.
 - [ ] Screens that pulp-ui-2 has (domains, tasks, users, groups, roles) follow pulp-ui-2.
 - [ ] Only the divergences below are accepted; a new one needs this record updated.
 
@@ -57,13 +61,42 @@ The reference code is pulpcore (`pulpcore/app`: `models/domain.py`, `viewsets/ba
   connection string is write-only because it contains the account key.
 - **Unknown body fields** are refused per endpoint, not globally (engine replies and task
   arguments must stay open).
-- **`/me`** and domain-level permissions in a domain's `my_permissions` exist because the UI
-  gates screens with them (pulp has no `/me`, and its domain `my_permissions` isn't wired).
+- **`/me`** and the request domain's effective permissions (`GET {domain}/api/v1/domains/my_permissions/`:
+  global, domain-level and Domain-object grants, answered even without `view_domain`) exist
+  because the UI gates screens with them (pulp has no `/me`, and its domain `my_permissions`
+  isn't wired). The domain's own `{pk}/my_permissions/` still needs `view_domain`.
+- **RolesMixin on domains**: pulp's DomainViewSet names `list_roles`/`add_role`/`remove_role` in
+  its policy without mixing them in; here they exist, so domain owners can hand out
+  `domain_owner`/`domain_viewer` on their domain. Companies have no RolesMixin (no
+  `manage_roles_company` permission yet).
+- **`id` beside `xh_href`** on companies, users, groups, roles, tasks and role assignments: the
+  UI's routes use it (pulp exposes `id` only on users and groups).
+- **Extra endpoints**: `/permissions` (the permission catalog with content types) and
+  `/exchange-rates` (SUNAT's rates) have no pulp counterpart.
+- **No task groups, task schedules or workers endpoints**: tasks carry `parent_task` and
+  `child_tasks`, not `task_group`; schedules are internal (`job_schedule`); `worker` is always
+  null and its filter always answers an empty list, as pulp's deprecated one.
+- **Task errors** keep the message only for known failures and API refusals; anything else is a
+  generic description (pulp's `REDACT_UNSAFE_EXCEPTIONS` on), the details in the logs.
+- **Status body** is this project's (versions, workers, database, storage, key vault, engine,
+  queue depth, SUNAT breaker states, `domain_enabled`), public like pulp's status, which also
+  exposes workers, the database, redis and storage.
+- **Storage backends**: FileSystem, S3 and Azure only (no Google). S3 supports `bucket_name`,
+  `region_name`, `endpoint_url`, `access_key`, `secret_key`, `addressing_style`, `default_acl` and
+  the options its client implements; `security_token` (temporary credentials) isn't supported.
+  A FileSystem `location` is accepted as given, as pulpcore (its serializer carries the same
+  TODO); files are keyed by domain, so a domain can't read another's.
+- **Object-level grants across domains** rely on row-level security: an object role on a task
+  of domain A, used under domain B's prefix, finds nothing because B's rows are the only ones
+  visible (pulp filters its querysets by the request's domain instead).
+- **Platform pages** (`/plataforma/*`: SUNAT endpoints, PSE, SIRE calendar, maintenance) are
+  this project's; their endpoints are ordinary superuser-only viewsets.
 - **Page size** is capped at 1000 (pulp has no maximum).
 - **`q` on role assignments** isn't available: a principal's assignments are filtered in memory.
 - **Domain-scoped resources not yet rebuilt** (documents, drafts, receptions, reports, SIRE,
-  webhooks, catalogs, notifications) keep their own fields and `id` until their own refactor;
-  they already follow the URL, list, error, task and RBAC rules.
+  conformity, webhook deliveries, catalogs, notifications) keep their own fields and `id` until
+  their own refactor: no `xh_href`/`prn` yet, so their lists take `xh_id__in`, `q` and
+  `ordering` but not `prn__in`/`xh_href__in`. They follow the URL, error, task and RBAC rules.
 
 ## Consequences
 
