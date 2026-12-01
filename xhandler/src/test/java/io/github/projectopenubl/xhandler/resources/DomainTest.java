@@ -116,6 +116,11 @@ class DomainTest {
                 .body("results.name", org.hamcrest.Matchers.contains(prefix + "-a", prefix + "-b", prefix + "-c"));
         as("alice").queryParam("name__regex", "^" + prefix + "-[ab]$").get(DOMAINS).then().statusCode(200).body("results", hasSize(2));
         as("alice").queryParam("name__iregex", "^" + prefix.toUpperCase() + "-c$").get(DOMAINS).then().statusCode(200).body("results", hasSize(1));
+        // PostgreSQL parses the pattern (never Java): a broken or overlong one is a field error
+        as("alice").queryParam("name__regex", "([a-").get(DOMAINS).then().statusCode(400)
+                .body("name__regex[0]", equalTo("Expresión regular no válida."));
+        as("alice").queryParam("name__iregex", "a".repeat(201)).get(DOMAINS).then().statusCode(400)
+                .body("name__iregex[0]", org.hamcrest.Matchers.containsString("demasiado larga"));
         // pulpcore's label selector
         as("alice").queryParam("name__contains", prefix).queryParam("xh_label_select", "tier=gold").get(DOMAINS)
                 .then().statusCode(200).body("results.name", org.hamcrest.Matchers.contains(prefix + "-a"));

@@ -6,8 +6,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.regex.Pattern;
-import java.util.regex.PatternSyntaxException;
 
 /**
  * pulpcore's filter building blocks (filters.py, custom_filters.py) as SQL: name lookups
@@ -37,13 +35,18 @@ public final class Filters {
         };
     }
 
+    /** Longest pattern accepted by {@code __regex}/{@code __iregex}. */
+    static final int MAX_REGEX = 200;
+
+    /** A user's pattern for PostgreSQL's {@code ~}: bounded, and parsed by PostgreSQL, never by Java. */
     private static String regex(String value, String field) {
-        try {
-            Pattern.compile(value);
-            return value;
-        } catch (PatternSyntaxException e) {
+        if (value.length() > MAX_REGEX) {
+            throw ApiException.field(field, "La expresión regular es demasiado larga (máximo " + MAX_REGEX + " caracteres).");
+        }
+        if (!RegexCheck.isValid(value)) {
             throw ApiException.field(field, "Expresión regular no válida.");
         }
+        return value;
     }
 
     public static List<String> csv(String value) {
@@ -105,13 +108,13 @@ public final class Filters {
             if (term.isEmpty()) {
                 continue;
             }
-            java.util.regex.Matcher m = Pattern.compile("^(!?)([\\w .\\-]+)(=|!=|~)?(.*)$").matcher(term);
-            if (!m.matches() || m.group(3) == null && !m.group(4).isEmpty()) {
+            LabelTerm t = labelTerm(term);
+            if (t == null) {
                 throw ApiException.field(field, "Término de búsqueda no válido: '" + term + "'.");
             }
-            boolean negated = !m.group(1).isEmpty();
-            String key = m.group(2).strip();
-            String op = m.group(3);
+            boolean negated = t.negated();
+            String key = t.key().strip();
+            String op = t.op();
             if (negated && op != null) {
                 throw ApiException.field(field, "No puede usar un operador con '" + term + "'.");
             }
@@ -120,7 +123,7 @@ public final class Filters {
                 // jsonb_exists, not the ? operator: native queries read ? as a parameter
                 clauses.add((negated ? "NOT " : "") + "jsonb_exists(" + column + ", " + k + ")");
             } else {
-                String v = params.add(m.group(4));
+                String v = params.add(t.value());
                 clauses.add(switch (op) {
                     case "=" -> "(" + column + " ->> " + k + ") = " + v;
                     case "!=" -> "(jsonb_exists(" + column + ", " + k + ") AND (" + column + " ->> " + k + ") <> " + v + ")";
@@ -129,6 +132,47 @@ public final class Filters {
             }
         }
         return clauses.isEmpty() ? "TRUE" : String.join(" AND ", clauses);
+    }
+
+    /** One term of a label selector: {@code [!]key[(=|!=|~)value]}. */
+    record LabelTerm(boolean negated, String key, String op, String value) {}
+
+    /**
+     * Parses a label term as pulp's LabelFilter does (key characters {@code [\\w .-]}), by hand: no
+     * backtracking regex over user input. Null when the term isn't one.
+     */
+    static LabelTerm labelTerm(String term) {
+        int i = 0;
+        boolean negated = term.startsWith("!");
+        if (negated) {
+            i = 1;
+        }
+        int start = i;
+        while (i < term.length() && isKeyChar(term.charAt(i))) {
+            i++;
+        }
+        if (i == start) {
+            return null;
+        }
+        String key = term.substring(start, i);
+        if (i == term.length()) {
+            return new LabelTerm(negated, key, null, "");
+        }
+        String op;
+        if (term.startsWith("!=", i)) {
+            op = "!=";
+        } else if (term.charAt(i) == '=') {
+            op = "=";
+        } else if (term.charAt(i) == '~') {
+            op = "~";
+        } else {
+            return null;
+        }
+        return new LabelTerm(negated, key, op, term.substring(i + op.length()));
+    }
+
+    private static boolean isKeyChar(char c) {
+        return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == ' ' || c == '.' || c == '-';
     }
 
     /**
