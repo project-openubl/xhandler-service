@@ -61,6 +61,32 @@ public class JpaRoleProvider implements RoleProvider {
     private static final java.util.Map<String, String> ROLE_ORDERING = java.util.Map.of("name", "r.name", "description", "r.description",
             "locked", "r.locked", "xh_created", "r.created_at", "xh_last_updated", "r.updated_at", "pk", "r.id");
 
+    /** Endpoint segments to content types, for {@code for_object_type} given as an href. */
+    private static final java.util.Map<String, String> SEGMENTS = java.util.Map.ofEntries(
+            java.util.Map.entry("domains", "domain"), java.util.Map.entry("companies", "company"), java.util.Map.entry("tasks", "task"),
+            java.util.Map.entry("groups", "group"), java.util.Map.entry("users", "user"), java.util.Map.entry("roles", "role"),
+            java.util.Map.entry("documents", "document"), java.util.Map.entry("drafts", "draft"), java.util.Map.entry("reports", "report"),
+            java.util.Map.entry("receptions", "reception"), java.util.Map.entry("webhooks", "webhook"),
+            java.util.Map.entry("sending-holds", "sendinghold"), java.util.Map.entry("notifications", "notification"));
+
+    /** The content type an href (of a list or an object), a PRN or a type names. */
+    static String objectType(String value) {
+        if (value.startsWith("prn:")) {
+            String[] parts = value.split(":");
+            return parts.length == 3 && parts[1].startsWith("xhandler.") ? parts[1].substring("xhandler.".length()) : value;
+        }
+        if (value.contains("/")) {
+            String[] segments = value.replaceAll("/+$", "").split("/");
+            for (int i = segments.length - 1; i >= 0; i--) {
+                if (SEGMENTS.containsKey(segments[i])) {
+                    return SEGMENTS.get(segments[i]);
+                }
+            }
+            throw ApiException.field("for_object_type", "No se reconoce el tipo de objeto de '" + value + "'.");
+        }
+        return value;
+    }
+
     /** pulp's RoleFilter (name and description lookups, locked) and the base filters, as SQL. */
     private static String roleTerm(String key, String value, Sql.Params params) {
         for (String field : java.util.List.of("name", "description")) {
@@ -73,6 +99,18 @@ public class JpaRoleProvider implements RoleProvider {
         }
         return switch (key) {
             case "locked" -> "r.locked = " + params.add(Boolean.parseBoolean(value));
+            // pulp's contains_permission: roles holding any of these codenames
+            case "contains_permission" -> "EXISTS (SELECT 1 FROM xhandler.role_permission rp WHERE rp.role_id = r.id AND rp.codename IN ("
+                    + params.addAll(Filters.csv(value)) + "))";
+            // pulp's for_object_type: roles all of whose permissions are on that object type
+            case "for_object_type" -> {
+                String type = objectType(value);
+                String t = params.add(type);
+                yield "EXISTS (SELECT 1 FROM xhandler.role_permission rp JOIN xhandler.permission p ON p.codename = rp.codename"
+                        + " WHERE rp.role_id = r.id AND p.content_type = " + t + ")"
+                        + " AND NOT EXISTS (SELECT 1 FROM xhandler.role_permission rp JOIN xhandler.permission p ON p.codename = rp.codename"
+                        + " WHERE rp.role_id = r.id AND p.content_type IS DISTINCT FROM " + t + ")";
+            }
             case "xh_id__in" -> Filters.inIds("r.id", Filters.uuids(value, key), params);
             case "prn__in" -> Filters.inIds("r.id", Filters.prns(value, "xhandler.role", key), params);
             case "xh_href__in" -> Filters.inIds("r.id", Filters.hrefs(value, "xhandler.role", key), params);

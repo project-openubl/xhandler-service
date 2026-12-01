@@ -29,9 +29,10 @@ public interface GroupProvider {
 
     void deleteGroup(UUID id);
 
-    List<UserModel> getGroupUsers(UUID groupId, int offset, int limit);
+    /** The group's users matching pulp's user filters and the base ones. */
+    List<UserModel> getGroupUsers(UUID groupId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit);
 
-    long countGroupUsers(UUID groupId);
+    long countGroupUsers(UUID groupId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     /** Adds the user to the group; false if already in it. */
     boolean addGroupUser(UUID groupId, UUID userId);

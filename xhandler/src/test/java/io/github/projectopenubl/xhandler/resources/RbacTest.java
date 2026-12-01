@@ -215,7 +215,7 @@ class RbacTest {
         String olga = userId("olga");
         as("olga").get(API + "/me").then().statusCode(200).body("is_platform_admin", equalTo(true));
         as("bob").get(API + "/me").then().statusCode(200).body("is_platform_admin", equalTo(false)).body("username", equalTo("bob"));
-        as("olga").queryParam("username", "CARO").get(API + "/users").then().statusCode(200).body("results.id", hasItem(carol));
+        as("olga").queryParam("username__icontains", "CARO").get(API + "/users").then().statusCode(200).body("results.id", hasItem(carol));
         as("bob").body(Map.of("is_active", false)).patch(API + "/users/" + carol).then().statusCode(403);
         as("bob").get(API + "/permissions").then().statusCode(200)
                 .body("find { it.codename == 'xhandler.view_company' }.content_type", equalTo("company"))

@@ -86,19 +86,30 @@ public class JpaExporterProvider implements ExporterProvider {
         em.createNativeStatement("DELETE FROM xhandler.exporter WHERE id = :id").setParameter("id", id).execute();
     }
 
+    private static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet EXPORTS =
+            io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", "xhandler.domainexport")
+                    .timestamps("created_at", null);
+
     @Override
-    public List<Export> listExports(UUID exporterId, String ordering, int limit, int offset) {
+    public List<Export> listExports(UUID exporterId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        String where = EXPORTS.where(query, params);
+        var q = em.createNativeQuery("SELECT " + EXPORT_COLUMNS + " FROM xhandler.domain_export WHERE exporter_id = :x AND (" + where + ") ORDER BY "
+                        + Filters.ordering(query.ordering(), EXPORT_ORDERING, "-xh_created", "created_at DESC, id DESC") + " LIMIT " + limit + " OFFSET " + offset)
+                .setParameter("x", exporterId);
+        params.values().forEach(q::setParameter);
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT " + EXPORT_COLUMNS + " FROM xhandler.domain_export WHERE exporter_id = :x ORDER BY "
-                        + Filters.ordering(ordering, EXPORT_ORDERING, "-xh_created", "created_at DESC, id DESC") + " LIMIT " + limit + " OFFSET " + offset)
-                .setParameter("x", exporterId).getResultList();
+        List<Object[]> rows = q.getResultList();
         return rows.stream().map(JpaExporterProvider::export).toList();
     }
 
     @Override
-    public long countExports(UUID exporterId) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.domain_export WHERE exporter_id = :x").setParameter("x", exporterId)
-                .getSingleResult()).longValue();
+    public long countExports(UUID exporterId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        var q = em.createNativeQuery("SELECT count(*) FROM xhandler.domain_export WHERE exporter_id = :x AND (" + EXPORTS.where(query, params) + ")")
+                .setParameter("x", exporterId);
+        params.values().forEach(q::setParameter);
+        return ((Number) q.getSingleResult()).longValue();
     }
 
     @Override

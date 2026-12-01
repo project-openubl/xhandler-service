@@ -197,6 +197,8 @@ public class JpaCompanyProvider implements CompanyProvider {
                     io.github.projectopenubl.xhandler.models.jpa.filters.Filters.uuids(value, key), params);
             case "prn__in" -> io.github.projectopenubl.xhandler.models.jpa.filters.Filters.inIds("id",
                     io.github.projectopenubl.xhandler.models.jpa.filters.Filters.prns(value, "xhandler.company", key), params);
+            case "xh_href__in" -> io.github.projectopenubl.xhandler.models.jpa.filters.Filters.inIds("id",
+                    io.github.projectopenubl.xhandler.models.jpa.filters.Filters.hrefs(value, "xhandler.company", key), params);
             default -> throw io.github.projectopenubl.xhandler.resources.exceptions.ApiException.field("q", "El filtro '" + key + "' no existe.");
         };
     }

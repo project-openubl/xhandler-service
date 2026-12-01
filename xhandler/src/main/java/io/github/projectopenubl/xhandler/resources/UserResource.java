@@ -50,16 +50,36 @@ public class UserResource {
     @GET
     @Transactional
     public PageRepresentation<UserRepresentation> list(
-            @Parameter(description = "Parte del nombre de usuario (sin distinguir mayúsculas).") @QueryParam("username") String username,
-            @Parameter(description = "Correo exacto.") @QueryParam("email") String email,
+            // pulpcore's UserFilter: username, first_name, last_name and email with exact, iexact, in, contains, icontains
+            @QueryParam("username") String username,
+            @QueryParam("username__iexact") String usernameIexact,
+            @QueryParam("username__in") String usernameIn,
+            @QueryParam("username__contains") String usernameContains,
+            @QueryParam("username__icontains") String usernameIcontains,
+            @QueryParam("first_name") String firstName,
+            @QueryParam("first_name__iexact") String firstNameIexact,
+            @QueryParam("first_name__in") String firstNameIn,
+            @QueryParam("first_name__contains") String firstNameContains,
+            @QueryParam("first_name__icontains") String firstNameIcontains,
+            @QueryParam("last_name") String lastName,
+            @QueryParam("last_name__iexact") String lastNameIexact,
+            @QueryParam("last_name__in") String lastNameIn,
+            @QueryParam("last_name__contains") String lastNameContains,
+            @QueryParam("last_name__icontains") String lastNameIcontains,
+            @QueryParam("email") String email,
+            @QueryParam("email__iexact") String emailIexact,
+            @QueryParam("email__in") String emailIn,
+            @QueryParam("email__contains") String emailContains,
+            @QueryParam("email__icontains") String emailIcontains,
             @QueryParam("is_active") Boolean active,
             @QueryParam("xh_id__in") String ids, @QueryParam("prn__in") String prns, @QueryParam("xh_href__in") String hrefs,
             @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        ListQuery query = BaseFilters.of(ids, prns, hrefs, q, ordering);
+        ListQuery query = BaseFilters.with(BaseFilters.own("username", username, "username__iexact", usernameIexact, "username__in", usernameIn, "username__contains", usernameContains, "username__icontains", usernameIcontains, "first_name", firstName, "first_name__iexact", firstNameIexact, "first_name__in", firstNameIn, "first_name__contains", firstNameContains, "first_name__icontains", firstNameIcontains, "last_name", lastName, "last_name__iexact", lastNameIexact, "last_name__in", lastNameIn, "last_name__contains", lastNameContains, "last_name__icontains", lastNameIcontains, "email", email, "email__iexact", emailIexact, "email__in", emailIn, "email__contains", emailContains, "email__icontains", emailIcontains, "is_active", active),
+                ids, prns, hrefs, q, ordering);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return PageRepresentation.of(users.list(username, email, active, query, from, size), users.count(username, email, active, query), size, from);
+        return PageRepresentation.of(users.list(null, null, null, query, from, size), users.count(null, null, null, query), size, from);
     }
 
     @Operation(operationId = "getUser", summary = "Un usuario con sus grupos (solo superusuario)")

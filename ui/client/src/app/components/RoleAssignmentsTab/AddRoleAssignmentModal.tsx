@@ -104,7 +104,7 @@ const AddRoleAssignmentModalInner: React.FC<
   const { data, isLoading, error } = useRolesListQuery({
     params: {
       ...toPageParams(pagination),
-      name: debouncedNombre || undefined,
+      name__icontains: debouncedNombre || undefined,
     },
   });
   const roles = data?.results ?? [];

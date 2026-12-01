@@ -148,6 +148,7 @@ public class CompanyResource {
             @PathParam("domain") String domainName, @QueryParam("ruc") String ruc, @QueryParam("ruc__contains") String rucContains,
             @QueryParam("razon_social__icontains") String razonSocialIcontains, @QueryParam("sunat_env") String sunatEnv,
             @QueryParam("active") String active, @QueryParam("xh_id__in") String ids, @QueryParam("prn__in") String prns,
+            @QueryParam("xh_href__in") String hrefs,
             @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
@@ -162,6 +163,7 @@ public class CompanyResource {
         filters.put("active", active);
         filters.put("xh_id__in", ids);
         filters.put("prn__in", prns);
+        filters.put("xh_href__in", hrefs);
         filters.put("q", q);
         io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query = new io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery(
                 filters, ordering);

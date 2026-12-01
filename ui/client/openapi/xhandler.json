@@ -4071,6 +4071,12 @@
             "type" : "string"
           }
         }, {
+          "name" : "xh_href__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "xh_id__in",
           "in" : "query",
           "schema" : {
@@ -11460,6 +11466,30 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -11773,8 +11803,31 @@
             "format" : "int32"
           }
         }, {
-          "description" : "Parte del nombre (sin distinguir mayúsculas).",
           "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -12854,6 +12907,48 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "domain",
@@ -14488,6 +14583,47 @@
         "summary" : "Lista los roles (solo superusuario)",
         "operationId" : "listRoles",
         "parameters" : [ {
+          "description" : "Roles con alguno de estos permisos (se repite).",
+          "name" : "contains_permission",
+          "in" : "query",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "name" : "description",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "description__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "description__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "description__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Roles cuyos permisos son todos sobre ese tipo de objeto (href de su lista o de un objeto, o el tipo).",
+          "name" : "for_object_type",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "limit",
           "in" : "query",
           "schema" : {
@@ -14501,8 +14637,55 @@
             "type" : "boolean"
           }
         }, {
-          "description" : "Parte del nombre (sin distinguir mayúsculas).",
           "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__iregex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__istartswith",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__regex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__startswith",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -15847,6 +16030,12 @@
             "type" : "string"
           }
         }, {
+          "name" : "child_tasks",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "created_resources",
           "in" : "query",
           "schema" : {
@@ -15945,7 +16134,19 @@
             "type" : "string"
           }
         }, {
+          "name" : "parent_task",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -16041,6 +16242,13 @@
             "type" : "string"
           }
         }, {
+          "description" : "Obsoleto, como en pulpcore: siempre una lista vacía.",
+          "name" : "worker",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "xh_created__gt",
           "in" : "query",
           "schema" : {
@@ -16060,6 +16268,12 @@
           }
         }, {
           "name" : "xh_created__lte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -16656,8 +16870,61 @@
         "summary" : "Lista los usuarios (solo superusuario)",
         "operationId" : "listUsers",
         "parameters" : [ {
-          "description" : "Correo exacto.",
           "name" : "email",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "email__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "email__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "email__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "email__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -16667,6 +16934,36 @@
           "in" : "query",
           "schema" : {
             "type" : "boolean"
+          }
+        }, {
+          "name" : "last_name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "last_name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "last_name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "last_name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "last_name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "limit",
@@ -16701,8 +16998,31 @@
             "type" : "string"
           }
         }, {
-          "description" : "Parte del nombre de usuario (sin distinguir mayúsculas).",
           "name" : "username",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__in",
           "in" : "query",
           "schema" : {
             "type" : "string"

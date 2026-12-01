@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -107,6 +108,11 @@ public class TaskResource {
             @QueryParam("shared_resources") String shared,
             @QueryParam("shared_resources__in") String sharedIn,
             @QueryParam("created_resources") String createdResource,
+            @QueryParam("xh_href__in") String hrefIn,
+            @QueryParam("parent_task") String parentTask,
+            @QueryParam("child_tasks") String childTask,
+            @Parameter(description = "Obsoleto, como en pulpcore: siempre una lista vacía.") @QueryParam("worker") String worker,
+            @QueryParam("q") String q,
             @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
@@ -114,6 +120,13 @@ public class TaskResource {
         List<UUID> ids = new ArrayList<>(uuids("xh_id__in", idIn));
         for (String prn : csv(prnIn)) {
             ids.add(taskIdOfPrn(prn));
+        }
+        for (String href : csv(hrefIn)) {
+            ids.add(taskIdOfHref("xh_href__in", href));
+        }
+        if (worker != null) {
+            // pulp's deprecated worker filter answers nothing
+            return PageRepresentation.of(List.of(), 0, PageRepresentation.limit(limit), PageRepresentation.offset(offset));
         }
         // pulp's queryset scoping: every task with view_task on the model or the domain, else those
         // with it on the object
@@ -131,7 +144,10 @@ public class TaskResource {
         bound(bounds, "unblocked_at", "unblocked_at", unblockedLt, unblockedLte, unblockedGt, unblockedGte);
         TaskFilter filter = new TaskFilter(ids, join(state, stateIn), csv(stateNe), join(name, nameIn), nameContains, csv(nameNe), loggingCid,
                 loggingCidContains, bounds, join(reserved, reservedIn), join(exclusive, exclusiveIn), join(shared, sharedIn), createdResource,
-                csv(ordering).stream().map(TaskResource::orderingColumn).toList());
+                csv(ordering).stream().map(TaskResource::orderingColumn).toList(),
+                parentTask == null ? null : taskIdOfHref("parent_task", parentTask),
+                childTask == null ? null : taskIdOfHref("child_tasks", childTask),
+                q == null || q.isBlank() ? null : io.github.projectopenubl.xhandler.resources.BaseFilters.of(null, null, null, q, null));
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<JobModel> page = jobProvider.searchTasks(filter, from, size);
@@ -308,6 +324,15 @@ public class TaskResource {
             default -> field;
         };
         return (desc ? "-" : "") + column;
+    }
+
+    /** A task's href (or PRN): the id is its last path segment. */
+    private static UUID taskIdOfHref(String field, String href) {
+        if (href.startsWith("prn:")) {
+            return taskIdOfPrn(href);
+        }
+        String path = href.endsWith("/") ? href.substring(0, href.length() - 1) : href;
+        return uuid(field, path.substring(path.lastIndexOf('/') + 1));
     }
 
     private static UUID taskIdOfPrn(String prn) {

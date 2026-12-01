@@ -91,11 +91,11 @@ public class JpaUserProvider implements UserProvider {
     }
 
     /** pulp's UserViewSet ordering fields. */
-    private static final java.util.Map<String, String> USER_ORDERING = java.util.Map.of("username", "u.username", "email", "u.email",
+    static final java.util.Map<String, String> USER_ORDERING = java.util.Map.of("username", "u.username", "email", "u.email",
             "first_name", "u.first_name", "last_name", "u.last_name", "is_active", "u.is_active", "date_joined", "u.date_joined", "pk", "u.id");
 
     /** pulp's UserFilter (username, email, names, is_active) and the base filters, as SQL. */
-    private static String userTerm(String key, String value, Sql.Params params) {
+    static String userTerm(String key, String value, Sql.Params params) {
         for (String field : java.util.List.of("username", "email", "first_name", "last_name")) {
             if (key.equals(field) || key.startsWith(field + "__")) {
                 String sql = Filters.text("u." + field, key.substring(field.length()), value, params, field);

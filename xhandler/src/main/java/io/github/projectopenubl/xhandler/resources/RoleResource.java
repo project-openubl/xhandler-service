@@ -17,6 +17,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
+import java.util.List;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
@@ -40,16 +41,35 @@ public class RoleResource {
     @GET
     @Transactional
     public PageRepresentation<RoleRepresentation> list(
-            @Parameter(description = "Parte del nombre (sin distinguir mayúsculas).") @QueryParam("name") String name,
+            // pulpcore's RoleFilter: name (NAME_FILTER_OPTIONS), description, locked, for_object_type, contains_permission
+            @QueryParam("name") String name,
+            @QueryParam("name__iexact") String nameIexact,
+            @QueryParam("name__in") String nameIn,
+            @QueryParam("name__contains") String nameContains,
+            @QueryParam("name__icontains") String nameIcontains,
+            @QueryParam("name__startswith") String nameStartswith,
+            @QueryParam("name__istartswith") String nameIstartswith,
+            @QueryParam("name__regex") String nameRegex,
+            @QueryParam("name__iregex") String nameIregex,
+            @QueryParam("description") String description,
+            @QueryParam("description__iexact") String descriptionIexact,
+            @QueryParam("description__icontains") String descriptionIcontains,
+            @QueryParam("description__contains") String descriptionContains,
             @QueryParam("locked") Boolean locked,
+            @Parameter(description = "Roles cuyos permisos son todos sobre ese tipo de objeto (href de su lista o de un objeto, o el tipo).")
+            @QueryParam("for_object_type") String forObjectType,
+            @Parameter(description = "Roles con alguno de estos permisos (se repite).") @QueryParam("contains_permission") List<String> containsPermission,
             @QueryParam("xh_id__in") String ids, @QueryParam("prn__in") String prns, @QueryParam("xh_href__in") String hrefs,
             @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        ListQuery query = BaseFilters.of(ids, prns, hrefs, q, ordering);
+        ListQuery query = BaseFilters.with(BaseFilters.own("name", name, "name__iexact", nameIexact, "name__in", nameIn, "name__contains", nameContains, "name__icontains", nameIcontains, "name__startswith", nameStartswith, "name__istartswith", nameIstartswith, "name__regex", nameRegex, "name__iregex", nameIregex, "description", description, "description__iexact", descriptionIexact, "description__icontains", descriptionIcontains, "description__contains", descriptionContains, "locked", locked,
+                "for_object_type", forObjectType,
+                "contains_permission", containsPermission == null || containsPermission.isEmpty() ? null : String.join(",", containsPermission)),
+                ids, prns, hrefs, q, ordering);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return PageRepresentation.of(roles.getRoles(name, locked, query, from, size).stream().map(RoleManager::toRepresentation).toList(),
-                roles.countRoles(name, locked, query), size, from);
+        return PageRepresentation.of(roles.getRoles(null, null, query, from, size).stream().map(RoleManager::toRepresentation).toList(),
+                roles.countRoles(null, null, query), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Rol creado.",
