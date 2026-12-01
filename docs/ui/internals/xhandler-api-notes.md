@@ -66,7 +66,7 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
     recreated leaves its old row renamed `username~xxxxxxxx`, inactive and without email. `/roles` CRUD, filters `name`, `locked`; a locked role answers
     `403 role_locked`.
   - `/users/{id}/roles` and `/groups/{id}/roles` (pulp's UserRole/GroupRole, superuser only):
-    list (filters `role` lookups, `content_object` and `domain` hrefs or `null`), add
+    list (filters `role` lookups, `content_object` and `domain` hrefs or `null`; a domain's href is by pk, so the UI looks a typed name up first and names listed domains through `xh_href__in`), add
     `{role, domain | content_object}` (hrefs; 400 for an unknown role or object, both at once, a
     role without permissions there, or already assigned), remove by the id in `xh_href`. Adds are
     one role per call: the UI settles a batch one by one (`settleBatch`) and toasts what passed

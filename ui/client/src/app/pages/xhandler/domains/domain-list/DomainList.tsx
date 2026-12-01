@@ -54,6 +54,7 @@ import {
   useDomainsTasksQuery,
   useMyDomainsPermissionsQueries,
 } from "@app/queries/xhandler/domains";
+import { taskErrorText } from "@app/queries/xhandler/tasks";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
@@ -223,6 +224,15 @@ const DomainTable: React.FC = () => {
       const lastDomain = useLastDomainStore.getState();
       if (lastDomain.lastDomain === deleted.name) {
         lastDomain.reset();
+      }
+    },
+    onTaskEnded: (task, deleted) => {
+      if (task.state !== "completed") {
+        addNotification({
+          variant: "danger",
+          title: `No se pudo eliminar el dominio ${deleted.name ?? ""}`.trim(),
+          description: taskErrorText(task),
+        });
       }
     },
     onError: (error, deleted) =>

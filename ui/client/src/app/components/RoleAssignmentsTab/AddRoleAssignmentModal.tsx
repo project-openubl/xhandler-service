@@ -35,17 +35,21 @@ import { DROPDOWN_PAGE_SIZE } from "@app/constants";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useDomainsListQuery } from "@app/queries/xhandler/domains";
+import {
+  findDomainByName,
+  useDomainsListQuery,
+} from "@app/queries/xhandler/domains";
 import {
   type RoleAssignee,
   useRoleAssignmentsAddMutation,
 } from "@app/queries/xhandler/roleAssignments";
 import { useRolesListQuery } from "@app/queries/xhandler/roles";
+import { getMutationErrorMessage } from "@app/utils/apiError";
 import { notifyBatchResult } from "@app/utils/batchNotify";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { toPageParams } from "@app/utils/listState";
 
-import { domainHref, domainOptions, hrefName } from "./domainOptions";
+import { domainOptions } from "./domainOptions";
 import { ADD_ROLE_ASSIGNMENT_STATE } from "./roleAssignmentsState";
 
 type RoleRow = DataViewTrObject & { roleName: string };
@@ -114,7 +118,7 @@ const AddRoleAssignmentModalInner: React.FC<
         noun: ["rol", "roles"],
         target: `${kind === "user" ? "al usuario" : "al grupo"} ${name}${
           variables.domain || variables.contentObject
-            ? ` en el dominio ${hrefName(variables.domain ?? variables.contentObject ?? "")}`
+            ? ` en el dominio ${domain.trim()}`
             : ""
         }`,
       }),
@@ -174,19 +178,35 @@ const AddRoleAssignmentModalInner: React.FC<
     ),
   });
 
-  const handleAdd = () =>
+  const handleAdd = async () => {
+    // Assignments name a domain by its pk href, as pulpcore's: look the typed name up first
+    let href: string | undefined;
+    if (scope !== "global") {
+      try {
+        href = (await findDomainByName(domain.trim())).xh_href;
+      } catch (error) {
+        addNotification({
+          variant: "danger",
+          ...getMutationErrorMessage({
+            error,
+            fallback: `No se pudo asignar el rol en el dominio ${domain.trim()}`,
+          }),
+        });
+        return;
+      }
+    }
     addAssignments.mutate(
       {
         kind,
         id,
         roles: selection.selected.map((row) => row.roleName),
-        domain: scope === "domain" ? domainHref(domain.trim()) : undefined,
-        contentObject:
-          scope === "domain-object" ? domainHref(domain.trim()) : undefined,
+        domain: scope === "domain" ? href : undefined,
+        contentObject: scope === "domain-object" ? href : undefined,
       },
       // Keep the selection for a retry when nothing went through
       { onSuccess: ({ succeeded }) => succeeded.length > 0 && onClose() },
     );
+  };
 
   const pager = (variant: PaginationVariant) => (
     <ListPagination

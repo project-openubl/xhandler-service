@@ -37,6 +37,12 @@ vi.mock(import("@app/queries/xhandler/roles"), () => ({
   useRolesListQuery: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/domains"), () => ({
+  findDomainByName: vi.fn(),
+  useDomainDetailQuery: vi.fn(() => ({})) as never,
+  useDomainNamesQuery: vi.fn(() => ({
+    "/xhandler/default/api/v1/domains/0190a0a0-0000-7000-8000-000000000001/":
+      "bodega",
+  })),
   useDomainsListQuery: vi.fn(() => ({
     data: { count: 0, next: null, previous: null, results: [] },
   })) as never,
@@ -68,7 +74,8 @@ const setUp = ({ canManage }: { canManage: boolean }) => {
           role: "xhandler.domain_viewer",
           description: "Ve el dominio",
           permissions: ["xhandler.view_domain", "xhandler.view_company"],
-          domain: "bodega",
+          domain:
+            "/xhandler/default/api/v1/domains/0190a0a0-0000-7000-8000-000000000001/",
           created_at: "2026-11-01T10:00:00Z",
         },
         {

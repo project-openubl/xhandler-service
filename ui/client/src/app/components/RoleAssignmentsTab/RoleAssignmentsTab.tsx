@@ -28,6 +28,10 @@ import { useGlobalPermissions } from "@app/hooks/useGlobalPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import {
+  useDomainDetailQuery,
+  useDomainNamesQuery,
+} from "@app/queries/xhandler/domains";
+import {
   type RoleAssignee,
   useRoleAssignmentRemoveMutation,
   useRoleAssignmentsListQuery,
@@ -37,7 +41,7 @@ import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { toPageParams } from "@app/utils/listState";
 
 import { AddRoleAssignmentModal } from "./AddRoleAssignmentModal";
-import { domainHref, hrefName } from "./domainOptions";
+import { hrefName, NO_DOMAIN_HREF } from "./domainOptions";
 import { ROLE_ASSIGNMENTS_STATE } from "./roleAssignmentsState";
 
 interface IRoleAssignmentsTabProps {
@@ -106,16 +110,29 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
   const debouncedRol = useDebouncedValue({ value: filters.rol.trim() });
   const debouncedDominio = useDebouncedValue({ value: filters.dominio.trim() });
 
+  // Assignments name domains by pk href, as pulpcore's: the typed name is looked up first
+  const filterDomain = useDomainDetailQuery({ domain: debouncedDominio });
+  const domainFilter = !debouncedDominio
+    ? undefined
+    : filterDomain.isError
+      ? NO_DOMAIN_HREF
+      : filterDomain.data?.xh_href;
+
   const { data, isLoading, error } = useRoleAssignmentsListQuery({
     kind,
     id,
     params: {
       ...toPageParams(pagination),
       role: debouncedRol || undefined,
-      domain: debouncedDominio ? domainHref(debouncedDominio) : undefined,
+      domain: domainFilter,
     },
   });
   const assignments = data?.results ?? [];
+  const domainNames = useDomainNamesQuery({
+    hrefs: assignments.flatMap((assignment) =>
+      domainHrefOf(assignment) ? [domainHrefOf(assignment)!] : [],
+    ),
+  });
 
   const columns: DataViewTh[] = [
     { cell: "Rol", props: { width: 25 } },
@@ -136,7 +153,7 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
       },
       { cell: String(assignment.permissions.length) },
       {
-        cell: <AssignmentPlace assignment={assignment} />,
+        cell: <AssignmentPlace assignment={assignment} names={domainNames} />,
         props: { modifier: "truncate" as const },
       },
       { cell: dayjs(assignment.xh_created).format(RENDER_DATE_FORMAT) },
@@ -247,7 +264,7 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
         isOpen={removeTarget !== null}
         title="¿Quitar el rol?"
         body={`${name} dejará de tener el rol ${removeTarget?.role ?? ""} ${
-          removeTarget ? placeText(removeTarget) : ""
+          removeTarget ? placeText(removeTarget, domainNames) : ""
         }.`}
         confirmLabel="Quitar"
         isConfirming={removeAssignment.isPending}
@@ -264,13 +281,25 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
   );
 };
 
+/** The domain an assignment names, by href: on its objects (`domain`) or on itself. */
+const domainHrefOf = (assignment: RoleAssignmentView): string | undefined =>
+  assignment.domain ??
+  (assignment.content_object_prn?.startsWith("prn:xhandler.domain:")
+    ? (assignment.content_object ?? undefined)
+    : undefined);
+
 /** Where an assignment applies, in words (pulp's three scopes). */
-const placeText = (assignment: RoleAssignmentView): string => {
+const placeText = (
+  assignment: RoleAssignmentView,
+  names: Record<string, string>,
+): string => {
+  const href = domainHrefOf(assignment);
+  const name = href ? (names[href] ?? hrefName(href)) : undefined;
   if (assignment.domain) {
-    return `sobre los objetos del dominio ${hrefName(assignment.domain)}`;
+    return `sobre los objetos del dominio ${name}`;
   }
-  if (assignment.content_object_prn?.startsWith("prn:xhandler.domain:")) {
-    return `sobre el dominio ${hrefName(assignment.content_object ?? "")}`;
+  if (name) {
+    return `sobre el dominio ${name}`;
   }
   if (assignment.content_object_prn) {
     return `sobre ${assignment.content_object_prn}`;
@@ -280,20 +309,31 @@ const placeText = (assignment: RoleAssignmentView): string => {
 
 interface IAssignmentPlaceProps {
   assignment: RoleAssignmentView;
+  names: Record<string, string>;
 }
 
-const AssignmentPlace: React.FC<IAssignmentPlaceProps> = ({ assignment }) => {
-  const domainName = assignment.domain
-    ? hrefName(assignment.domain)
-    : assignment.content_object_prn?.startsWith("prn:xhandler.domain:")
-      ? hrefName(assignment.content_object ?? "")
-      : undefined;
-  if (!domainName) {
+const AssignmentPlace: React.FC<IAssignmentPlaceProps> = ({
+  assignment,
+  names,
+}) => {
+  const href = domainHrefOf(assignment);
+  if (!href) {
     return <>{assignment.content_object_prn ?? "Global"}</>;
+  }
+  const domainName = names[href];
+  const prefix = assignment.domain ? "Objetos de " : "Dominio ";
+  if (!domainName) {
+    // A domain the caller can't list: its pk, without a link
+    return (
+      <>
+        {prefix}
+        {hrefName(href)}
+      </>
+    );
   }
   return (
     <>
-      {assignment.domain ? "Objetos de " : "Dominio "}
+      {prefix}
       <Link to="/dominios/$domain" params={{ domain: domainName }}>
         {domainName}
       </Link>

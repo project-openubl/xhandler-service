@@ -1,4 +1,4 @@
-import { randomDomainName } from "@support/helpers/domains";
+import { E2E_DOMAIN_LOCATION, randomDomainName } from "@support/helpers/domains";
 import { expect, test } from "@support/fixtures";
 
 test("shows the domain's data", async ({ page, domainsPage }) => {
@@ -31,6 +31,10 @@ test("renames a domain and follows it to its new address", async ({
   await dialog
     .getByRole("textbox", { name: "Nombre", exact: true })
     .fill(original);
+  // pulp's storage_class is required: a directory on the stack's machine
+  await dialog
+    .getByRole("textbox", { name: "Ubicación", exact: true })
+    .fill(`${E2E_DOMAIN_LOCATION}/${original}`);
   await dialog.getByRole("button", { name: "Crear" }).click();
   await page.getByPlaceholder("Filtrar por nombre").fill(original);
   await expect(
@@ -88,6 +92,9 @@ test("deletes an empty domain in the background, as Pulp", async ({
   await page.getByRole("button", { name: "Nuevo dominio" }).click();
   const dialog = page.getByRole("dialog", { name: "Nuevo dominio" });
   await dialog.getByRole("textbox", { name: "Nombre", exact: true }).fill(name);
+  await dialog
+    .getByRole("textbox", { name: "Ubicación", exact: true })
+    .fill(`${E2E_DOMAIN_LOCATION}/${name}`);
   await dialog.getByRole("button", { name: "Crear" }).click();
   await page.getByPlaceholder("Filtrar por nombre").fill(name);
   await expect(page.getByRole("link", { name, exact: true })).toBeVisible();
@@ -99,7 +106,7 @@ test("deletes an empty domain in the background, as Pulp", async ({
   await page.getByRole("dialog").getByRole("textbox").fill(name);
   await confirm.click();
 
-  // Answered at once; a job deletes it and the list polls until its row is gone
+  // Answered at once; a task deletes it and the list polls until its row is gone
   await expect(page).toHaveURL(/\/dominios$/);
   await expect(
     page.getByText(`Se está eliminando el dominio ${name}`),

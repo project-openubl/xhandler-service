@@ -8,7 +8,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { userManager } from "@app/oidc";
 
-import { addAuthInterceptors, initInterceptors, publicAxios, withoutDomainSegment } from "./apiInit";
+import {
+  addAuthInterceptors,
+  initInterceptors,
+  publicAxios,
+  withoutDomainSegment,
+} from "./apiInit";
 
 vi.mock(import("@app/oidc"), () => ({
   userManager: {
@@ -62,8 +67,12 @@ beforeEach(() => {
 
 describe("withoutDomainSegment", () => {
   it("drops the domain segment, as pulp's paths with domains disabled", () => {
-    expect(withoutDomainSegment("/default/api/v1/companies")).toBe("/api/v1/companies");
-    expect(withoutDomainSegment("/default/api/v1/domains/abc/")).toBe("/api/v1/domains/abc/");
+    expect(withoutDomainSegment("/default/api/v1/companies")).toBe(
+      "/api/v1/companies",
+    );
+    expect(withoutDomainSegment("/default/api/v1/domains/abc/")).toBe(
+      "/api/v1/domains/abc/",
+    );
     expect(withoutDomainSegment("/api/v1/status")).toBe("/api/v1/status");
   });
 });

@@ -58,7 +58,7 @@ export class DomainNotFoundError extends Error {
 }
 
 /** The domain named `name`: the UI's addresses name domains, the API addresses them by pk. */
-const findDomainByName = async (name: string): Promise<Domain> => {
+export const findDomainByName = async (name: string): Promise<Domain> => {
   const page = (
     await listDomains({
       path: { domain: DEFAULT_DOMAIN },
@@ -132,6 +132,34 @@ export const domainDetailQueryOptions = ({ domain }: { domain: string }) =>
     queryKey: domainKeys.detail(domain),
     queryFn: () => findDomainByName(domain),
   });
+
+/**
+ * The names of the domains `hrefs` name (role assignments name a domain by its pk href, as
+ * pulpcore's), through the list's `xh_href__in`; a domain the caller can't view stays unnamed.
+ */
+export const useDomainNamesQuery = ({ hrefs }: { hrefs: string[] }) => {
+  const unique = [...new Set(hrefs)].sort();
+  const { data } = useQuery(
+    queryOptions({
+      queryKey: [...domainKeys.lists(), "names", unique] as const,
+      queryFn: async () =>
+        (
+          await listDomains({
+            path: { domain: DEFAULT_DOMAIN },
+            query: { xh_href__in: unique.join(","), limit: unique.length },
+            throwOnError: true,
+          })
+        ).data,
+      enabled: unique.length > 0,
+      placeholderData: keepPreviousData,
+    }),
+  );
+  const names: Record<string, string> = {};
+  for (const domain of data?.results ?? []) {
+    if (domain.xh_href && domain.name) names[domain.xh_href] = domain.name;
+  }
+  return names;
+};
 
 export const useDomainDetailQuery = ({ domain }: { domain: string }) =>
   useQuery({ ...domainDetailQueryOptions({ domain }), enabled: !!domain });
@@ -434,6 +462,11 @@ export const useDomainMigrateMutation = (
       });
       await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
       await options?.onSuccess?.(data, variables);
+      // The task runs in the domain itself, out of the list's task read: refresh once it ends
+      void waitForTask(data.task ?? "").then(async () => {
+        await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
+        await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
+      });
     },
     onError: options?.onError,
   });
@@ -448,7 +481,10 @@ export const useDomainDeleteMutation = (
     AsyncOperationResponse,
     Domain,
     XhandlerAxiosError
-  >,
+  > & {
+    /** Called once the delete task ends (in the background), whatever its state. */
+    onTaskEnded?: (task: Task, deleted: Domain) => void;
+  },
 ) => {
   const queryClient = useQueryClient();
   return useMutation<AsyncOperationResponse, XhandlerAxiosError, Domain>({
@@ -464,6 +500,12 @@ export const useDomainDeleteMutation = (
       await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
       await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
       await options?.onSuccess?.(data, deleted);
+      // The task may end before the list's next read: refresh the list once it does
+      void waitForTask(data.task ?? "").then(async (ended) => {
+        await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
+        await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
+        options?.onTaskEnded?.(ended, deleted);
+      });
     },
     onError: options?.onError,
   });

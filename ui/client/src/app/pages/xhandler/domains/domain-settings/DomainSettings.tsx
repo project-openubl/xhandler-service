@@ -49,6 +49,7 @@ import {
   useNotificationSettingsMutation,
   useNotificationSettingsQuery,
 } from "@app/queries/xhandler/notifications";
+import { taskErrorText } from "@app/queries/xhandler/tasks";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
@@ -319,6 +320,15 @@ const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
         lastDomain.reset();
       }
       return navigate({ to: "/dominios", replace: true });
+    },
+    onTaskEnded: (task, deleted) => {
+      if (task.state !== "completed") {
+        addNotification({
+          variant: "danger",
+          title: `No se pudo eliminar el dominio ${deleted.name ?? ""}`.trim(),
+          description: taskErrorText(task),
+        });
+      }
     },
     onError: (error, deleted) =>
       addNotification({

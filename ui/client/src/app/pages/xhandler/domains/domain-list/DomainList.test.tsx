@@ -56,6 +56,9 @@ vi.mock(import("@app/queries/xhandler/domains"), () => ({
   useMyDomainsPermissionsQueries: vi.fn(),
 }));
 // The modals have tests of their own
+vi.mock(import("@app/queries/xhandler/tasks"), () => ({
+  taskErrorText: vi.fn(),
+}));
 vi.mock(import("@app/components/DomainModal"), () => ({
   DomainModal: () => null,
 }));
