@@ -672,7 +672,7 @@ func xhIngress(cr *xhandlerv1alpha1.XHandler) *networkingv1ac.IngressApplyConfig
 			paths = append(paths, path(networkingv1.PathTypePrefix, prefix, xhUIName(cr)))
 		}
 	}
-	for _, prefix := range []string{"/api/v1", "/api/admin", "/q/openapi", "/q/swagger-ui"} {
+	for _, prefix := range []string{"/xhandler", "/q/openapi", "/q/swagger-ui"} {
 		paths = append(paths, path(networkingv1.PathTypePrefix, prefix, xhAPIName(cr)))
 	}
 	paths = append(paths, path(networkingv1.PathTypeExact, "/q/openapi.json", xhAPIName(cr)))

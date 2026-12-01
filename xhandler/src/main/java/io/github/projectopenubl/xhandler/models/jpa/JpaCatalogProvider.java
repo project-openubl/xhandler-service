@@ -36,6 +36,19 @@ public class JpaCatalogProvider implements CatalogProvider {
     }
 
     @Override
+    public long countEntries(UUID companyId, String kind, String q) {
+        String filter = q == null || q.isBlank() ? "" : " AND (key ILIKE :q OR data ->> 'nombre' ILIKE :q OR data ->> 'descripcion' ILIKE :q"
+                + " OR data ->> 'numero_documento_identidad' ILIKE :q OR data ->> 'placa' ILIKE :q OR data ->> 'direccion' ILIKE :q)";
+        var query = em.createNativeQuery("SELECT count(*) FROM xhandler.catalog_entry WHERE company_id = :c AND kind = :k AND deleted_at IS NULL"
+                        + filter)
+                .setParameter("c", companyId).setParameter("k", kind);
+        if (!filter.isEmpty()) {
+            query.setParameter("q", "%" + q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
+        }
+        return ((Number) query.getSingleResult()).longValue();
+    }
+
+    @Override
     public Optional<CatalogRow> getEntry(UUID companyId, String kind, UUID id) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("SELECT id, kind, key, CAST(data AS text), created_at, updated_at FROM xhandler.catalog_entry "

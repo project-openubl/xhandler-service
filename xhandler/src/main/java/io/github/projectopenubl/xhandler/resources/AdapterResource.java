@@ -40,7 +40,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Inputs other than native JSON (DESIGN.md §5): UBL XML upload, SFS TXT, and tokens for the Nubefact-compatible API. */
-@Path("/api/v1/domains/{domain}/companies/{companyId}")
+@Path("/{domain}/api/v1/companies/{companyId}")
 public class AdapterResource {
 
     private final CompanyManager companyManager;
@@ -87,7 +87,7 @@ public class AdapterResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DocumentRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Conflicto: Idempotency-Key en proceso, número ya usado, empresa desactivada o no autorizada.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Documento o solicitud inválidos, o Idempotency-Key reutilizada con otra solicitud.",
+    @APIResponse(responseCode = "400", description = "Documento o solicitud inválidos, o Idempotency-Key reutilizada con otra solicitud.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "503", description = "Servicio o serie ocupados (busy): reintente en unos segundos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
@@ -128,7 +128,7 @@ public class AdapterResource {
         UUID id = Ids.newId();
         adapterTokens.addNubefactToken(id, domainId, company.getId(), Tokens.hash(token), request.label(), scope.actor().auditName());
         auditor.record(scope, "adapter_token.created", "company", companyId, Map.of("kind", "nubefact", "label", request.label()));
-        return Response.status(201).entity(new NubefactTokenRepresentation(id, token, "/api/v1/public/nubefact/" + company.getId())).build();
+        return Response.status(201).entity(new NubefactTokenRepresentation(id, token, ApiPaths.api() + "public/nubefact/" + company.getId())).build();
     }
 
     /** The company's adapter tokens (never the token itself). */

@@ -35,6 +35,8 @@ public interface ReceptionProvider {
     /** Ids of the company's receptions, newest first; {@code from} and {@code to} are optional. */
     List<UUID> getReceptionIds(UUID companyId, LocalDate from, LocalDate to, int limit, int offset);
 
+    long countReceptions(UUID companyId, LocalDate from, LocalDate to);
+
     boolean existsReception(UUID id, UUID companyId);
 
     Optional<ReceptionRow> getReception(UUID id);

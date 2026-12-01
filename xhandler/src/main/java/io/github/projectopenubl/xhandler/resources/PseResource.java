@@ -38,7 +38,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
  * and registers that authorization here (with evidence); then the platform signs with its PSE
  * certificate and sends with its own SOL users. Revoking it is notified (§26.6).
  */
-@Path("/api/v1/domains/{domain}/companies/{companyId}/pse")
+@Path("/{domain}/api/v1/companies/{companyId}/pse")
 public class PseResource {
 
     private final ModelToRepresentation modelToRepresentation;

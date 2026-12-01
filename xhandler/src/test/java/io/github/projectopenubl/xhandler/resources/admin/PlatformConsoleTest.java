@@ -23,7 +23,7 @@ class PlatformConsoleTest {
 
     @Test
     void only_platform_admins_read_the_platform() {
-        for (String path : new String[] {"/api/admin/v1/domains"}) {
+        for (String path : new String[] {"/xhandler/api/admin/v1/domains"}) {
             as("alice").get(path).then().statusCode(403);
             given().get(path).then().statusCode(401);
         }
@@ -38,29 +38,29 @@ class PlatformConsoleTest {
         UUID company = createCompany("alice", domain, ruc);
 
         // By a piece of its name or description, any case; and by its id
-        as("olga").queryParam("q", name.substring(4).toUpperCase()).get("/api/admin/v1/domains").then().statusCode(200)
-                .body("items.id", equalTo(java.util.List.of(domain.toString())));
-        as("olga").queryParam("q", description.substring(10).toUpperCase()).get("/api/admin/v1/domains").then().statusCode(200)
-                .body("items", hasSize(1))
-                .body("items[0].id", equalTo(domain.toString()))
-                .body("items[0]", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("plan")))
-                .body("items[0].status", equalTo("active"))
-                .body("items[0].companies", equalTo(1))
-                .body("limit", equalTo(50));
-        as("olga").queryParam("q", domain.toString()).get("/api/admin/v1/domains").then().statusCode(200)
-                .body("items.id", equalTo(java.util.List.of(domain.toString())));
-        as("olga").queryParam("limit", 2).get("/api/admin/v1/domains").then().statusCode(200)
-                .body("items.size()", lessThanOrEqualTo(2));
+        as("olga").queryParam("q", name.substring(4).toUpperCase()).get("/xhandler/api/admin/v1/domains").then().statusCode(200)
+                .body("results.id", equalTo(java.util.List.of(domain.toString())));
+        as("olga").queryParam("q", description.substring(10).toUpperCase()).get("/xhandler/api/admin/v1/domains").then().statusCode(200)
+                .body("results", hasSize(1))
+                .body("results[0].id", equalTo(domain.toString()))
+                .body("results[0]", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("plan")))
+                .body("results[0].status", equalTo("active"))
+                .body("results[0].companies", equalTo(1))
+                .body("count", org.hamcrest.Matchers.greaterThan(0));
+        as("olga").queryParam("q", domain.toString()).get("/xhandler/api/admin/v1/domains").then().statusCode(200)
+                .body("results.id", equalTo(java.util.List.of(domain.toString())));
+        as("olga").queryParam("limit", 2).get("/xhandler/api/admin/v1/domains").then().statusCode(200)
+                .body("results.size()", lessThanOrEqualTo(2));
 
-        as("olga").get("/api/admin/v1/domains/" + nameOf(domain)).then().statusCode(200)
+        as("olga").get("/xhandler/api/admin/v1/domains/" + nameOf(domain)).then().statusCode(200)
                 .body("name", equalTo(name))
                 .body("description", equalTo(description))
                 .body("sending_paused", equalTo(false))
                 .body("$", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("audit_hold")));
-        as("olga").get("/api/admin/v1/domains/" + randomDomainName()).then().statusCode(404);
+        as("olga").get("/xhandler/api/admin/v1/domains/" + randomDomainName()).then().statusCode(404);
 
         // Its companies, to act on them
-        as("olga").get("/api/admin/v1/domains/" + nameOf(domain) + "/companies").then().statusCode(200)
+        as("olga").get("/xhandler/api/admin/v1/domains/" + nameOf(domain) + "/companies").then().statusCode(200)
                 .body("id", equalTo(java.util.List.of(company.toString())))
                 .body("[0].ruc", equalTo(ruc))
                 .body("[0].sending_paused", equalTo(false));
@@ -69,7 +69,7 @@ class PlatformConsoleTest {
     @Test
     void reads_the_platform_certificate() {
         // The platform certificate: 404 until imported, never the key
-        int pse = as("olga").get("/api/admin/v1/pse/certificate").then().extract().statusCode();
+        int pse = as("olga").get("/xhandler/api/admin/v1/pse/certificate").then().extract().statusCode();
         org.junit.jupiter.api.Assertions.assertTrue(pse == 200 || pse == 404, "pse certificate: " + pse);
     }
 }

@@ -81,6 +81,13 @@ public class JpaWebhookDeliveryProvider implements WebhookDeliveryProvider {
         return wrap(query.range(offset, offset + limit - 1).list());
     }
 
+    @Override
+    public long countWebhookDeliveries(UUID subscriptionId, String status) {
+        return status == null
+                ? repository.count("subscriptionId = ?1", subscriptionId)
+                : repository.count("subscriptionId = ?1 and status = ?2", subscriptionId, status);
+    }
+
     private static List<WebhookDeliveryModel> wrap(List<WebhookDeliveryEntity> entities) {
         return entities.stream().map(e -> (WebhookDeliveryModel) new WebhookDeliveryAdapter(e)).toList();
     }

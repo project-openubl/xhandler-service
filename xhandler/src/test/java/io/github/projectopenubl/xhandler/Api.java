@@ -41,8 +41,8 @@ public final class Api {
 
     /** The user's first domain, created on first use. */
     public static UUID domainOf(String user) {
-        List<Map<String, String>> domains = as(user).queryParam("ordering", "created_at").get("/api/v1/domains")
-                .then().statusCode(200).extract().path("items");
+        List<Map<String, String>> domains = as(user).queryParam("ordering", "created_at").get("/xhandler/default/api/v1/domains")
+                .then().statusCode(200).extract().path("results");
         domains.forEach(d -> NAMES.put(UUID.fromString(d.get("id")), d.get("name")));
         if (!domains.isEmpty()) {
             return UUID.fromString(domains.get(0).get("id"));
@@ -54,7 +54,7 @@ public final class Api {
     public static UUID createDomain(String user, String description) {
         canCreateDomains(user);
         String name = randomDomainName();
-        String id = as(user).body(Map.of("name", name, "description", description)).post("/api/v1/domains")
+        String id = as(user).body(Map.of("name", name, "description", description)).post("/xhandler/default/api/v1/domains")
                 .then().statusCode(201).extract().path("id");
         UUID domainId = UUID.fromString(id);
         NAMES.put(domainId, name);
@@ -71,7 +71,7 @@ public final class Api {
         if (CREATORS.contains(user)) {
             return;
         }
-        int status = as("olga").body(Map.of("role", "xhandler.domain_creator")).post("/api/v1/users/" + userId(user) + "/roles")
+        int status = as("olga").body(Map.of("role", "xhandler.domain_creator")).post("/xhandler/default/api/v1/users/" + userId(user) + "/roles")
                 .then().extract().statusCode();
         if (status != 201 && status != 409) {
             throw new IllegalStateException("couldn't make " + user + " a domain creator: " + status);
@@ -87,7 +87,7 @@ public final class Api {
         String[] state = {null};
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(30)).until(() -> {
             for (String name : names) {
-                Response r = as(user).get("/api/v1/domains/" + name + "/jobs/" + jobId);
+                Response r = as(user).get("/xhandler/" + name + "/api/v1/jobs/" + jobId);
                 if (r.statusCode() == 200) {
                     String s = r.path("state");
                     if (List.of("completed", "failed", "canceled").contains(s)) {
@@ -130,25 +130,36 @@ public final class Api {
 
     public static UUID createCompany(String user, UUID domainId, String ruc) {
         Response response = as(user).body(Map.of("ruc", ruc, "razon_social", "Empresa " + ruc))
-                .post("/api/v1/domains/" + nameOf(domainId) + "/companies");
+                .post("/xhandler/" + nameOf(domainId) + "/api/v1/companies");
         response.then().statusCode(201);
         return UUID.fromString(response.path("id"));
     }
 
     /** Mirrors the user into xhandler (any authenticated call does) and returns their user id. */
     public static String userId(String user) {
-        return as(user).get("/api/v1/me").then().statusCode(200).extract().path("id");
+        return as(user).get("/xhandler/default/api/v1/me").then().statusCode(200).extract().path("id");
     }
 
     /** {@code owner} gives {@code role} on the domain to {@code user}, mirroring the user first. */
     public static void grant(String owner, UUID domainId, String role, String user) {
         userId(user);
-        as(owner).body(Map.of("role", role, "users", List.of(user))).post("/api/v1/domains/" + nameOf(domainId) + "/roles/add")
+        as(owner).body(Map.of("role", role, "users", List.of(user))).post("/xhandler/default/api/v1/domains/" + nameOf(domainId) + "/roles/add")
                 .then().statusCode(200);
     }
 
     /** A name no other run uses (the database outlives test runs). */
     public static String randomName(String prefix) {
         return prefix + "-" + UUID.randomUUID();
+    }
+
+    /** A domain's own endpoint ({@code /xhandler/default/api/v1/domains/<name>}) from its API base ({@code /xhandler/<name>/api/v1}). */
+    public static String self(String base) {
+        String name = base.substring("/xhandler/".length(), base.length() - "/api/v1".length());
+        return "/xhandler/default/api/v1/domains/" + name;
+    }
+
+    /** {@code /xhandler/<name>/api/v1}: a domain's API base. */
+    public static String domainApi(String name) {
+        return "/xhandler/" + name + "/api/v1";
     }
 }

@@ -46,7 +46,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Issuing and tracking documents (DESIGN.md §11, §12). */
-@Path("/api/v1/domains/{domain}")
+@Path("/{domain}/api/v1")
 public class DocumentResource {
 
     private final ModelToRepresentation modelToRepresentation;
@@ -90,7 +90,7 @@ public class DocumentResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DocumentRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Conflicto: Idempotency-Key en proceso, número ya usado, empresa desactivada o no autorizada.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Documento o solicitud inválidos, o Idempotency-Key reutilizada con otra solicitud.",
+    @APIResponse(responseCode = "400", description = "Documento o solicitud inválidos, o Idempotency-Key reutilizada con otra solicitud.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "503", description = "Servicio o serie ocupados (busy): reintente en unos segundos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
@@ -142,7 +142,8 @@ public class DocumentResource {
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<DocumentModel> page = documentProvider.searchDocuments(search, start, size);
-        return new PageRepresentation<>(page.stream().map(modelToRepresentation::toRepresentation).toList(), size, start);
+        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(), documentProvider.countDocuments(search), size,
+                start);
     }
 
     @GET

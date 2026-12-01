@@ -34,4 +34,6 @@ public interface WebhookDeliveryProvider {
 
     /** Deliveries of a subscription, newest first; {@code status} is an optional filter. */
     List<WebhookDeliveryModel> getWebhookDeliveries(UUID subscriptionId, String status, int offset, int limit);
+
+    long countWebhookDeliveries(UUID subscriptionId, String status);
 }

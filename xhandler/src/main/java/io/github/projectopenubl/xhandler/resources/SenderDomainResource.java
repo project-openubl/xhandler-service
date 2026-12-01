@@ -36,7 +36,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * platform's mail provider come with the provider setup; verification only proves the domain
  * belongs to the domain, so mail may be sent as it.
  */
-@Path("/api/v1/domains/{domain}/sender-domains")
+@Path("/{domain}/api/v1/sender-domains")
 public class SenderDomainResource {
 
 

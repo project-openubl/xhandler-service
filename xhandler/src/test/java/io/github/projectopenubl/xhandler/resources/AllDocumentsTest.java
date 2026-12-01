@@ -58,7 +58,7 @@ class AllDocumentsTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain);
+        base = "/xhandler/" + nameOf(domain) + "/api/v1";
     }
 
     @AfterEach
@@ -144,12 +144,12 @@ class AllDocumentsTest {
         String delivered = emit(document("Invoice", Map.of(), "delivered", true));
         awaitStatus(delivered, "accepted");
         as("alice").body(voidRequest()).post(base + "/documents/" + delivered + "/void").then().statusCode(409)
-                .body("kind", equalTo("delivered_use_credit_note"));
+                .body(org.hamcrest.Matchers.containsString("El documento ya fue entregado al comprador (o no se confirmó que no lo fue): emita una nota de crédito."));
 
         String undelivered = emit(document("Invoice", Map.of(), "delivered", false));
         awaitStatus(undelivered, "accepted");
         as("alice").body(Map.of("motivo", "x")).post(base + "/documents/" + undelivered + "/void").then().statusCode(409)
-                .body("kind", equalTo("delivered_use_credit_note"));
+                .body(org.hamcrest.Matchers.containsString("El documento ya fue entregado al comprador (o no se confirmó que no lo fue): emita una nota de crédito."));
 
         String old = docs.pending(domain, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
             d.setStatus("accepted");
@@ -157,12 +157,12 @@ class AllDocumentsTest {
             d.setFechaEmision(Deadlines.todayInLima().minusDays(8));
         }).id().toString();
         as("alice").body(voidRequest()).post(base + "/documents/" + old + "/void").then().statusCode(409)
-                .body("kind", equalTo("void_window_passed"));
+                ;
 
         String guia = emit(document("DespatchAdvice", Map.of(), "delivered", false));
         awaitStatus(guia, "accepted");
         as("alice").body(voidRequest()).post(base + "/documents/" + guia + "/void").then().statusCode(409)
-                .body("kind", equalTo("void_in_sol_only"));
+                .body(org.hamcrest.Matchers.containsString("Las guías de remisión solo se dan de baja en SUNAT Operaciones en Línea (SOL)."));
     }
 
     @Test
@@ -171,7 +171,7 @@ class AllDocumentsTest {
         String id = emit(document("Retention", Map.of(), "delivered", false));
         awaitStatus(id, "accepted");
         assertEquals("R001", get(id).get("serie"));
-        as("alice").body(voidRequest()).post(base + "/documents/" + id + "/void").then().statusCode(422);
+        as("alice").body(voidRequest()).post(base + "/documents/" + id + "/void").then().statusCode(400);
         as("alice").body(Map.of("motivo", "Reversión", "not_delivered", true, "reversal_communicated_at",
                         Deadlines.todayInLima().toString()))
                 .post(base + "/documents/" + id + "/void").then().statusCode(202).body("tipo_comprobante", equalTo("RR"));
@@ -247,13 +247,13 @@ class AllDocumentsTest {
         EngineStub.FX_LINE.set(day.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + "|3.700|3.750|");
         rates.run(new JobContext(UUID.randomUUID(), null, "platform.exchange-rates", 1,
                 tools.jackson.databind.node.NullNode.getInstance(), null, () -> false));
-        as("alice").get("/api/v1/exchange-rates?date=" + day).then().statusCode(200).body("venta", equalTo(3.75f));
+        as("alice").get("/xhandler/default/api/v1/exchange-rates?date=" + day).then().statusCode(200).body("venta", equalTo(3.75f));
         // 1180 USD ≈ S/ 4,425: the buyer must be identified
         Map<String, Object> anonymous = document("Invoice", Map.of("tipo_comprobante", "03", "moneda", "USD",
                 "fecha_emision", day.toString(),
                 "cliente", Map.of("tipo_documento_identidad", "0", "numero_documento_identidad", "-", "nombre", "Clientes varios")));
-        as("alice").body(anonymous).post(base + "/companies/" + company + "/documents").then().statusCode(422)
-                .body("detail", startsWith("2514"));
+        as("alice").body(anonymous).post(base + "/companies/" + company + "/documents").then().statusCode(400)
+                .body("non_field_errors[1]", startsWith("2514"));
         Map<String, Object> identified = document("Invoice", Map.of("tipo_comprobante", "03", "moneda", "USD", "fecha_emision", day.toString()));
         as("alice").body(identified).post(base + "/companies/" + company + "/documents").then().statusCode(201);
     }

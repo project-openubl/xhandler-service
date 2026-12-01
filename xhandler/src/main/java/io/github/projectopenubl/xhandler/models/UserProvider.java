@@ -31,6 +31,8 @@ public interface UserProvider {
     /** Users by username fragment (case-insensitive), exact email and state, by username. */
     List<UserModel> getUsers(String username, String email, Boolean active, int offset, int limit);
 
+    long countUsers(String username, String email, Boolean active);
+
     void setActive(UUID id, boolean active);
 
     /** Active users whose username is {@code q} or whose email is {@code q} (case-insensitive), exact matches only. */

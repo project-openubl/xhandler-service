@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** The exchange rate of a day (default tipo_cambio on manual issuing, §26.7). Any signed-in user. */
-@Path("/api/v1/exchange-rates")
+@Path("/{domain}/api/v1/exchange-rates")
 public class ExchangeRateResource {
 
     private final ExchangeRateManager rates;

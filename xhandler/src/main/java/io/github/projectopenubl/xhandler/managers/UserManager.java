@@ -81,6 +81,10 @@ public class UserManager {
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
+    public long count(String username, String email, Boolean active) {
+        return users.countUsers(username, email, active);
+    }
+
     public List<UserRepresentation> list(String username, String email, Boolean active, int offset, int limit) {
         List<UserModel> page = users.getUsers(username, email, active, offset, limit);
         Map<UUID, List<GroupModel>> groups = users.getGroupsOfUsers(page.stream().map(UserModel::id).toList());

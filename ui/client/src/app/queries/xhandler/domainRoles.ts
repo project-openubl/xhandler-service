@@ -15,6 +15,7 @@ import {
   type PrincipalsView,
   removeDomainRole,
 } from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -51,7 +52,12 @@ export const domainRolesListQueryOptions = ({
     ...options,
     queryKey: domainRoleKeys.list(domain),
     queryFn: async () =>
-      (await listDomainRoles({ path: { domain }, throwOnError: true })).data,
+      (
+        await listDomainRoles({
+          path: { domain: DEFAULT_DOMAIN, name: domain },
+          throwOnError: true,
+        })
+      ).data,
   });
 
 /**
@@ -79,7 +85,7 @@ export const domainPrincipalsQueryOptions = ({
     queryFn: async () =>
       (
         await findDomainPrincipals({
-          path: { domain },
+          path: { domain: DEFAULT_DOMAIN, name: domain },
           query: { q },
           throwOnError: true,
         })
@@ -115,9 +121,13 @@ const useDomainRoleMutation = ({
   return useMutation<DomainRoleView, XhandlerAxiosError, DomainRoleRequest>({
     mutationFn: async (body) =>
       (action === "add"
-        ? await addDomainRole({ path: { domain }, body, throwOnError: true })
+        ? await addDomainRole({
+            path: { domain: DEFAULT_DOMAIN, name: domain },
+            body,
+            throwOnError: true,
+          })
         : await removeDomainRole({
-            path: { domain },
+            path: { domain: DEFAULT_DOMAIN, name: domain },
             body,
             throwOnError: true,
           })

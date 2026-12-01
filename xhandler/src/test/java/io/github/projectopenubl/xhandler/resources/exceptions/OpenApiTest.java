@@ -70,12 +70,12 @@ class OpenApiTest {
         }
         assertEquals("bearer", spec.at("/components/securitySchemes/bearer/scheme").asString());
         spec.get("paths").propertyNames().iterator().forEachRemaining(
-                path -> assertFalse(path.startsWith("/api/admin/"), "the admin API stays out of the document: " + path));
+                path -> assertFalse(path.startsWith("/xhandler/api/admin/"), "the admin API stays out of the document: " + path));
     }
 
     @Test
     void errors_reference_the_api_error_schema() {
-        assertEquals(Set.of("kind", "message", "detail"), names(spec.at("/components/schemas/ApiError/properties")));
+        assertEquals(Set.of("detail", "non_field_errors"), names(spec.at("/components/schemas/ApiError/properties")));
         for (Map.Entry<String, JsonNode> op : operations()) {
             if (op.getKey().contains(" /api/")) {
                 assertEquals("#/components/schemas/ApiError",
@@ -90,7 +90,7 @@ class OpenApiTest {
         collect(spec, "", camel);
         assertTrue(camel.isEmpty(), "not snake_case: " + camel);
         assertTrue(spec.at("/components/schemas/DocumentView/properties").has("serie_numero"));
-        assertEquals(Set.of("items", "limit", "offset"), names(spec.at("/components/schemas/PageDocumentView/properties")));
+        assertEquals(Set.of("count", "next", "previous", "results"), names(spec.at("/components/schemas/PageDocumentView/properties")));
     }
 
     @Test
@@ -118,7 +118,7 @@ class OpenApiTest {
         for (String id : List.of("emitDocument", "emitSfsDocument")) {
             JsonNode responses = operation(id).get("responses");
             assertEquals("#/components/schemas/DocumentView", responses.at("/201/content/application~1json/schema/$ref").asString(), id);
-            for (String code : List.of("409", "422", "503", "4XX", "5XX")) {
+            for (String code : List.of("400", "409", "503", "4XX", "5XX")) {
                 assertEquals("#/components/schemas/ApiError", responses.at("/" + code + "/content/application~1json/schema/$ref").asString(),
                         id + " " + code);
             }

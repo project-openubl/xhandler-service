@@ -45,7 +45,7 @@ import {
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import {
   CATALOG_KINDS,
@@ -106,7 +106,7 @@ export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
     kind: kind.kind,
     params: { ...toPageParams(pagination), q: debouncedQ || undefined },
   });
-  const entries = data?.items ?? [];
+  const entries = data?.results ?? [];
 
   const remove = useCatalogEntryDeleteMutation(companyId, {
     onSuccess: () => {
@@ -183,8 +183,7 @@ export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: entries.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

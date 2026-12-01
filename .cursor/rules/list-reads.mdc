@@ -23,8 +23,8 @@ Anything else is a violation.
 ## Totals
 
 - searchpe lists answer `meta.count`: pass it as `itemCount`.
-- xhandler pages (`{ items, limit, offset }`) answer no total: pass
-  `estimateItemCount({ pagination, pageSize })` and `isCountEstimated` to `ListPagination`.
+- xhandler pages are pulpcore's (`{ count, next, previous, results }`): pass `data?.count ?? 0`
+  as `itemCount`; the pager uses `limit`/`offset` itself, never `next`/`previous`.
 
 ## Never fetch every page
 
@@ -62,5 +62,5 @@ Pass/fail rubric for `/eval`. Check list reads in changed `queries/`, `component
 - [ ] List reads use the generic list query with caller-defined `params`.
 - [ ] Every `limit` comes from `toPageParams`, is `1` for a count, or `DROPDOWN_PAGE_SIZE` for a
       dropdown — no other literal.
-- [ ] Totals: `meta.count` for searchpe, `estimateItemCount` + `isCountEstimated` for xhandler.
+- [ ] Totals: `meta.count` for searchpe, `count` for xhandler.
 - [ ] No read fetches every page, except the named unpaged endpoints, with a comment.

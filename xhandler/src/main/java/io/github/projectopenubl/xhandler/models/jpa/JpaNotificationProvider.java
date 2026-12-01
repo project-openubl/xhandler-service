@@ -50,6 +50,12 @@ public class JpaNotificationProvider implements NotificationProvider {
     }
 
     @Override
+    public long countNotifications(boolean unreadOnly) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.notification" + (unreadOnly ? " WHERE read_at IS NULL" : ""))
+                .getSingleResult()).longValue();
+    }
+
+    @Override
     public boolean markNotificationRead(UUID id) {
         int updated = em.createNativeStatement("UPDATE xhandler.notification SET read_at = coalesce(read_at, now()) WHERE id = :id")
                 .setParameter("id", id).execute();

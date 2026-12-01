@@ -73,7 +73,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * creating one needs {@code xhandler.add_domain}; updates and deletes are asynchronous; labels are
  * set one by one too; and every domain has its own status.
  */
-@Path("/api/v1/domains")
+@Path("/{domain}/api/v1")
 @Produces(MediaType.APPLICATION_JSON)
 public class DomainResource {
 
@@ -127,6 +127,7 @@ public class DomainResource {
      */
     @Operation(operationId = "listDomains")
     @GET
+    @Path("/domains")
     @Transactional
     public PageRepresentation<DomainRepresentation> list(
             @QueryParam("name") String name,
@@ -143,10 +144,10 @@ public class DomainResource {
         Comparator<MembershipProvider.MemberDomain> order = ordering(ordering);
         Actor actor = currentActor.get();
         if (actor.userId() == null) {
-            return new PageRepresentation<>(List.of(), size, from);
+            return PageRepresentation.of(List.of(), 0, size, from);
         }
         Set<String> names = nameIn == null || nameIn.isBlank() ? null : Set.copyOf(Arrays.stream(nameIn.split(",")).map(String::strip).toList());
-        List<DomainRepresentation> items = membership.getDomainsOf(actor.userId()).stream()
+        List<MembershipProvider.MemberDomain> selected = membership.getDomainsOf(actor.userId()).stream()
                 // While domains are disabled only the default one exists for them
                 .filter(r -> domains.resolves(r.name()))
                 // A user holding only global identity permissions has no domain to show
@@ -157,6 +158,8 @@ public class DomainResource {
                 .filter(r -> names == null || names.contains(r.name()))
                 .filter(r -> Labels.matches(r.labels(), labelSelect))
                 .sorted(order)
+                .toList();
+        List<DomainRepresentation> items = selected.stream()
                 .skip(from)
                 .limit(size)
                 .map(r -> {
@@ -167,7 +170,7 @@ public class DomainResource {
                             List.copyOf(Permission.domainOnly(r.permissions())));
                 })
                 .toList();
-        return new PageRepresentation<>(items, size, from);
+        return PageRepresentation.of(items, selected.size(), size, from);
     }
 
     /** A comparator for pulpcore's {@code ordering} (comma-separated fields, {@code -} for descending); name breaks ties. */
@@ -202,10 +205,11 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o los dominios están desactivados.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
+    @APIResponse(responseCode = "400", description = "Nombre o etiquetas inválidos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createDomain")
     @POST
+    @Path("/domains")
     @Transactional
     public Response create(@Valid CreateDomainRepresentation request) {
         Actor actor = currentActor.get();
@@ -246,9 +250,9 @@ public class DomainResource {
 
     @Operation(operationId = "getDomain")
     @GET
-    @Path("/{domain}")
+    @Path("/domains/{name}")
     @Transactional
-    public DomainRepresentation get(@PathParam("domain") String name) {
+    public DomainRepresentation get(@PathParam("name") String name) {
         DomainScope scope = access.enter(name, Permission.VIEW_DOMAIN);
         DomainModel domain = domainProvider.getDomain(scope.domainId()).orElseThrow(ApiException::notFound);
         return modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(scope.domainId()));
@@ -264,13 +268,13 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
+    @APIResponse(responseCode = "400", description = "Nombre o etiquetas inválidos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "updateDomain")
     @PUT
-    @Path("/{domain}")
+    @Path("/domains/{name}")
     @Transactional
-    public Response update(@PathParam("domain") String current, @Valid UpdateDomainRepresentation request) {
+    public Response update(@PathParam("name") String current, @Valid UpdateDomainRepresentation request) {
         Map<String, Object> changes = new LinkedHashMap<>();
         changes.put("name", request.name());
         changes.put("description", RepresentationToModel.description(request.description()));
@@ -285,13 +289,13 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Nombre o etiquetas inválidos.",
+    @APIResponse(responseCode = "400", description = "Nombre o etiquetas inválidos.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "partialUpdateDomain")
     @PATCH
-    @Path("/{domain}")
+    @Path("/domains/{name}")
     @Transactional
-    public Response partialUpdate(@PathParam("domain") String current, @Valid PatchDomainRepresentation request) {
+    public Response partialUpdate(@PathParam("name") String current, @Valid PatchDomainRepresentation request) {
         Map<String, Object> changes = new LinkedHashMap<>();
         if (request.name() != null) {
             changes.put("name", request.name());
@@ -346,9 +350,9 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = SetLabelRepresentation.class)))
     @Operation(operationId = "setDomainLabel")
     @POST
-    @Path("/{domain}/set_label")
+    @Path("/domains/{name}/set_label")
     @Transactional
-    public Response setLabel(@PathParam("domain") String name, @Valid SetLabelRepresentation request) {
+    public Response setLabel(@PathParam("name") String name, @Valid SetLabelRepresentation request) {
         DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
         DomainModel domain = domainProvider.getDomainForUpdate(scope.domainId()).orElseThrow(ApiException::notFound);
         if (DomainsConfig.DEFAULT.equals(domain.getName())) {
@@ -365,13 +369,13 @@ public class DomainResource {
     /** pulpcore's LabelsMixin.unset_label: removes a label that is set; answers it with the value it had. */
     @APIResponse(responseCode = "201", description = "Etiqueta quitada.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = UnsetLabelRepresentation.class)))
-    @APIResponse(responseCode = "422", description = "La etiqueta no está puesta.",
+    @APIResponse(responseCode = "400", description = "La etiqueta no está puesta.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "unsetDomainLabel")
     @POST
-    @Path("/{domain}/unset_label")
+    @Path("/domains/{name}/unset_label")
     @Transactional
-    public Response unsetLabel(@PathParam("domain") String name, @Valid UnsetLabelRepresentation request) {
+    public Response unsetLabel(@PathParam("name") String name, @Valid UnsetLabelRepresentation request) {
         DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
         DomainModel domain = domainProvider.getDomainForUpdate(scope.domainId()).orElseThrow(ApiException::notFound);
         if (DomainsConfig.DEFAULT.equals(domain.getName())) {
@@ -390,7 +394,7 @@ public class DomainResource {
     /** pulpcore's status inside each domain ({@code /pulp/{domain}/api/v3/status/}); here unknown and foreign domains are 404. */
     @Operation(operationId = "getDomainStatus")
     @GET
-    @Path("/{domain}/status")
+    @Path("/status")
     @Transactional
     public StatusRepresentation status(@PathParam("domain") String name) {
         access.enter(name, Permission.VIEW_DOMAIN);
@@ -412,9 +416,9 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "deleteDomain")
     @DELETE
-    @Path("/{domain}")
+    @Path("/domains/{name}")
     @Transactional
-    public Response delete(@PathParam("domain") String name) {
+    public Response delete(@PathParam("name") String name) {
         DomainScope scope = access.enter(name, Permission.DELETE_DOMAIN);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
@@ -442,13 +446,13 @@ public class DomainResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Es el dominio predeterminado, o ya se está migrando.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Almacenamiento inválido o inaccesible.",
+    @APIResponse(responseCode = "400", description = "Almacenamiento inválido o inaccesible.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "migrateDomainStorage")
     @POST
-    @Path("/{domain}/migrate")
+    @Path("/domains/{name}/migrate")
     @Transactional
-    public Response migrate(@PathParam("domain") String name, @Valid MigrateDomainStorageRepresentation request) {
+    public Response migrate(@PathParam("name") String name, @Valid MigrateDomainStorageRepresentation request) {
         DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
@@ -514,6 +518,6 @@ public class DomainResource {
     }
 
     private static ApiException nameTaken() {
-        return ApiException.conflict("name_taken", "Ya existe un dominio con ese nombre.");
+        return ApiException.field("name", "Ya existe un dominio con ese nombre.");
     }
 }

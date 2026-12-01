@@ -22,6 +22,7 @@ import {
   removeGroupUser,
   updateGroup,
 } from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -63,7 +64,13 @@ export const groupsListQueryOptions = ({
     ...options,
     queryKey: groupKeys.listQuery(params),
     queryFn: async () =>
-      (await listGroups({ query: params, throwOnError: true })).data,
+      (
+        await listGroups({
+          path: { domain: DEFAULT_DOMAIN },
+          query: params,
+          throwOnError: true,
+        })
+      ).data,
   });
 
 /** `GET /groups` (`xhandler.view_group`): `name` contains. */
@@ -79,7 +86,12 @@ export const groupDetailQueryOptions = ({ groupId }: { groupId: string }) =>
   queryOptions<GroupView, XhandlerAxiosError>({
     queryKey: groupKeys.detail(groupId),
     queryFn: async () =>
-      (await getGroup({ path: { groupId }, throwOnError: true })).data,
+      (
+        await getGroup({
+          path: { domain: DEFAULT_DOMAIN, groupId },
+          throwOnError: true,
+        })
+      ).data,
   });
 
 export const useSuspenseGroupDetailQuery = ({ groupId }: { groupId: string }) =>
@@ -97,7 +109,7 @@ export const groupUsersListQueryOptions = ({
     queryFn: async () =>
       (
         await listGroupUsers({
-          path: { groupId },
+          path: { domain: DEFAULT_DOMAIN, groupId },
           query: params,
           throwOnError: true,
         })
@@ -120,7 +132,13 @@ export const useGroupCreateMutation = (
   const queryClient = useQueryClient();
   return useMutation<GroupView, XhandlerAxiosError, string>({
     mutationFn: async (name) =>
-      (await createGroup({ body: { name }, throwOnError: true })).data,
+      (
+        await createGroup({
+          path: { domain: DEFAULT_DOMAIN },
+          body: { name },
+          throwOnError: true,
+        })
+      ).data,
     onSuccess: async (data, name) => {
       await queryClient.invalidateQueries({ queryKey: groupKeys.list() });
       await options?.onSuccess?.(data, name);
@@ -148,7 +166,7 @@ export const useGroupRenameMutation = (
     mutationFn: async ({ group, name }) =>
       (
         await updateGroup({
-          path: { groupId: group.id },
+          path: { domain: DEFAULT_DOMAIN, groupId: group.id },
           body: { name },
           throwOnError: true,
         })
@@ -172,7 +190,10 @@ export const useGroupDeleteMutation = (
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, GroupView>({
     mutationFn: async (group) => {
-      await deleteGroup({ path: { groupId: group.id }, throwOnError: true });
+      await deleteGroup({
+        path: { domain: DEFAULT_DOMAIN, groupId: group.id },
+        throwOnError: true,
+      });
     },
     onSuccess: async (data, group) => {
       queryClient.removeQueries({ queryKey: groupKeys.detail(group.id) });
@@ -213,7 +234,7 @@ export const useGroupUsersAddMutation = (
           label: (username) => username,
           request: (username) =>
             addGroupUser({
-              path: { groupId },
+              path: { domain: DEFAULT_DOMAIN, groupId },
               body: { username },
               throwOnError: true,
             }),
@@ -253,7 +274,7 @@ export const useGroupUserRemoveMutation = (
   return useMutation<void, XhandlerAxiosError, IGroupUserRemoveVariables>({
     mutationFn: async ({ groupId, userId }) => {
       await removeGroupUser({
-        path: { groupId, userId },
+        path: { domain: DEFAULT_DOMAIN, groupId, userId },
         throwOnError: true,
       });
     },
@@ -294,7 +315,7 @@ export const useUserGroupsAddMutation = (
           label: (group) => group.name,
           request: (group) =>
             addGroupUser({
-              path: { groupId: group.id },
+              path: { domain: DEFAULT_DOMAIN, groupId: group.id },
               body: { username },
               throwOnError: true,
             }),

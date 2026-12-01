@@ -21,7 +21,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** A domain's jobs, shaped like Pulp's tasks so xhandler-ui can reuse pulp-ui-2's patterns (§10.1). */
-@Path("/api/v1/domains/{domain}/jobs")
+@Path("/{domain}/api/v1/jobs")
 public class JobResource {
 
     private final ModelToRepresentation modelToRepresentation;
@@ -53,7 +53,7 @@ public class JobResource {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<JobModel> page = jobProvider.getJobs(state, name, from, size);
-        return new PageRepresentation<>(page.stream().map(modelToRepresentation::toRepresentation).toList(), size, from);
+        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(), jobProvider.countJobs(state, name), size, from);
     }
 
     @Operation(operationId = "getJob")

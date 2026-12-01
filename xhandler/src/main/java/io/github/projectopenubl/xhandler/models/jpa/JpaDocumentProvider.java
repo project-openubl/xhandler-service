@@ -182,8 +182,20 @@ public class JpaDocumentProvider implements DocumentProvider {
 
     @Override
     public List<DocumentModel> searchDocuments(DocumentSearch search, int offset, int limit) {
-        StringBuilder query = new StringBuilder("1 = 1");
         Map<String, Object> params = new HashMap<>();
+        StringBuilder query = where(search, params);
+        query.append(" order by createdAt desc, id desc");
+        return wrap(repository.find(query.toString(), params).range(offset, offset + limit - 1).list());
+    }
+
+    @Override
+    public long countDocuments(DocumentSearch search) {
+        Map<String, Object> params = new HashMap<>();
+        return repository.count(where(search, params).toString(), params);
+    }
+
+    private static StringBuilder where(DocumentSearch search, Map<String, Object> params) {
+        StringBuilder query = new StringBuilder("1 = 1");
         equal(query, params, "companyId", search.companyId());
         equal(query, params, "status", search.status());
         equal(query, params, "tipoComprobante", search.tipoComprobante());
@@ -213,8 +225,7 @@ public class JpaDocumentProvider implements DocumentProvider {
             params.put("labelValue" + i, label.getValue());
             i++;
         }
-        query.append(" order by createdAt desc, id desc");
-        return wrap(repository.find(query.toString(), params).range(offset, offset + limit - 1).list());
+        return query;
     }
 
 

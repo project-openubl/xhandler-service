@@ -20,6 +20,8 @@ public interface CatalogProvider {
      */
     List<CatalogRow> searchEntries(UUID companyId, String kind, String q, int limit, int offset);
 
+    long countEntries(UUID companyId, String kind, String q);
+
     Optional<CatalogRow> getEntry(UUID companyId, String kind, UUID id);
 
     Optional<CatalogRow> getEntryByKey(UUID companyId, String kind, String key);

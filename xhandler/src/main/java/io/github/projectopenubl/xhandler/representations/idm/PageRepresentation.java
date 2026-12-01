@@ -1,22 +1,28 @@
 package io.github.projectopenubl.xhandler.representations.idm;
 
+import jakarta.ws.rs.core.UriBuilder;
 import java.util.List;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.jboss.resteasy.reactive.server.core.CurrentRequestManager;
 
 /**
- * A page of a list endpoint ({@code ?limit=&offset=}). There is no total count: counting every
- * filtered row on each page would cost as much as the list itself on large domains. A page with
- * fewer than {@code limit} items is the last one.
+ * A page of a list endpoint, as pulpcore's (DRF's LimitOffsetPagination): {@code ?limit=&offset=},
+ * the total {@code count} of what the filters select, and the absolute links to the next and
+ * previous pages (null at the ends).
  */
-@Schema(description = "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de"
-        + " `limit` elementos es la última.")
+@Schema(description = "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros"
+        + " y los enlaces a la página siguiente y anterior.")
 public record PageRepresentation<T>(
-        @Schema(required = true, description = "Los elementos de la página, como mucho `limit`.") List<T> items,
-        @Schema(required = true, description = "Tamaño de página aplicado (por defecto 50, máximo 200).") int limit,
-        @Schema(required = true, description = "Elementos saltados antes de esta página.") int offset) {
+        @Schema(required = true, description = "Cuántos elementos seleccionan los filtros, en todas las páginas.") long count,
+        @Schema(nullable = true, description = "La página siguiente (URL absoluta), o null si es la última.") String next,
+        @Schema(nullable = true, description = "La página anterior (URL absoluta), o null si es la primera.") String previous,
+        @Schema(required = true, description = "Los elementos de la página, como mucho `limit`.") List<T> results) {
 
-    public static final int DEFAULT_LIMIT = 50;
-    public static final int MAX_LIMIT = 200;
+    /** pulpcore's PAGE_SIZE. */
+    public static final int DEFAULT_LIMIT = 100;
+
+    /** pulpcore has no maximum; this one keeps a single request bounded. */
+    public static final int MAX_LIMIT = 1000;
 
     public static int limit(Integer requested) {
         if (requested == null || requested <= 0) {
@@ -27,5 +33,32 @@ public record PageRepresentation<T>(
 
     public static int offset(Integer requested) {
         return requested == null || requested < 0 ? 0 : requested;
+    }
+
+    /** The page of {@code results} at {@code offset}, with DRF's next and previous links built from the current request. */
+    public static <T> PageRepresentation<T> of(List<T> results, long count, int limit, int offset) {
+        String next = null;
+        String previous = null;
+        var request = CurrentRequestManager.get();
+        if (request != null) {
+            if (offset + limit < count) {
+                next = link(request.getUriInfo().getRequestUriBuilder(), limit, offset + limit);
+            }
+            if (offset > 0) {
+                previous = link(request.getUriInfo().getRequestUriBuilder(), limit, Math.max(offset - limit, 0));
+            }
+        }
+        return new PageRepresentation<>(count, next, previous, results);
+    }
+
+    private static String link(UriBuilder uri, int limit, int offset) {
+        uri.replaceQueryParam("limit", limit);
+        // As DRF: the first page's link carries no offset
+        if (offset > 0) {
+            uri.replaceQueryParam("offset", offset);
+        } else {
+            uri.replaceQueryParam("offset");
+        }
+        return uri.build().toString();
     }
 }

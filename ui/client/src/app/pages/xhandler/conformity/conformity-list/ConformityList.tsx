@@ -42,7 +42,7 @@ import {
 } from "@app/queries/xhandler/conformity";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { CONFORMITY_LIST_STATE } from "./conformityListState";
 
@@ -88,7 +88,7 @@ export const ConformityList: React.FC<IConformityListProps> = ({
     companyId,
     params: { ...toPageParams(pagination), ...exportParams },
   });
-  const items = data?.items ?? [];
+  const items = data?.results ?? [];
 
   const exportCsv = useExportConformityMutation({
     onError: (err) =>
@@ -152,8 +152,7 @@ export const ConformityList: React.FC<IConformityListProps> = ({
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: items.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

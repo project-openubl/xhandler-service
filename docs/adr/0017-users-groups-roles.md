@@ -66,5 +66,5 @@ the domains' data.
 - Access can be given to teams (groups) and on every domain at once (global roles), as in Pulp.
 - Domain admins can name people without browsing the platform's users: the exact lookup reveals
   only what they already know.
-- The API has no totals: tab titles count only what the page already has (a user's groups), and
-  lists page with an estimated count.
+- Tab titles count only what the page already has (a user's groups); lists page with the API's
+  `count`, as pulpcore's pages carry it.

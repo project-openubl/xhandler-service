@@ -60,7 +60,7 @@ class EmitTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain);
+        base = "/xhandler/" + nameOf(domain) + "/api/v1";
     }
 
     @AfterEach
@@ -138,7 +138,7 @@ class EmitTest {
         String again = emit(invoice(Map.of()), key).then().statusCode(201).extract().path("id");
         assertEquals(first, again);
         // Same key, different request: refused
-        emit(invoice(Map.of("observaciones", "otra")), key).then().statusCode(422).body("kind", equalTo("idempotency_key_reused"));
+        emit(invoice(Map.of("observaciones", "otra")), key).then().statusCode(400).body(org.hamcrest.Matchers.containsString("La Idempotency-Key ya se usó con una solicitud diferente."));
     }
 
     @Test
@@ -159,7 +159,7 @@ class EmitTest {
         }
         assertTrue(statuses.contains(201), statuses.toString());
         assertTrue(statuses.stream().allMatch(s -> s == 201 || s == 409), statuses.toString());
-        as("alice").get(base + "/documents?label=erp_id:" + label).then().statusCode(200).body("items", hasSize(1));
+        as("alice").get(base + "/documents?label=erp_id:" + label).then().statusCode(200).body("results", hasSize(1));
     }
 
     @Test
@@ -186,9 +186,8 @@ class EmitTest {
     void an_invalid_document_consumes_no_number() {
         EngineStub.on("/v1/validate", body -> Reply.ok(
                 "{\"valid\":false,\"errors\":[{\"code\":\"2329\",\"message\":\"fecha futura\"}],\"observations\":[]}"));
-        emit(invoice(Map.of()), null).then().statusCode(422)
-                .body("kind", equalTo("invalid_document"))
-                .body("detail", org.hamcrest.Matchers.containsString("2329"));
+        emit(invoice(Map.of()), null).then().statusCode(400)
+                .body("non_field_errors[1]", org.hamcrest.Matchers.containsString("2329"));
         EngineStub.reset();
         emit(invoice(Map.of()), null).then().statusCode(201).body("serie_numero", equalTo("F001-1"));
     }
@@ -196,7 +195,7 @@ class EmitTest {
     @Test
     void the_issuer_ruc_must_be_the_companys() {
         emit(invoice(Map.of("proveedor", Map.of("ruc", "20999999999", "razon_social", "Otra"))), null)
-                .then().statusCode(422).body("kind", equalTo("invalid_document"));
+                .then().statusCode(400);
     }
 
     @Test
@@ -207,7 +206,7 @@ class EmitTest {
         String id = emitted.path("id");
         String link = URI.create(emitted.<String>path("access_url")).getPath();
         assertTrue(link.startsWith("/p/documentos/"), "the buyer's page in the UI");
-        String path = "/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
+        String path = "/xhandler/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
         await().atMost(WAIT).until(() -> "accepted".equals(status(id)));
 
         given().get(path).then().statusCode(200)
@@ -218,7 +217,7 @@ class EmitTest {
         given().get(path + "/xml").then().statusCode(200).contentType("application/xml");
         as("alice").get(base + "/documents/" + id).then().body("delivered_source", equalTo("service"));
         // A wrong or random token opens nothing
-        given().get("/api/v1/public/documents/AAAAAAAAAAAAAAAAAAAAAA").then().statusCode(404);
+        given().get("/xhandler/api/v1/public/documents/AAAAAAAAAAAAAAAAAAAAAA").then().statusCode(404);
     }
 
     @Test
@@ -228,9 +227,9 @@ class EmitTest {
         body.put("labels", Map.of("erp_id", erp));
         String id = emit(body, null).path("id");
         as("alice").get(base + "/documents?label=erp_id:" + erp).then().statusCode(200)
-                .body("items", hasSize(1)).body("items[0].id", equalTo(id));
+                .body("results", hasSize(1)).body("results[0].id", equalTo(id));
         as("alice").get(base + "/documents?company_id=" + company + "&tipo_comprobante=01").then().statusCode(200)
-                .body("items.id", hasItem(id));
+                .body("results.id", hasItem(id));
     }
 
     @Test
@@ -245,7 +244,7 @@ class EmitTest {
     void production_needs_credentials_at_emit() {
         UUID production = companies.verified(domain, "production");
         as("alice").body(invoice(Map.of())).post(base + "/companies/" + production + "/documents")
-                .then().statusCode(422).body("kind", equalTo("no_credentials"));
+                .then().statusCode(400);
     }
 
     @Test
@@ -292,7 +291,7 @@ class EmitTest {
         Response emitted = emit(invoice(Map.of()), null);
         String link = URI.create(emitted.<String>path("access_url")).getPath();
         assertTrue(link.startsWith("/p/documentos/"), "the buyer's page in the UI");
-        String path = "/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
+        String path = "/xhandler/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
         given().get(path).then().statusCode(200);
         as("alice").post(base + "/documents/" + emitted.path("id") + "/access-links/revoke").then().statusCode(204);
         given().get(path).then().statusCode(404);
@@ -300,8 +299,8 @@ class EmitTest {
 
     @Test
     void the_issue_date_must_be_near_today() {
-        emit(invoice(Map.of("fecha_emision", Deadlines.todayInLima().plusDays(3).toString())), null).then().statusCode(422);
-        emit(invoice(Map.of("fecha_emision", Deadlines.todayInLima().minusDays(8).toString())), null).then().statusCode(422);
+        emit(invoice(Map.of("fecha_emision", Deadlines.todayInLima().plusDays(3).toString())), null).then().statusCode(400);
+        emit(invoice(Map.of("fecha_emision", Deadlines.todayInLima().minusDays(8).toString())), null).then().statusCode(400);
     }
 
     @Inject

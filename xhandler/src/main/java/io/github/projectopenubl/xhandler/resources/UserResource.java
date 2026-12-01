@@ -32,7 +32,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Users mirrored from Keycloak and their role assignments (pulpcore's users and user roles,
  * DESIGN.md §6). Keycloak owns identities: there is no create or delete here.
  */
-@Path("/api/v1/users")
+@Path("/{domain}/api/v1/users")
 public class UserResource {
 
     private final UserManager users;
@@ -58,7 +58,7 @@ public class UserResource {
         iam.require(Permission.VIEW_USER);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(users.list(username, email, active, from, size), size, from);
+        return PageRepresentation.of(users.list(username, email, active, from, size), users.count(username, email, active), size, from);
     }
 
     @Operation(operationId = "getUser", summary = "Un usuario con sus grupos (permiso xhandler.view_user)")
@@ -93,7 +93,8 @@ public class UserResource {
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(assignments.list(Principal.USER, userId, role, domain, from, size), size, from);
+        return PageRepresentation.of(assignments.list(Principal.USER, userId, role, domain, from, size),
+                assignments.count(Principal.USER, userId, role, domain), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Rol asignado.",
@@ -102,7 +103,7 @@ public class UserResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "El usuario ya tiene el rol ahí (role_assigned).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Rol desconocido (unknown_role).",
+    @APIResponse(responseCode = "400", description = "Rol desconocido (unknown_role).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "addUserRole",
             summary = "Asigna un rol a un usuario, en un dominio o global (xhandler.manage_roles_user, o xhandler.manage_roles_domain en el dominio)")

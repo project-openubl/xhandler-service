@@ -35,6 +35,8 @@ public interface JobProvider {
     /** Newest first; {@code state} and {@code name} are optional filters. */
     List<JobModel> getJobs(String state, String name, int offset, int limit);
 
+    long countJobs(String state, String name);
+
     /** Asks a job to stop (one conditional update); returns its new state, or null. */
     String cancelDomainJob(UUID jobId);
 

@@ -84,6 +84,16 @@ public class JpaUserProvider implements UserProvider {
     }
 
     @Override
+    public long countUsers(String username, String email, Boolean active) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.app_user u"
+                        + " WHERE (CAST(:u AS text) IS NULL OR u.username ILIKE '%' || CAST(:u AS text) || '%')"
+                        + " AND (CAST(:e AS text) IS NULL OR lower(u.email) = lower(CAST(:e AS text)))"
+                        + " AND (CAST(:a AS boolean) IS NULL OR u.is_active = CAST(:a AS boolean))")
+                .setParameter("u", blankToNull(username)).setParameter("e", blankToNull(email)).setParameter("a", active)
+                .getSingleResult()).longValue();
+    }
+
+    @Override
     public void setActive(UUID id, boolean active) {
         em.createNativeStatement("UPDATE xhandler.app_user SET is_active = :a WHERE id = :id")
                 .setParameter("a", active).setParameter("id", id).execute();

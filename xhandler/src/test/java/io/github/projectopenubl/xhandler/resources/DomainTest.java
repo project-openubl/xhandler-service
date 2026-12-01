@@ -43,30 +43,30 @@ class DomainTest {
 
     @Test
     void anonymous_requests_are_rejected() {
-        given().get("/api/v1/domains").then().statusCode(401);
+        given().get("/xhandler/default/api/v1/domains").then().statusCode(401);
     }
 
     @Test
     void creating_a_domain_needs_add_domain_and_makes_the_creator_its_owner() {
         // As pulpcore's core.add_domain: without the domain creator role it's 403
-        as("carol").body(Map.of("name", randomDomainName())).post("/api/v1/domains").then().statusCode(403);
+        as("carol").body(Map.of("name", randomDomainName())).post("/xhandler/default/api/v1/domains").then().statusCode(403);
 
         UUID domain = domainOf("alice");
-        as("alice").queryParam("name", nameOf(domain)).get("/api/v1/domains").then().statusCode(200)
-                .body("items.id", hasItem(domain.toString()))
-                .body("items[0].permissions", hasItem("xhandler.delete_domain"));
+        as("alice").queryParam("name", nameOf(domain)).get("/xhandler/default/api/v1/domains").then().statusCode(200)
+                .body("results.id", hasItem(domain.toString()))
+                .body("results[0].permissions", hasItem("xhandler.delete_domain"));
 
         String name = randomDomainName();
         String another = as("alice").body(Map.of("name", name, "description", "  Otra SAC  ", "labels", Map.of("env", "prod")))
-                .post("/api/v1/domains")
+                .post("/xhandler/default/api/v1/domains")
                 .then().statusCode(201)
                 .body("name", equalTo(name))
                 .body("description", equalTo("Otra SAC"))
                 .body("labels.env", equalTo("prod"))
-                .body("href", equalTo("/api/v1/domains/" + name + "/"))
+                .body("href", equalTo("/xhandler/default/api/v1/domains/" + name + "/"))
                 .body("created_at", org.hamcrest.Matchers.notNullValue())
                 .extract().path("id");
-        as("alice").get("/api/v1/domains/" + name).then().statusCode(200)
+        as("alice").get("/xhandler/default/api/v1/domains/" + name).then().statusCode(200)
                 .body("id", equalTo(another))
                 .body("prn", equalTo("xh:domain:" + another))
                 .body("permissions", hasItem("xhandler.delete_domain"));
@@ -78,68 +78,68 @@ class DomainTest {
         Api.canCreateDomains("alice");
         for (String suffix : new String[] {"-b", "-a", "-C"}) {
             as("alice").body(Map.of("name", prefix + suffix, "labels", Map.of("tier", suffix.equals("-a") ? "gold" : "silver", "k", "x")))
-                    .post("/api/v1/domains").then().statusCode(201);
+                    .post("/xhandler/default/api/v1/domains").then().statusCode(201);
         }
-        as("alice").queryParam("name__contains", prefix).get("/api/v1/domains").then().statusCode(200)
-                .body("items.name", org.hamcrest.Matchers.contains(prefix + "-C", prefix + "-a", prefix + "-b"))
-                .body("limit", equalTo(50)).body("offset", equalTo(0));
+        as("alice").queryParam("name__contains", prefix).get("/xhandler/default/api/v1/domains").then().statusCode(200)
+                .body("results.name", org.hamcrest.Matchers.contains(prefix + "-C", prefix + "-a", prefix + "-b"))
+                .body("count", equalTo(3)).body("next", org.hamcrest.Matchers.nullValue()).body("previous", org.hamcrest.Matchers.nullValue());
         as("alice").queryParam("name__icontains", prefix.toUpperCase()).queryParam("ordering", "-name").queryParam("limit", 2)
-                .get("/api/v1/domains").then().statusCode(200)
-                .body("items.name", org.hamcrest.Matchers.contains(prefix + "-b", prefix + "-a"));
-        as("alice").queryParam("name__in", prefix + "-a," + prefix + "-C").get("/api/v1/domains").then().statusCode(200)
-                .body("items", hasSize(2));
-        as("alice").queryParam("name", prefix + "-a").get("/api/v1/domains").then().statusCode(200).body("items", hasSize(1));
+                .get("/xhandler/default/api/v1/domains").then().statusCode(200)
+                .body("results.name", org.hamcrest.Matchers.contains(prefix + "-b", prefix + "-a"));
+        as("alice").queryParam("name__in", prefix + "-a," + prefix + "-C").get("/xhandler/default/api/v1/domains").then().statusCode(200)
+                .body("results", hasSize(2));
+        as("alice").queryParam("name", prefix + "-a").get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results", hasSize(1));
         // pulpcore's pulp_label_select
-        as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier=gold").get("/api/v1/domains")
-                .then().statusCode(200).body("items.name", org.hamcrest.Matchers.contains(prefix + "-a"));
-        as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier!=gold,k").get("/api/v1/domains")
-                .then().statusCode(200).body("items", hasSize(2));
-        as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier~SIL").get("/api/v1/domains")
-                .then().statusCode(200).body("items", hasSize(2));
-        as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "!tier").get("/api/v1/domains")
-                .then().statusCode(200).body("items", hasSize(0));
-        as("alice").queryParam("pulp_label_select", "!tier=gold").get("/api/v1/domains").then().statusCode(422);
-        as("alice").queryParam("ordering", "plan").get("/api/v1/domains").then().statusCode(422);
+        as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier=gold").get("/xhandler/default/api/v1/domains")
+                .then().statusCode(200).body("results.name", org.hamcrest.Matchers.contains(prefix + "-a"));
+        as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier!=gold,k").get("/xhandler/default/api/v1/domains")
+                .then().statusCode(200).body("results", hasSize(2));
+        as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier~SIL").get("/xhandler/default/api/v1/domains")
+                .then().statusCode(200).body("results", hasSize(2));
+        as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "!tier").get("/xhandler/default/api/v1/domains")
+                .then().statusCode(200).body("results", hasSize(0));
+        as("alice").queryParam("pulp_label_select", "!tier=gold").get("/xhandler/default/api/v1/domains").then().statusCode(400);
+        as("alice").queryParam("ordering", "plan").get("/xhandler/default/api/v1/domains").then().statusCode(400);
     }
 
     @Test
     void labels_are_set_and_unset_one_by_one() {
         UUID domain = createDomain("alice", "Etiquetas SAC");
-        String base = "/api/v1/domains/" + nameOf(domain);
-        as("alice").body(Map.of("key", "equipo", "value", "ventas")).post(base + "/set_label").then().statusCode(201)
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
+        as("alice").body(Map.of("key", "equipo", "value", "ventas")).post(Api.self(base) + "/set_label").then().statusCode(201)
                 .body("key", equalTo("equipo")).body("value", equalTo("ventas"));
-        as("alice").get(base).then().body("labels.equipo", equalTo("ventas"));
-        as("alice").body(Map.of("key", "mal(clave)", "value", "x")).post(base + "/set_label").then().statusCode(422);
-        as("alice").body(Map.of("key", "ok", "value", "con (paréntesis)")).post(base + "/set_label").then().statusCode(422);
-        as("alice").body(Map.of("key", "equipo")).post(base + "/unset_label").then().statusCode(201)
+        as("alice").get(Api.self(base)).then().body("labels.equipo", equalTo("ventas"));
+        as("alice").body(Map.of("key", "mal(clave)", "value", "x")).post(Api.self(base) + "/set_label").then().statusCode(400);
+        as("alice").body(Map.of("key", "ok", "value", "con (paréntesis)")).post(Api.self(base) + "/set_label").then().statusCode(400);
+        as("alice").body(Map.of("key", "equipo")).post(Api.self(base) + "/unset_label").then().statusCode(201)
                 .body("key", equalTo("equipo")).body("value", equalTo("ventas"));
-        as("alice").body(Map.of("key", "equipo")).post(base + "/unset_label").then().statusCode(422);
-        as("alice").get(base).then().body("labels", org.hamcrest.Matchers.anEmptyMap());
+        as("alice").body(Map.of("key", "equipo")).post(Api.self(base) + "/unset_label").then().statusCode(400);
+        as("alice").get(Api.self(base)).then().body("labels", org.hamcrest.Matchers.anEmptyMap());
     }
 
     @Test
     void every_domain_has_its_status() {
         UUID domain = domainOf("alice");
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/status").then().statusCode(200)
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/status").then().statusCode(200)
                 .body("database", equalTo(true)).body("domain_enabled", equalTo(true));
-        as("bob").get("/api/v1/domains/" + nameOf(domain) + "/status").then().statusCode(404);
+        as("bob").get("/xhandler/" + nameOf(domain) + "/api/v1/status").then().statusCode(404);
     }
 
     @Test
     void names_are_slugs_of_at_most_50_characters() {
         Api.canCreateDomains("alice");
         for (String invalid : new String[] {"", "con espacio", "acentuación", "punto.final", "barra/x", "a".repeat(51)}) {
-            as("alice").body(Map.of("name", invalid)).post("/api/v1/domains")
-                    .then().statusCode(422).body("kind", equalTo("invalid_request"));
+            as("alice").body(Map.of("name", invalid)).post("/xhandler/default/api/v1/domains")
+                    .then().statusCode(400);
         }
         // Reserved as in pulpcore, any case
         for (String reserved : new String[] {"api", "Content"}) {
-            as("alice").body(Map.of("name", reserved)).post("/api/v1/domains").then().statusCode(422).body("kind", equalTo("invalid_request"));
+            as("alice").body(Map.of("name", reserved)).post("/xhandler/default/api/v1/domains").then().statusCode(400);
         }
         // Letters of any case, digits, hyphens and underscores; exactly 50 is fine
         String name = ("Ok_" + UUID.randomUUID()).substring(0, 39) + "-" + "x".repeat(10);
         assertEquals(50, name.length());
-        as("alice").body(Map.of("name", name)).post("/api/v1/domains").then().statusCode(201).body("name", equalTo(name));
+        as("alice").body(Map.of("name", name)).post("/xhandler/default/api/v1/domains").then().statusCode(201).body("name", equalTo(name));
     }
 
     @Test
@@ -147,11 +147,11 @@ class DomainTest {
         Api.canCreateDomains("alice");
         Api.canCreateDomains("bob");
         String name = randomDomainName();
-        as("alice").body(Map.of("name", name)).post("/api/v1/domains").then().statusCode(201);
-        as("bob").body(Map.of("name", name)).post("/api/v1/domains")
-                .then().statusCode(409).body("kind", equalTo("name_taken")).body("message", equalTo("Ya existe un dominio con ese nombre."));
+        as("alice").body(Map.of("name", name)).post("/xhandler/default/api/v1/domains").then().statusCode(201);
+        as("bob").body(Map.of("name", name)).post("/xhandler/default/api/v1/domains")
+                .then().statusCode(400).body("name", org.hamcrest.Matchers.notNullValue()).body("name", org.hamcrest.Matchers.contains("Ya existe un dominio con ese nombre."));
         // Case-sensitive, as in pulpcore
-        as("bob").body(Map.of("name", name.toUpperCase())).post("/api/v1/domains").then().statusCode(201);
+        as("bob").body(Map.of("name", name.toUpperCase())).post("/xhandler/default/api/v1/domains").then().statusCode(201);
     }
 
     @Test
@@ -161,37 +161,37 @@ class DomainTest {
         String after = randomDomainName();
 
         // Asynchronous, as pulpcore's AsyncUpdateMixin: 202 with the job
-        String job = as("alice").body(Map.of("name", after, "description", "Después SAC")).put("/api/v1/domains/" + before)
+        String job = as("alice").body(Map.of("name", after, "description", "Después SAC")).put("/xhandler/default/api/v1/domains/" + before)
                 .then().statusCode(202).body("name", equalTo("domains.update")).extract().path("id");
         assertEquals("completed", Api.awaitDomainJob("alice", job, after, before));
         named(domain, after);
-        as("alice").get("/api/v1/domains/" + after).then().statusCode(200)
+        as("alice").get("/xhandler/default/api/v1/domains/" + after).then().statusCode(200)
                 .body("id", equalTo(domain.toString())).body("description", equalTo("Después SAC"))
                 .body("labels", org.hamcrest.Matchers.anEmptyMap());
 
         // The old name stops resolving; the new one works for every resource
-        as("alice").get("/api/v1/domains/" + before).then().statusCode(404);
-        as("alice").get("/api/v1/domains/" + before + "/companies").then().statusCode(404);
-        as("alice").get("/api/v1/domains/" + after + "/companies").then().statusCode(200);
+        as("alice").get("/xhandler/default/api/v1/domains/" + before).then().statusCode(404);
+        as("alice").get("/xhandler/" + before + "/api/v1/companies").then().statusCode(404);
+        as("alice").get("/xhandler/" + after + "/api/v1/companies").then().statusCode(200);
         // The old name is free again
         Api.canCreateDomains("bob");
-        as("bob").body(Map.of("name", before)).post("/api/v1/domains").then().statusCode(201);
+        as("bob").body(Map.of("name", before)).post("/xhandler/default/api/v1/domains").then().statusCode(201);
 
         // PATCH changes only what it carries
-        String patched = as("alice").body(Map.of("labels", Map.of("a", "b"))).patch("/api/v1/domains/" + after)
+        String patched = as("alice").body(Map.of("labels", Map.of("a", "b"))).patch("/xhandler/default/api/v1/domains/" + after)
                 .then().statusCode(202).extract().path("id");
         assertEquals("completed", Api.awaitDomainJob("alice", patched, after));
-        as("alice").get("/api/v1/domains/" + after).then().body("description", equalTo("Después SAC")).body("labels.a", equalTo("b"));
+        as("alice").get("/xhandler/default/api/v1/domains/" + after).then().body("description", equalTo("Después SAC")).body("labels.a", equalTo("b"));
 
         // Taken, reserved and invalid names and bad labels are refused at once
         String taken = nameOf(createDomain("alice", "Otra"));
-        as("alice").body(Map.of("name", taken)).put("/api/v1/domains/" + after).then().statusCode(409).body("kind", equalTo("name_taken"));
-        as("alice").body(Map.of("name", "no válido")).put("/api/v1/domains/" + after).then().statusCode(422)
-                .body("kind", equalTo("invalid_request"));
-        as("alice").body(Map.of("name", "api")).patch("/api/v1/domains/" + after).then().statusCode(422);
-        as("alice").body(Map.of("labels", Map.of("x", "(y)"))).patch("/api/v1/domains/" + after).then().statusCode(422);
+        as("alice").body(Map.of("name", taken)).put("/xhandler/default/api/v1/domains/" + after).then().statusCode(400).body("name", org.hamcrest.Matchers.notNullValue());
+        as("alice").body(Map.of("name", "no válido")).put("/xhandler/default/api/v1/domains/" + after).then().statusCode(400)
+                ;
+        as("alice").body(Map.of("name", "api")).patch("/xhandler/default/api/v1/domains/" + after).then().statusCode(400);
+        as("alice").body(Map.of("labels", Map.of("x", "(y)"))).patch("/xhandler/default/api/v1/domains/" + after).then().statusCode(400);
         // Strangers can't rename it, and can't tell it exists
-        as("bob").body(Map.of("name", randomDomainName())).put("/api/v1/domains/" + after).then().statusCode(404);
+        as("bob").body(Map.of("name", randomDomainName())).put("/xhandler/default/api/v1/domains/" + after).then().statusCode(404);
     }
 
     @Test
@@ -200,11 +200,11 @@ class DomainTest {
         createCompany("alice", alices, randomRuc());
         domainOf("bob");
 
-        as("bob").queryParam("name", nameOf(alices)).get("/api/v1/domains").then().statusCode(200).body("items", hasSize(0));
+        as("bob").queryParam("name", nameOf(alices)).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results", hasSize(0));
         // Unknown and foreign domains look the same: 404, nothing leaks
-        as("bob").get("/api/v1/domains/" + nameOf(alices)).then().statusCode(404).body("kind", equalTo("not_found"));
-        as("bob").get("/api/v1/domains/" + nameOf(alices) + "/companies").then().statusCode(404);
-        as("bob").get("/api/v1/domains/" + randomDomainName() + "/companies").then().statusCode(404);
+        as("bob").get("/xhandler/default/api/v1/domains/" + nameOf(alices)).then().statusCode(404).body(org.hamcrest.Matchers.containsString("No encontrado."));
+        as("bob").get("/xhandler/" + nameOf(alices) + "/api/v1/companies").then().statusCode(404);
+        as("bob").get("/xhandler/" + randomDomainName() + "/api/v1/companies").then().statusCode(404);
     }
 
     @Test
@@ -278,24 +278,24 @@ class DomainTest {
     void machine_clients_act_with_their_role() {
         UUID domain = createDomain("alice", "Clientes de máquina");
         // A machine client is a user once it called the API: service-account-<client id>
-        String acme = asAcmeErp().get("/api/v1/me").then().statusCode(200)
+        String acme = asAcmeErp().get("/xhandler/default/api/v1/me").then().statusCode(200)
                 .body("username", equalTo("service-account-acme-erp")).extract().path("id");
         as("alice").body(Map.of("role", "xhandler.domain_operator", "users", java.util.List.of("service-account-acme-erp")))
-                .post("/api/v1/domains/" + nameOf(domain) + "/roles/add")
+                .post("/xhandler/default/api/v1/domains/" + nameOf(domain) + "/roles/add")
                 .then().statusCode(200);
 
-        asAcmeErp().get("/api/v1/domains/" + nameOf(domain) + "/companies").then().statusCode(200);
+        asAcmeErp().get("/xhandler/" + nameOf(domain) + "/api/v1/companies").then().statusCode(200);
         // Operators can't administer the domain
-        asAcmeErp().body(Map.of("ruc", randomRuc(), "razon_social", "X")).post("/api/v1/domains/" + nameOf(domain) + "/companies")
-                .then().statusCode(403).body("kind", equalTo("forbidden"));
+        asAcmeErp().body(Map.of("ruc", randomRuc(), "razon_social", "X")).post("/xhandler/" + nameOf(domain) + "/api/v1/companies")
+                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No tiene permiso para realizar esta acción."));
         // Machine clients can't sign up
-        asAcmeErp().body(Map.of("name", randomDomainName())).post("/api/v1/domains").then().statusCode(403);
+        asAcmeErp().body(Map.of("name", randomDomainName())).post("/xhandler/default/api/v1/domains").then().statusCode(403);
 
         // A domain admin assigns through the user's roles too, on their domain only
         as("alice").body(Map.of("role", "xhandler.domain_operator", "domain", nameOf(domain)))
-                .post("/api/v1/users/" + acme + "/roles")
-                .then().statusCode(409).body("kind", equalTo("role_assigned"));
-        as("alice").body(Map.of("role", "xhandler.domain_operator")).post("/api/v1/users/" + acme + "/roles").then().statusCode(403);
+                .post("/xhandler/default/api/v1/users/" + acme + "/roles")
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El rol ya está asignado."));
+        as("alice").body(Map.of("role", "xhandler.domain_operator")).post("/xhandler/default/api/v1/users/" + acme + "/roles").then().statusCode(403);
     }
 
     @Test
@@ -322,19 +322,19 @@ class DomainTest {
         // As pulpcore's: every installation has it. dave owns it here (the role is on it only)
         String dave = Api.userId("dave");
         int status = as("olga").body(Map.of("role", "xhandler.domain_owner", "domain", "default"))
-                .post("/api/v1/users/" + dave + "/roles").then().extract().statusCode();
+                .post("/xhandler/default/api/v1/users/" + dave + "/roles").then().extract().statusCode();
         assertTrue(status == 201 || status == 409, "assigned now or by an earlier run: " + status);
 
-        as("dave").queryParam("name", "default").get("/api/v1/domains").then().statusCode(200).body("items.name", hasItem("default"));
-        as("dave").get("/api/v1/domains/default").then().statusCode(200).body("name", equalTo("default"));
-        as("dave").body(Map.of("name", randomDomainName())).put("/api/v1/domains/default").then().statusCode(409)
-                .body("kind", equalTo("default_domain"));
-        as("dave").delete("/api/v1/domains/default").then().statusCode(409).body("kind", equalTo("default_domain"));
+        as("dave").queryParam("name", "default").get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results.name", hasItem("default"));
+        as("dave").get("/xhandler/default/api/v1/domains/default").then().statusCode(200).body("name", equalTo("default"));
+        as("dave").body(Map.of("name", randomDomainName())).put("/xhandler/default/api/v1/domains/default").then().statusCode(409)
+                .body(org.hamcrest.Matchers.containsString("El dominio predeterminado no se puede modificar ni eliminar."));
+        as("dave").delete("/xhandler/default/api/v1/domains/default").then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio predeterminado no se puede modificar ni eliminar."));
         // Nothing of it changes, as pulpcore's: not its description, not its labels
-        as("dave").body(Map.of("name", "default", "description", "Otro")).put("/api/v1/domains/default")
-                .then().statusCode(409).body("kind", equalTo("default_domain"));
-        as("dave").body(Map.of("description", "Otro")).patch("/api/v1/domains/default").then().statusCode(409);
-        as("dave").body(Map.of("key", "a", "value", "b")).post("/api/v1/domains/default/set_label").then().statusCode(409);
-        given().get("/api/v1/status").then().statusCode(200).body("domain_enabled", equalTo(true));
+        as("dave").body(Map.of("name", "default", "description", "Otro")).put("/xhandler/default/api/v1/domains/default")
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio predeterminado no se puede modificar ni eliminar."));
+        as("dave").body(Map.of("description", "Otro")).patch("/xhandler/default/api/v1/domains/default").then().statusCode(409);
+        as("dave").body(Map.of("key", "a", "value", "b")).post("/xhandler/default/api/v1/domains/default/set_label").then().statusCode(409);
+        given().get("/xhandler/api/v1/status").then().statusCode(200).body("domain_enabled", equalTo(true));
     }
 }

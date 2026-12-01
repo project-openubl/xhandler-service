@@ -68,6 +68,8 @@ public interface DocumentProvider {
 
     List<DocumentModel> searchDocuments(DocumentSearch search, int offset, int limit);
 
+    long countDocuments(DocumentSearch search);
+
     /** A row of a cross-domain SECURITY DEFINER listing: the domain and the row's id. */
     record DomainRow(UUID domainId, UUID id) {}
 

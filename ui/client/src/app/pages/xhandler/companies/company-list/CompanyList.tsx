@@ -29,11 +29,7 @@ import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useCompaniesListQuery } from "@app/queries/xhandler/companies";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import {
-  estimateItemCount,
-  PAGINATION_LIST_STATE,
-  toPageParams,
-} from "@app/utils/listState";
+import { PAGINATION_LIST_STATE, toPageParams } from "@app/utils/listState";
 
 /** A domain's companies (RUCs), the level below the domain (ADR 0002). */
 export const CompanyList: React.FC = () => {
@@ -48,7 +44,7 @@ export const CompanyList: React.FC = () => {
   const { data, isLoading, error } = useCompaniesListQuery({
     params: toPageParams(pagination),
   });
-  const companies = data?.items ?? [];
+  const companies = data?.results ?? [];
 
   const columns: DataViewTh[] = [
     { cell: "RUC", props: { width: 15 } },
@@ -103,8 +99,7 @@ export const CompanyList: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: companies.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

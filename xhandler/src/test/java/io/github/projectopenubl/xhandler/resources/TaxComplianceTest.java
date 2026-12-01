@@ -58,7 +58,7 @@ class TaxComplianceTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        base = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
         ruc = as("alice").get(base).then().extract().path("ruc");
         period = Deadlines.todayInLima().format(DateTimeFormatter.ofPattern("yyyyMM"));
     }
@@ -72,7 +72,7 @@ class TaxComplianceTest {
         String id = as("alice").body(Map.of("document", Map.of("kind", "Invoice", "spec", spec))).post(base + "/documents").then()
                 .statusCode(201).extract().path("id");
         await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(
-                as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + id).then().extract().path("status")));
+                as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/documents/" + id).then().extract().path("status")));
         return id;
     }
 
@@ -81,7 +81,7 @@ class TaxComplianceTest {
     }
 
     String serieNumero(String documentId) {
-        return as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + documentId).then().extract().path("serie_numero");
+        return as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/documents/" + documentId).then().extract().path("serie_numero");
     }
 
     Map<String, Object> report(String register, String format) {
@@ -121,10 +121,12 @@ class TaxComplianceTest {
 
         // Listed a page at a time, the most recent first
         List<String> first = as("alice").get(base + "/reports?limit=2").then().statusCode(200)
-                .body("items.size()", equalTo(2)).body("limit", equalTo(2)).body("offset", equalTo(0))
-                .body("items[0].register", equalTo("purchases")).extract().path("items.id");
+                .body("results.size()", equalTo(2)).body("previous", org.hamcrest.Matchers.nullValue())
+                .body("next", org.hamcrest.Matchers.endsWith("reports?limit=2&offset=2"))
+                .body("results[0].register", equalTo("purchases")).extract().path("results.id");
         List<String> second = as("alice").get(base + "/reports?limit=2&offset=2").then().statusCode(200)
-                .body("items.size()", equalTo(2)).body("offset", equalTo(2)).extract().path("items.id");
+                .body("results.size()", equalTo(2)).body("previous", org.hamcrest.Matchers.endsWith("reports?limit=2"))
+                .extract().path("results.id");
         assertTrue(java.util.Collections.disjoint(first, second), first + " " + second);
     }
 
@@ -167,15 +169,15 @@ class TaxComplianceTest {
 
         // The stored rows don't match SUNAT's proposal: submitting them needs an explicit acknowledgement
         as("alice").contentType("application/json").body(Map.of()).post(sireBase + "/replace").then().statusCode(409)
-                .body("kind", equalTo("sire_differences"));
+                .body(org.hamcrest.Matchers.containsString("La propuesta de SUNAT no coincide con los comprobantes registrados. Revise la conciliación y confirme las diferencias."));
         // The answer to the replacement is lost: unknown, and nothing is resent without confirmation
         EngineStub.on("/v1/sire/replace", body -> EngineStub.Reply.ok("{\"state\":\"unknown\",\"ticket\":null,\"description\":\"timeout\"}"));
         as("alice").body(Map.of("acknowledge_differences", true)).post(sireBase + "/replace").then().statusCode(202)
                 .body("status", equalTo("submitting"));
         await().atMost(Duration.ofSeconds(20)).until(() -> "unknown".equals(as("alice").get(sireBase).then().extract().path("status")));
         as("alice").body(Map.of("acknowledge_differences", true)).post(sireBase + "/replace").then().statusCode(409)
-                .body("kind", equalTo("sire_unknown"));
-        as("alice").post(sireBase + "/proposal").then().statusCode(409).body("kind", equalTo("sire_unknown"));
+                .body(org.hamcrest.Matchers.containsString("No sabemos si SUNAT recibió el último reemplazo."));
+        as("alice").post(sireBase + "/proposal").then().statusCode(409).body(org.hamcrest.Matchers.containsString("No sabemos si SUNAT recibió el último reemplazo."));
 
         // Checked in SOL that SUNAT didn't get it: an admin sends it again and SUNAT accepts it
         EngineStub.on("/v1/sire/replace", body -> EngineStub.Reply.ok("{\"state\":\"ok\",\"ticket\":\"REPLACE-1\",\"description\":null}"));
@@ -186,7 +188,7 @@ class TaxComplianceTest {
         assertTrue(replacement.contains("\"book\":\"rvie\"") && replacement.contains("\"period\":\"" + period + "\""), replacement);
         sire.poll(domain, UUID.fromString(id));
         as("alice").get(sireBase).then().body("status", equalTo("accepted")).body("replacement_file", equalTo(true));
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/notifications").then().body("items.kind", hasItem("sire.accepted"));
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("results.kind", hasItem("sire.accepted"));
     }
 
     @Test
@@ -195,7 +197,7 @@ class TaxComplianceTest {
         String credit = emit(Map.of("cliente", cliente(), "detalles", List.of(),
                 "forma_pago", Map.of("cuotas", List.of(Map.of("importe", 1180, "fecha_pago", Deadlines.todayInLima().plusDays(30).toString())))));
         String cash = emit(Map.of("cliente", cliente(), "detalles", List.of(), "fecha_emision", today));
-        String docs = "/api/v1/domains/" + nameOf(domain) + "/documents/";
+        String docs = "/xhandler/" + nameOf(domain) + "/api/v1/documents/";
         as("alice").get(docs + credit + "/conformity").then().statusCode(200).body("state", equalTo("pending"));
         as("alice").get(docs + cash + "/conformity").then().statusCode(404);
 
@@ -216,14 +218,14 @@ class TaxComplianceTest {
         conformity.check(domain, conformityId);
         as("alice").get(docs + credit + "/conformity").then().body("state", equalTo("objected"))
                 .body("suggested_credit_note.kind", equalTo("CreditNote")).body("suggested_credit_note.spec.tipo_nota", equalTo("13"));
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/notifications").then().body("items.kind", hasItem("conformity.objected"));
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("results.kind", hasItem("conformity.objected"));
         String export = as("alice").get(base + "/conformity/export?state=objected").then().statusCode(200).extract().asString();
         assertTrue(export.contains(serieNumero(credit)) && export.contains("objected"), export);
-        as("alice").get(base + "/conformity?state=bad").then().statusCode(422);
+        as("alice").get(base + "/conformity?state=bad").then().statusCode(400);
         as("alice").get(base + "/conformity?state=objected").then().statusCode(200)
-                .body("items.serie_numero", hasItem(serieNumero(credit))).body("limit", equalTo(50));
-        as("alice").get(base + "/conformity?limit=1").then().statusCode(200).body("items.size()", equalTo(1)).body("limit", equalTo(1));
-        as("alice").get(base + "/conformity?state=pending&limit=1&offset=1000").then().statusCode(200).body("items.size()", equalTo(0))
-                .body("offset", equalTo(1000));
+                .body("results.serie_numero", hasItem(serieNumero(credit))).body("count", org.hamcrest.Matchers.greaterThan(0));
+        as("alice").get(base + "/conformity?limit=1").then().statusCode(200).body("results.size()", equalTo(1));
+        as("alice").get(base + "/conformity?state=pending&limit=1&offset=1000").then().statusCode(200).body("results.size()", equalTo(0))
+                .body("next", org.hamcrest.Matchers.nullValue());
     }
 }

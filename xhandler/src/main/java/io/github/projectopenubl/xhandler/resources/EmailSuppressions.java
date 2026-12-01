@@ -24,7 +24,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Addresses a domain no longer emails (DESIGN.md §26.5): hard bounces and complaints, recorded by
  * the platform's bounce processing; the domain sees them and may remove one after fixing it.
  */
-@Path("/api/v1/domains/{domain}/email-suppressions")
+@Path("/{domain}/api/v1/email-suppressions")
 public class EmailSuppressions {
 
 

@@ -3,11 +3,11 @@ package io.github.projectopenubl.xhandler.xml;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
-import io.github.projectopenubl.xhandler.representations.idm.ErrorRepresentation;
+import io.github.projectopenubl.xhandler.resources.exceptions.DrfErrors;
 import org.jboss.logging.Logger;
 
 /**
- * Engine errors as API responses. Problems with the document or certificate are the client's (422,
+ * Engine errors as API responses. Problems with the document or certificate are the client's (400,
  * with the engine's detail); anything else is ours (502, logged, no internal detail). Messages for
  * API clients are in Spanish (AGENTS.md).
  */
@@ -19,11 +19,11 @@ public class EngineExceptionHandler implements ExceptionMapper<EngineException> 
     @Override
     public Response toResponse(EngineException e) {
         if (e.status() == 422) {
-            return Response.status(422).entity(new ErrorRepresentation(e.kind(), clientMessage(e.kind()), e.getMessage())).build();
+            return Response.status(400).entity(DrfErrors.validation(null, clientMessage(e.kind()), e.getMessage())).build();
         }
         LOG.errorf("engine error (HTTP %d, %s): %s", e.status(), e.kind(), e.getMessage());
         return Response.status(Response.Status.BAD_GATEWAY)
-                .entity(new ErrorRepresentation(e.kind(), "Error interno al procesar el documento. Intente nuevamente.", null))
+                .entity(DrfErrors.detail("Error interno al procesar el documento. Intente nuevamente.", null))
                 .build();
     }
 

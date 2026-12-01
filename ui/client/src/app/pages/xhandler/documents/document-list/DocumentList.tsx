@@ -50,7 +50,7 @@ import {
   TIPO_COMPROBANTE_LABELS,
   tipoComprobanteLabel,
 } from "@app/utils/documentPresentation";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { DocumentUploadModal } from "./components/DocumentUploadModal";
 import { DOCUMENT_LIST_STATE } from "./documentListState";
@@ -108,14 +108,14 @@ export const DocumentList: React.FC = () => {
     options: {
       // Server-derived status: poll while a document on the page waits for SUNAT.
       refetchInterval: (query) =>
-        query.state.data?.items.some((document) =>
+        query.state.data?.results.some((document) =>
           isDocumentSettling(document.status),
         )
           ? DEFAULT_REFETCH_INTERVAL
           : false,
     },
   });
-  const documents = data?.items ?? [];
+  const documents = data?.results ?? [];
 
   const columns: DataViewTh[] = [
     { cell: "Comprobante", props: { width: 15 } },
@@ -197,8 +197,7 @@ export const DocumentList: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: documents.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

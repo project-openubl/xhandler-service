@@ -39,7 +39,7 @@ import {
 } from "@app/queries/xhandler/users";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { USER_LIST_STATE } from "./userListState";
 
@@ -83,7 +83,7 @@ const UserListContent: React.FC = () => {
       email: debouncedCorreo || undefined,
     },
   });
-  const users = data?.items ?? [];
+  const users = data?.results ?? [];
 
   const setActive = useUserActiveMutation({
     onSuccess: (user) =>
@@ -175,8 +175,7 @@ const UserListContent: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: users.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

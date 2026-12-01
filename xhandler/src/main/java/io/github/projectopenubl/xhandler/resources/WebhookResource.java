@@ -47,7 +47,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Webhook subscriptions, delivery logs, redelivery and test events (DESIGN.md §12, §26.2). The
  * signing secret is returned once, at creation.
  */
-@Path("/api/v1/domains/{domain}/webhooks")
+@Path("/{domain}/api/v1/webhooks")
 public class WebhookResource {
 
     private final RepresentationToModel representationToModel;
@@ -186,7 +186,8 @@ public class WebhookResource {
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<WebhookDeliveryModel> page = webhookDeliveryProvider.getWebhookDeliveries(webhookId, status, start, size);
-        return new PageRepresentation<>(page.stream().map(modelToRepresentation::toRepresentation).toList(), size, start);
+        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(),
+                webhookDeliveryProvider.countWebhookDeliveries(webhookId, status), size, start);
     }
 
     @Operation(operationId = "redeliverWebhook")

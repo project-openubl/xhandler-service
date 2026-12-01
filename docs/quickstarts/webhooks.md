@@ -1,7 +1,7 @@
 # Webhooks
 
 ```bash
-curl -X POST https://api.ejemplo.pe/api/v1/domains/$DOMAIN/webhooks -H "Authorization: Bearer $TOKEN" \
+curl -X POST https://api.ejemplo.pe/xhandler/$DOMAIN/api/v1/webhooks -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"url": "https://mi-erp.pe/xhandler", "events": ["document.*"]}'
 ```
 

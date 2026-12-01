@@ -157,6 +157,7 @@ public class DomainStorageManager {
     }
 
     private static ApiException invalid(String message) {
-        return ApiException.invalid("invalid_storage", message, null);
+        // pulpcore puts backend errors under storage_settings
+        return ApiException.field("storage_settings", message);
     }
 }

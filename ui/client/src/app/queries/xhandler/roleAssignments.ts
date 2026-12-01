@@ -16,6 +16,7 @@ import {
   removeUserRole,
   type RoleAssignmentView,
 } from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -67,14 +68,14 @@ export const roleAssignmentsListQueryOptions = ({
       kind === "user"
         ? (
             await listUserRoles({
-              path: { userId: id },
+              path: { domain: DEFAULT_DOMAIN, userId: id },
               query: params,
               throwOnError: true,
             })
           ).data
         : (
             await listGroupRoles({
-              path: { groupId: id },
+              path: { domain: DEFAULT_DOMAIN, groupId: id },
               query: params,
               throwOnError: true,
             })
@@ -141,12 +142,12 @@ export const useRoleAssignmentsAddMutation = (
         request: (role) =>
           kind === "user"
             ? addUserRole({
-                path: { userId: id },
+                path: { domain: DEFAULT_DOMAIN, userId: id },
                 body: { role, domain },
                 throwOnError: true,
               })
             : addGroupRole({
-                path: { groupId: id },
+                path: { domain: DEFAULT_DOMAIN, groupId: id },
                 body: { role, domain },
                 throwOnError: true,
               }),
@@ -186,12 +187,20 @@ export const useRoleAssignmentRemoveMutation = (
     mutationFn: async ({ kind, id, assignment }) => {
       if (kind === "user") {
         await removeUserRole({
-          path: { userId: id, assignmentId: assignment.id },
+          path: {
+            domain: DEFAULT_DOMAIN,
+            userId: id,
+            assignmentId: assignment.id,
+          },
           throwOnError: true,
         });
       } else {
         await removeGroupRole({
-          path: { groupId: id, assignmentId: assignment.id },
+          path: {
+            domain: DEFAULT_DOMAIN,
+            groupId: id,
+            assignmentId: assignment.id,
+          },
           throwOnError: true,
         });
       }

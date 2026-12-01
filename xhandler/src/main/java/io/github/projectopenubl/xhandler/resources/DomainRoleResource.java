@@ -26,7 +26,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Roles on one domain, as pulpcore's {@code RolesMixin} on a domain object: who has which role here,
  * giving and taking roles, and the caller's own permissions (DESIGN.md §6).
  */
-@Path("/api/v1/domains/{domain}")
+@Path("/{domain}/api/v1/domains/{name}")
 public class DomainRoleResource {
 
     private final DomainAccess access;
@@ -41,7 +41,7 @@ public class DomainRoleResource {
     @GET
     @Path("/roles")
     @Transactional
-    public List<DomainRoleRepresentation> listRoles(@PathParam("domain") String domain) {
+    public List<DomainRoleRepresentation> listRoles(@PathParam("name") String domain) {
         return assignments.listDomainRoles(access.enter(domain, Permission.MANAGE_ROLES_DOMAIN));
     }
 
@@ -49,13 +49,13 @@ public class DomainRoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRoleRepresentation.class)))
     @APIResponse(responseCode = "403", description = "Sin permiso, o el rol tiene permisos que usted no tiene en el dominio (permission_escalation).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "addDomainRole", summary = "Da un rol en el dominio a usuarios y grupos (xhandler.manage_roles_domain)")
     @POST
     @Path("/roles/add")
     @Transactional
-    public DomainRoleRepresentation addRole(@PathParam("domain") String domain, @Valid DomainRoleRequestRepresentation request) {
+    public DomainRoleRepresentation addRole(@PathParam("name") String domain, @Valid DomainRoleRequestRepresentation request) {
         return assignments.addDomainRole(access.enter(domain, Permission.MANAGE_ROLES_DOMAIN), request);
     }
 
@@ -65,13 +65,13 @@ public class DomainRoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "Dejaría al dominio sin propietario directo (last_owner).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "removeDomainRole", summary = "Quita un rol en el dominio a usuarios y grupos (xhandler.manage_roles_domain)")
     @POST
     @Path("/roles/remove")
     @Transactional
-    public DomainRoleRepresentation removeRole(@PathParam("domain") String domain, @Valid DomainRoleRequestRepresentation request) {
+    public DomainRoleRepresentation removeRole(@PathParam("name") String domain, @Valid DomainRoleRequestRepresentation request) {
         return assignments.removeDomainRole(access.enter(domain, Permission.MANAGE_ROLES_DOMAIN), request);
     }
 
@@ -79,7 +79,7 @@ public class DomainRoleResource {
     @GET
     @Path("/my_permissions")
     @Transactional
-    public MyPermissionsRepresentation myPermissions(@PathParam("domain") String domain) {
+    public MyPermissionsRepresentation myPermissions(@PathParam("name") String domain) {
         DomainScope scope = access.open(access.idOf(domain));
         return new MyPermissionsRepresentation(scope.permissions().stream().sorted().toList());
     }
@@ -89,7 +89,7 @@ public class DomainRoleResource {
     @GET
     @Path("/principals")
     @Transactional
-    public PrincipalsRepresentation principals(@PathParam("domain") String domain,
+    public PrincipalsRepresentation principals(@PathParam("name") String domain,
             @Parameter(description = "Nombre de usuario, correo o nombre de grupo exactos.") @QueryParam("q") String q) {
         access.enter(domain, Permission.MANAGE_ROLES_DOMAIN);
         return assignments.findPrincipals(q);

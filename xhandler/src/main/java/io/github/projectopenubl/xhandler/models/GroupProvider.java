@@ -19,6 +19,8 @@ public interface GroupProvider {
     /** Groups by name fragment (case-insensitive), by name. */
     List<GroupModel> getGroups(String name, int offset, int limit);
 
+    long countGroups(String name);
+
     /** Creates the group; false if the name is taken. */
     boolean addGroup(UUID id, String name);
 
@@ -28,6 +30,8 @@ public interface GroupProvider {
     void deleteGroup(UUID id);
 
     List<UserModel> getGroupUsers(UUID groupId, int offset, int limit);
+
+    long countGroupUsers(UUID groupId);
 
     /** Adds the user to the group; false if already in it. */
     boolean addGroupUser(UUID groupId, UUID userId);

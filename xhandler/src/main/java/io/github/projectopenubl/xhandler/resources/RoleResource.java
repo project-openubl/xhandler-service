@@ -26,7 +26,7 @@ import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Roles: built-in (locked) and custom permission sets (pulpcore's roles, DESIGN.md §6). */
-@Path("/api/v1/roles")
+@Path("/{domain}/api/v1/roles")
 public class RoleResource {
 
     private final RoleManager roleManager;
@@ -49,15 +49,15 @@ public class RoleResource {
         iam.require(Permission.VIEW_ROLE);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(roles.getRoles(name, locked, from, size).stream().map(RoleManager::toRepresentation).toList(),
-                size, from);
+        return PageRepresentation.of(roles.getRoles(name, locked, from, size).stream().map(RoleManager::toRepresentation).toList(),
+                roles.countRoles(name, locked), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Rol creado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = RoleRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un rol con ese nombre (name_taken).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
+    @APIResponse(responseCode = "400", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createRole", summary = "Crea un rol (permiso xhandler.add_role)")
     @POST
@@ -82,7 +82,7 @@ public class RoleResource {
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "409", description = "Ya existe un rol con ese nombre (name_taken).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "422", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
+    @APIResponse(responseCode = "400", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "updateRole", summary = "Cambia un rol no bloqueado (permiso xhandler.change_role)")
     @PATCH

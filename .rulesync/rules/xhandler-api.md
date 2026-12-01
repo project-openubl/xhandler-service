@@ -1,6 +1,6 @@
 ---
 name: xhandler-api
-description: "Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its { kind, message, detail } errors, Pulp-like jobs, permission gates (the endpoint's xhandler.* permission, per domain or global), and only public endpoints from public pages."
+description: "Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its pulpcore (DRF) error bodies, Pulp-like jobs, permission gates (the endpoint's xhandler.* permission, per domain or global), and only public endpoints from public pages."
 root: false
 targets: ["claudecode", "cursor"]
 globs:
@@ -25,29 +25,34 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 
 ## Shape
 
-- Base path `/api/v1`, called through the generated client (base URL `/api/xhandler`); never a
-  hand-built URL.
+- Paths are pulpcore's: `/xhandler/{domain}/api/v1/…` (the generated client strips `/xhandler`; its
+  base URL is `/api/xhandler`), called through the generated client; never a hand-built URL.
+  Global resources (domains, users, groups, roles, permissions, `me`) also take a `domain`: pass
+  `DEFAULT_DOMAIN`, as pulp-ui-2 does.
 - JSON is **snake_case** in both directions. The spec documents the snake_case names, so the
   generated types match the wire; don't convert names by hand.
-- Domain data lives under `/domains/{domain}/…`, where `{domain}` is the domain's unique name
+- Domain data lives under `/{domain}/api/v1/…`, where `{domain}` is the domain's unique name
   (never its id): the name comes from the URL through `useSelectedDomain()`
   ([queries](queries.md)). A `404` there can mean a foreign domain: show it as "no existe",
   never as "forbidden" ([ADR 0002](../../../docs/adr/0002-navigation-domain-company.md)).
-- Pages answer `{ items, limit, offset }` with no total ([list-reads](list-reads.md)).
+- Pages are pulpcore's: `{ count, next, previous, results }` ([list-reads](list-reads.md)); a query
+  parameter a list doesn't declare is a 400 `{"errors": ["Invalid Filter: 'x'"]}`.
 - Only the documented filters exist (`state`, `name` for jobs; `status`, `serie`, … for
   documents); don't filter client-side what the API can't.
 
 ## Errors
 
-- Every error body is `{ kind, message, detail }` (the generated `ApiError`): turn it into UI text
-  with `getMutationErrorMessage({ error, fallback })`; never parse `error.response.data` ad hoc.
-- Branch on `getApiErrorKind(error)` (`invalid_document`, `wrong_password`, …), never on the
-  Spanish `message`, which can change.
+- Error bodies are pulpcore's (DRF): `{ detail }`, or a 400 with messages per field and
+  `non_field_errors` (the generated `ApiError`). Turn them into UI text with
+  `getMutationErrorMessage({ error, fallback })`; never parse `error.response.data` ad hoc.
+- Put a field's messages on its form field with `getApiFieldErrors(error)` (a taken name is
+  `{ name: [...] }`). There is no error code: tell refusals apart by status, field or by reading
+  the resource again, never by the Spanish message.
 
 ## Writes and jobs
 
 - Type a write by the responses its operation declares: `201` emit, `202` + job link for long
-  operations, `409` guard violations, `422` invalid documents (DESIGN.md §12).
+  operations, `409` guard violations, `400` invalid input and documents (DESIGN.md §12).
 - Creates send an `Idempotency-Key` header (a fresh UUID per user intent, reused on retry of
   the same submission).
 - Jobs are Pulp-like ([ADR 0007](../../../docs/adr/0007-job-reporting.md)): terminal states via
@@ -74,7 +79,7 @@ roles are sets of `xhandler.*` permissions assigned to users and groups, on a do
 
 ## Admin API (platform console)
 
-- The admin API (`/api/admin/v1`, `client/openapi/xhandler-admin.json`) is called only through
+- The admin API (`/xhandler/api/admin/v1`, `client/openapi/xhandler-admin.json`) is called only through
   `@app/client/xhandler-admin`, from `queries/xhandler-admin/` and `pages/platform/`
   ([ADR 0012](../../../docs/adr/0012-platform-console-admin-api.md)). Its operations start with
   `admin`; it has no domain from the URL hook: the domain is an explicit argument.
@@ -85,7 +90,7 @@ roles are sets of `xhandler.*` permissions assigned to users and groups, on a do
 
 ## Public endpoints
 
-- Public pages call only `/api/v1/public/*` and `/api/v1/status`, through
+- Public pages call only `/xhandler/api/v1/public/*` and `/xhandler/api/v1/status`, through
   `xhandlerPublicClient` (no token) ([ADR 0003](../../../docs/adr/0003-public-and-authenticated-routes.md)).
 - A capability token is a credential: never log it or put it in a toast.
 
@@ -96,7 +101,8 @@ Pass/fail rubric for `/eval`. Check changed xhandler queries, hooks and pages.
 - [ ] Calls go through `@app/client/xhandler` with snake_case types; no hand-built URLs.
 - [ ] Domain-scoped calls take the domain from `useSelectedDomain()`; domain 404s read as
       "no existe".
-- [ ] Errors become text via `getMutationErrorMessage`; logic branches on `kind`, not `message`.
+- [ ] Errors become text via `getMutationErrorMessage`; field errors go to their fields via
+      `getApiFieldErrors`; logic never branches on a message.
 - [ ] Writes are typed from their declared statuses; creates send an `Idempotency-Key`.
 - [ ] Job state uses `isTerminalJobState` / `isJobCancelable`; cancel is the `POST …/cancel`.
 - [ ] Actions are gated with `useDomainPermissions` / `useGlobalPermissions` at the permission the

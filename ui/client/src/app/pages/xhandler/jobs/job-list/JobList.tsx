@@ -50,7 +50,7 @@ import {
 } from "@app/queries/xhandler/jobs";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { JOB_LIST_STATE } from "./jobListState";
 
@@ -100,12 +100,12 @@ export const JobList: React.FC = () => {
     options: {
       // Server-derived state: poll while a job on the page can still change.
       refetchInterval: (query) =>
-        query.state.data?.items?.some((job) => !isTerminalJobState(job.state))
+        query.state.data?.results?.some((job) => !isTerminalJobState(job.state))
           ? DEFAULT_REFETCH_INTERVAL
           : false,
     },
   });
-  const jobs = data?.items ?? [];
+  const jobs = data?.results ?? [];
 
   const cancelJob = useJobCancelMutation({
     onSuccess: (job) =>
@@ -201,8 +201,7 @@ export const JobList: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: jobs.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

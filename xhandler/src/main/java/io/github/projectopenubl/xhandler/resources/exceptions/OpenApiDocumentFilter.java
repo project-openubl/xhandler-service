@@ -1,5 +1,7 @@
 package io.github.projectopenubl.xhandler.resources.exceptions;
 
+import io.github.projectopenubl.xhandler.resources.ApiPaths;
+
 import io.quarkus.smallrye.openapi.OpenApiFilter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,15 +37,8 @@ public class OpenApiDocumentFilter implements OASFilter {
     static final String SECURITY_SCHEME = "bearer";
     static final String ERROR_SCHEMA = "ApiError";
 
-    /** Paths without login: keep in step with {@code quarkus.http.auth.permission.public.paths}. */
-    static final List<String> PUBLIC_PREFIXES = List.of("/api/v1/status", "/api/v1/public/");
-
-    public static boolean isPublicPath(String path) {
-        return isPublic(path);
-    }
-
     static boolean isPublic(String path) {
-        return !path.startsWith("/api/") || PUBLIC_PREFIXES.stream().anyMatch(path::startsWith);
+        return ApiPaths.isPublic(path);
     }
 
     @Override
@@ -59,17 +54,36 @@ public class OpenApiDocumentFilter implements OASFilter {
             return;
         }
         for (Map.Entry<String, PathItem> path : openAPI.getPaths().getPathItems().entrySet()) {
-            if (!path.getKey().startsWith("/api/")) {
+            if (!path.getKey().startsWith(ApiPaths.root())) {
                 continue;
             }
             boolean secured = !isPublic(path.getKey());
             for (Operation operation : path.getValue().getOperations().values()) {
+                if (path.getKey().contains("{domain}")) {
+                    addDomainParameter(operation);
+                }
                 if (secured) {
                     operation.setSecurity(List.of(OASFactory.createSecurityRequirement().addScheme(SECURITY_SCHEME)));
                 }
                 addErrorResponses(operation, secured);
             }
         }
+    }
+
+    /**
+     * Every operation under {@code {root}{domain}/api/v1/} takes the domain, including the ones
+     * that don't read it (users, groups, roles…: pulpcore mounts them under each domain too).
+     */
+    private static void addDomainParameter(Operation operation) {
+        List<org.eclipse.microprofile.openapi.models.parameters.Parameter> parameters = operation.getParameters();
+        if (parameters != null && parameters.stream().anyMatch(p -> "domain".equals(p.getName())
+                && p.getIn() == org.eclipse.microprofile.openapi.models.parameters.Parameter.In.PATH)) {
+            return;
+        }
+        operation.addParameter(OASFactory.createParameter().name("domain")
+                .in(org.eclipse.microprofile.openapi.models.parameters.Parameter.In.PATH).required(true)
+                .description("El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).")
+                .schema(OASFactory.createSchema().type(List.of(Schema.SchemaType.STRING))));
     }
 
     private static final String SCHEMA_REF = "#/components/schemas/";
@@ -82,7 +96,7 @@ public class OpenApiDocumentFilter implements OASFilter {
         Map<String, String> renames = new LinkedHashMap<>();
         for (Map.Entry<String, Schema> schema : schemas.entrySet()) {
             Map<String, Schema> properties = schema.getValue().getProperties();
-            Schema items = properties == null ? null : properties.get("items");
+            Schema items = properties == null ? null : properties.get("results");
             if (!schema.getKey().startsWith("Page") || items == null || items.getItems() == null || items.getItems().getRef() == null
                     || !items.getItems().getRef().startsWith(SCHEMA_REF)) {
                 continue;
@@ -156,7 +170,8 @@ public class OpenApiDocumentFilter implements OASFilter {
                     .description("Sin token o con un token inválido (sin cuerpo)."));
         }
         if (!responses.hasAPIResponse("4XX")) {
-            responses.addAPIResponse("4XX", errorResponse("Error de la solicitud: `kind` estable, `message` en español."));
+            responses.addAPIResponse("4XX", errorResponse("Error de la solicitud, como en pulpcore: 400 con los mensajes por campo"
+                    + " (o en `non_field_errors`), y `{detail}` en los demás; en español."));
         }
         if (!responses.hasAPIResponse("5XX")) {
             responses.addAPIResponse("5XX", errorResponse("Error del servicio (p. ej. 502 cuando falla el motor)."));
@@ -173,16 +188,19 @@ public class OpenApiDocumentFilter implements OASFilter {
     private static Schema errorSchema() {
         return OASFactory.createSchema()
                 .type(List.of(Schema.SchemaType.OBJECT))
-                .description("Error de la API (AGENTS.md: `{ kind, message, detail }`).")
-                .addProperty("kind", OASFactory.createSchema()
-                        .type(List.of(Schema.SchemaType.STRING))
-                        .description("Código estable del error, p. ej. `not_found`, `invalid_request`, `invalid_document`."))
-                .addProperty("message", OASFactory.createSchema()
-                        .type(List.of(Schema.SchemaType.STRING))
-                        .description("Mensaje para personas, en español."))
+                .description("Error de la API, como los de pulpcore (Django REST framework): `detail`, o en un 400 los mensajes de cada"
+                        + " campo inválido bajo su nombre y los demás en `non_field_errors`. En español.")
                 .addProperty("detail", OASFactory.createSchema()
-                        .type(List.of(Schema.SchemaType.STRING, Schema.SchemaType.NULL))
-                        .description("Detalle opcional (p. ej. el campo inválido o el código SUNAT)."))
-                .required(List.of("kind", "message", "detail"));
+                        .type(List.of(Schema.SchemaType.STRING))
+                        .description("El motivo (errores que no son de validación)."))
+                .addProperty("non_field_errors", OASFactory.createSchema()
+                        .type(List.of(Schema.SchemaType.ARRAY))
+                        .items(OASFactory.createSchema().type(List.of(Schema.SchemaType.STRING)))
+                        .description("Errores de validación que no son de un campo."))
+                .additionalPropertiesSchema(OASFactory.createSchema()
+                        .description("Los errores de validación de un campo, bajo su nombre.")
+                        .anyOf(List.of(OASFactory.createSchema().type(List.of(Schema.SchemaType.STRING)),
+                                OASFactory.createSchema().type(List.of(Schema.SchemaType.ARRAY))
+                                        .items(OASFactory.createSchema().type(List.of(Schema.SchemaType.STRING))))));
     }
 }

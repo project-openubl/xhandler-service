@@ -32,7 +32,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Factura negociable conformity (DESIGN.md §11.8): per document, per company, and an export for
  * factoring (no CAVALI integration). An objected factura gets a guided credit note type 13.
  */
-@Path("/api/v1/domains/{domain}")
+@Path("/{domain}/api/v1")
 public class ConformityResource {
 
     private final CompanyManager companyManager;
@@ -79,7 +79,8 @@ public class ConformityResource {
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(rows(companyId, state, size, start).stream().map(r -> view(r, null)).toList(), size, start);
+        return PageRepresentation.of(rows(companyId, state, size, start).stream().map(r -> view(r, null)).toList(),
+                conformityProvider.countConformities(companyId, state), size, start);
     }
 
     /** For factoring: facturas negociables and their conformity, as CSV. */

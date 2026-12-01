@@ -50,6 +50,14 @@ public class JpaRoleProvider implements RoleProvider {
     }
 
     @Override
+    public long countRoles(String name, Boolean locked) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.role r"
+                        + " WHERE (CAST(:n AS text) IS NULL OR r.name ILIKE '%' || CAST(:n AS text) || '%')"
+                        + " AND (CAST(:l AS boolean) IS NULL OR r.locked = CAST(:l AS boolean))")
+                .setParameter("n", JpaUserProvider.blankToNull(name)).setParameter("l", locked).getSingleResult()).longValue();
+    }
+
+    @Override
     public boolean addRole(UUID id, String name, String description, boolean locked) {
         return em.createNativeStatement("""
                         INSERT INTO xhandler.role (id, name, description, locked) VALUES (:id, :n, :d, :l)

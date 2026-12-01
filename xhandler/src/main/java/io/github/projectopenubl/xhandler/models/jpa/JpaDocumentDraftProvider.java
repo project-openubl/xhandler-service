@@ -92,6 +92,21 @@ public class JpaDocumentDraftProvider implements DocumentDraftProvider {
                 .map(e -> (DocumentDraftModel) new DocumentDraftAdapter(e)).toList();
     }
 
+    @Override
+    public long countDocumentDrafts(UUID companyId, String status) {
+        StringBuilder query = new StringBuilder("deletedAt is null");
+        Map<String, Object> params = new HashMap<>();
+        if (companyId != null) {
+            query.append(" and companyId = :companyId");
+            params.put("companyId", companyId);
+        }
+        if (status != null) {
+            query.append(" and status = :status");
+            params.put("status", status);
+        }
+        return repository.count(query.toString(), params);
+    }
+
     private static List<DocumentDraftModel> wrap(List<DocumentDraftEntity> entities) {
         return entities.stream().map(e -> (DocumentDraftModel) new DocumentDraftAdapter(e)).toList();
     }

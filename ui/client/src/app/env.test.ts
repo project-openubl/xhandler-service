@@ -14,9 +14,9 @@ import {
 } from "@openubl-ui/common";
 
 describe("proxy path rewrites", () => {
-  it("sends /api/xhandler to xhandler-service's /api", () => {
-    expect(rewriteXhandlerApiPath("/api/xhandler/v1/status")).toBe(
-      "/api/v1/status",
+  it("sends /api/xhandler to xhandler-service's API root (/xhandler)", () => {
+    expect(rewriteXhandlerApiPath("/api/xhandler/api/v1/status")).toBe(
+      "/xhandler/api/v1/status",
     );
     expect(rewriteXhandlerApiPath("/api/xhandlerx/v1")).toBe(
       "/api/xhandlerx/v1",
@@ -58,13 +58,13 @@ describe("hasUnsafePathSegments", () => {
 });
 
 describe("resolveApiProxyPath", () => {
-  it("maps a client path to the backend's /api/, query included", () => {
+  it("maps a client path to the backend's API prefix, query included", () => {
     expect(
       resolveApiProxyPath(
-        "/api/xhandler/v1/jobs?state=failed",
+        "/api/xhandler/bodega/api/v1/jobs?state=failed",
         XHANDLER_API_ROUTE,
       ),
-    ).toBe("/api/v1/jobs?state=failed");
+    ).toBe("/xhandler/bodega/api/v1/jobs?state=failed");
     expect(
       resolveApiProxyPath("/api/searchpe/whoami", SEARCHPE_API_ROUTE),
     ).toBe("/api/whoami");
@@ -73,10 +73,10 @@ describe("resolveApiProxyPath", () => {
   it("reaches xhandler's admin API through the same proxy (ADR 0012)", () => {
     expect(
       resolveApiProxyPath(
-        "/api/xhandler/admin/v1/domains?q=acme",
+        "/api/xhandler/api/admin/v1/domains?q=acme",
         XHANDLER_API_ROUTE,
       ),
-    ).toBe("/api/admin/v1/domains?q=acme");
+    ).toBe("/xhandler/api/admin/v1/domains?q=acme");
   });
 
   it("allows searchpe's readiness check and nothing else outside /api/", () => {
@@ -91,7 +91,7 @@ describe("resolveApiProxyPath", () => {
     ).toBeUndefined();
     expect(
       resolveApiProxyPath("/api/xhandler/q/health/ready", XHANDLER_API_ROUTE),
-    ).toBe("/api/q/health/ready");
+    ).toBe("/xhandler/q/health/ready");
   });
 
   it("rejects the bare prefix, another prefix and unsafe paths", () => {

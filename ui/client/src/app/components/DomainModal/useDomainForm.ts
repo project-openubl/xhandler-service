@@ -15,7 +15,7 @@ import {
   useDomainUpdateMutation,
 } from "@app/queries/xhandler/domains";
 import {
-  getApiErrorKind,
+  getApiFieldErrors,
   getMutationErrorMessage,
   type IMutationErrorMessage,
 } from "@app/utils/apiError";
@@ -146,8 +146,10 @@ export const useDomainForm = ({
   const onError = (error: unknown, fallback: string) => {
     const message = getMutationErrorMessage({ error, fallback });
     // A taken name is the name field's problem: show it there
-    if (getApiErrorKind(error) === "name_taken") {
-      form.setError("name", { message: message.description });
+    // A field error (pulpcore's 400 `{name: [...]}`, e.g. a taken name) shows on its field
+    const nameErrors = getApiFieldErrors(error).name;
+    if (nameErrors) {
+      form.setError("name", { message: nameErrors.join(" ") });
       return;
     }
     setSubmitError(message);

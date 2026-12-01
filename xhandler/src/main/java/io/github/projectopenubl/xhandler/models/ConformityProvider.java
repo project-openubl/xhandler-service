@@ -29,6 +29,8 @@ public interface ConformityProvider {
     /** The company's conformities, newest acceptance first; {@code state} (optional) filters. */
     List<ConformityRow> getConformities(UUID companyId, String state, int limit, int offset);
 
+    long countConformities(UUID companyId, String state);
+
     /** Follows a factura accepted at {@code acceptedAt}; does nothing when it's already followed. */
     void addConformity(UUID id, UUID domainId, UUID companyId, UUID documentId, String buyerRuc, Instant acceptedAt, Instant windowEndsAt);
 

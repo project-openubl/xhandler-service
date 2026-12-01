@@ -477,44 +477,56 @@
       },
       "ApiError" : {
         "type" : "object",
-        "description" : "Error de la API (AGENTS.md: `{ kind, message, detail }`).",
+        "description" : "Error de la API, como los de pulpcore (Django REST framework): `detail`, o en un 400 los mensajes de cada campo inválido bajo su nombre y los demás en `non_field_errors`. En español.",
         "properties" : {
-          "kind" : {
-            "type" : "string",
-            "description" : "Código estable del error, p. ej. `not_found`, `invalid_request`, `invalid_document`."
-          },
-          "message" : {
-            "type" : "string",
-            "description" : "Mensaje para personas, en español."
-          },
           "detail" : {
-            "type" : [ "string", "null" ],
-            "description" : "Detalle opcional (p. ej. el campo inválido o el código SUNAT)."
+            "type" : "string",
+            "description" : "El motivo (errores que no son de validación)."
+          },
+          "non_field_errors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Errores de validación que no son de un campo."
           }
         },
-        "required" : [ "kind", "message", "detail" ]
+        "additionalProperties" : {
+          "description" : "Los errores de validación de un campo, bajo su nombre.",
+          "anyOf" : [ {
+            "type" : "string"
+          }, {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          } ]
+        }
       },
       "PageAdminDomain" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AdminDomain"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       }
@@ -530,7 +542,7 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
-    "/api/admin/v1/documents/{id}/hold" : {
+    "/xhandler/api/admin/v1/documents/{id}/hold" : {
       "post" : {
         "summary" : "Retiene un documento de cualquier dominio",
         "operationId" : "adminHoldDocument",
@@ -557,7 +569,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -583,7 +595,7 @@
         } ]
       }
     },
-    "/api/admin/v1/documents/{id}/release" : {
+    "/xhandler/api/admin/v1/documents/{id}/release" : {
       "post" : {
         "summary" : "Libera un documento retenido",
         "operationId" : "adminReleaseDocument",
@@ -610,7 +622,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -636,7 +648,7 @@
         } ]
       }
     },
-    "/api/admin/v1/documents/{id}/retry" : {
+    "/xhandler/api/admin/v1/documents/{id}/retry" : {
       "post" : {
         "summary" : "Reintenta un documento de cualquier dominio",
         "operationId" : "adminRetryDocument",
@@ -663,7 +675,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -689,7 +701,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains" : {
+    "/xhandler/api/admin/v1/domains" : {
       "get" : {
         "summary" : "Dominios de la plataforma, los más nuevos primero (filtro por nombre, descripción o id)",
         "operationId" : "adminListDomains",
@@ -729,7 +741,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -755,7 +767,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}" : {
+    "/xhandler/api/admin/v1/domains/{domain}" : {
       "get" : {
         "summary" : "Un dominio de la plataforma",
         "operationId" : "adminGetDomain",
@@ -782,7 +794,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -808,7 +820,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/companies" : {
+    "/xhandler/api/admin/v1/domains/{domain}/companies" : {
       "get" : {
         "summary" : "Empresas de un dominio (queda auditado)",
         "operationId" : "adminListDomainCompanies",
@@ -838,7 +850,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -864,7 +876,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/companies/{companyId}/hold" : {
+    "/xhandler/api/admin/v1/domains/{domain}/companies/{companyId}/hold" : {
       "post" : {
         "summary" : "Pausa los envíos a SUNAT de una empresa",
         "operationId" : "adminHoldCompanySending",
@@ -898,7 +910,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -924,7 +936,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/companies/{companyId}/release" : {
+    "/xhandler/api/admin/v1/domains/{domain}/companies/{companyId}/release" : {
       "post" : {
         "summary" : "Reanuda los envíos a SUNAT de una empresa",
         "operationId" : "adminReleaseCompanySending",
@@ -958,7 +970,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -984,7 +996,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/email-suppressions" : {
+    "/xhandler/api/admin/v1/domains/{domain}/email-suppressions" : {
       "post" : {
         "summary" : "Suprime un correo de un dominio (rebote o queja)",
         "operationId" : "adminSuppressEmail",
@@ -1024,7 +1036,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1050,7 +1062,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/hold" : {
+    "/xhandler/api/admin/v1/domains/{domain}/hold" : {
       "post" : {
         "summary" : "Pausa los envíos a SUNAT de un dominio",
         "operationId" : "adminHoldDomainSending",
@@ -1077,7 +1089,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1103,7 +1115,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/release" : {
+    "/xhandler/api/admin/v1/domains/{domain}/release" : {
       "post" : {
         "summary" : "Reanuda los envíos a SUNAT de un dominio",
         "operationId" : "adminReleaseDomainSending",
@@ -1130,7 +1142,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1156,7 +1168,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/retry" : {
+    "/xhandler/api/admin/v1/domains/{domain}/retry" : {
       "post" : {
         "summary" : "Reintenta en bloque los documentos de un dominio que cumplan el filtro",
         "operationId" : "adminRetryDomainDocuments",
@@ -1196,7 +1208,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1222,7 +1234,7 @@
         } ]
       }
     },
-    "/api/admin/v1/endpoints" : {
+    "/xhandler/api/admin/v1/endpoints" : {
       "get" : {
         "summary" : "Servicios de SUNAT: breaker, límite y pausa",
         "operationId" : "adminListEndpoints",
@@ -1244,7 +1256,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1270,7 +1282,7 @@
         } ]
       }
     },
-    "/api/admin/v1/endpoints/{id}" : {
+    "/xhandler/api/admin/v1/endpoints/{id}" : {
       "put" : {
         "summary" : "Cambia el límite de envíos simultáneos de un servicio de SUNAT",
         "operationId" : "adminUpdateEndpoint",
@@ -1310,7 +1322,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1336,7 +1348,7 @@
         } ]
       }
     },
-    "/api/admin/v1/endpoints/{id}/hold" : {
+    "/xhandler/api/admin/v1/endpoints/{id}/hold" : {
       "post" : {
         "summary" : "Pausa un servicio de SUNAT",
         "operationId" : "adminHoldEndpoint",
@@ -1363,7 +1375,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1389,7 +1401,7 @@
         } ]
       }
     },
-    "/api/admin/v1/endpoints/{id}/release" : {
+    "/xhandler/api/admin/v1/endpoints/{id}/release" : {
       "post" : {
         "summary" : "Reanuda un servicio de SUNAT",
         "operationId" : "adminReleaseEndpoint",
@@ -1416,7 +1428,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1442,7 +1454,7 @@
         } ]
       }
     },
-    "/api/admin/v1/jobs/purge" : {
+    "/xhandler/api/admin/v1/jobs/purge" : {
       "post" : {
         "summary" : "Borra los trabajos terminados más antiguos que older_than_hours (7 días por defecto)",
         "operationId" : "adminPurgeJobs",
@@ -1469,7 +1481,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1495,7 +1507,7 @@
         } ]
       }
     },
-    "/api/admin/v1/jobs/{id}" : {
+    "/xhandler/api/admin/v1/jobs/{id}" : {
       "get" : {
         "summary" : "Un trabajo de cualquier dominio",
         "operationId" : "adminGetJob",
@@ -1522,7 +1534,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1548,7 +1560,7 @@
         } ]
       }
     },
-    "/api/admin/v1/jobs/{id}/cancel" : {
+    "/xhandler/api/admin/v1/jobs/{id}/cancel" : {
       "post" : {
         "summary" : "Cancela un trabajo de cualquier dominio",
         "operationId" : "adminCancelJob",
@@ -1575,7 +1587,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1601,7 +1613,7 @@
         } ]
       }
     },
-    "/api/admin/v1/keys/rotate" : {
+    "/xhandler/api/admin/v1/keys/rotate" : {
       "post" : {
         "summary" : "Re-cifra todos los secretos y llaves con la llave maestra actual",
         "operationId" : "adminRotateKeys",
@@ -1620,7 +1632,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1646,7 +1658,7 @@
         } ]
       }
     },
-    "/api/admin/v1/migrations" : {
+    "/xhandler/api/admin/v1/migrations" : {
       "get" : {
         "summary" : "Migraciones de la base de datos aplicadas",
         "operationId" : "adminListMigrations",
@@ -1668,7 +1680,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1694,7 +1706,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/authorizations/pending" : {
+    "/xhandler/api/admin/v1/pse/authorizations/pending" : {
       "get" : {
         "summary" : "Autorizaciones PSE por revisar",
         "operationId" : "adminListPendingPseAuthorizations",
@@ -1716,7 +1728,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1742,7 +1754,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/authorizations/{id}/approve" : {
+    "/xhandler/api/admin/v1/pse/authorizations/{id}/approve" : {
       "post" : {
         "summary" : "Aprueba una autorización PSE",
         "operationId" : "adminApprovePseAuthorization",
@@ -1769,7 +1781,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1795,7 +1807,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/authorizations/{id}/evidence" : {
+    "/xhandler/api/admin/v1/pse/authorizations/{id}/evidence" : {
       "get" : {
         "summary" : "La evidencia de una autorización PSE (PDF o imagen)",
         "operationId" : "adminDownloadPseAuthorizationEvidence",
@@ -1823,7 +1835,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1849,7 +1861,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/certificate" : {
+    "/xhandler/api/admin/v1/pse/certificate" : {
       "get" : {
         "summary" : "El certificado PSE de la plataforma (404 si no hay)",
         "operationId" : "adminGetPseCertificate",
@@ -1868,7 +1880,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1930,7 +1942,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -1956,7 +1968,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/rejected-rate" : {
+    "/xhandler/api/admin/v1/pse/rejected-rate" : {
       "get" : {
         "summary" : "Tasa de CDR rechazados de un semestre (AAAA-H1 o AAAA-H2)",
         "operationId" : "adminGetPseRejectedRate",
@@ -1982,7 +1994,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2008,7 +2020,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/sol-users" : {
+    "/xhandler/api/admin/v1/pse/sol-users" : {
       "get" : {
         "summary" : "Usuarios SOL del grupo PSE",
         "operationId" : "adminListPseSolUsers",
@@ -2030,7 +2042,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2086,7 +2098,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2112,7 +2124,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/sol-users/{id}/activate" : {
+    "/xhandler/api/admin/v1/pse/sol-users/{id}/activate" : {
       "post" : {
         "summary" : "Vuelve a usar un usuario SOL del grupo PSE",
         "operationId" : "adminActivatePseSolUser",
@@ -2139,7 +2151,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2165,7 +2177,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/sol-users/{id}/deactivate" : {
+    "/xhandler/api/admin/v1/pse/sol-users/{id}/deactivate" : {
       "post" : {
         "summary" : "Deja de usar un usuario SOL del grupo PSE",
         "operationId" : "adminDeactivatePseSolUser",
@@ -2192,7 +2204,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2218,7 +2230,7 @@
         } ]
       }
     },
-    "/api/admin/v1/repair/partitions" : {
+    "/xhandler/api/admin/v1/repair/partitions" : {
       "post" : {
         "summary" : "Crea ahora las particiones que falten",
         "operationId" : "adminRepairPartitions",
@@ -2237,7 +2249,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2263,7 +2275,7 @@
         } ]
       }
     },
-    "/api/admin/v1/repair/requeue-stuck" : {
+    "/xhandler/api/admin/v1/repair/requeue-stuck" : {
       "post" : {
         "summary" : "Vuelve a programar los documentos atascados",
         "operationId" : "adminRequeueStuckDocuments",
@@ -2282,7 +2294,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2308,7 +2320,7 @@
         } ]
       }
     },
-    "/api/admin/v1/sire/calendar" : {
+    "/xhandler/api/admin/v1/sire/calendar" : {
       "put" : {
         "summary" : "Carga o reemplaza fechas del cronograma de obligaciones de SUNAT",
         "operationId" : "adminLoadSireCalendar",
@@ -2343,7 +2355,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2396,7 +2408,7 @@
             "description" : "Sin token o con un token inválido (sin cuerpo)."
           },
           "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {

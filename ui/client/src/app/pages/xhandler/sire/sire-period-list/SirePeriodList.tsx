@@ -38,7 +38,7 @@ import {
   useSirePeriodsListQuery,
 } from "@app/queries/xhandler/sire";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { SIRE_PERIOD_LIST_STATE } from "./sirePeriodListState";
 
@@ -87,7 +87,7 @@ export const SirePeriodList: React.FC<ISirePeriodListProps> = ({
     companyId,
     params: { ...toPageParams(pagination), book: filters.libro[0] },
   });
-  const items = data?.items ?? [];
+  const items = data?.results ?? [];
 
   const columns: DataViewTh[] = [
     { cell: "Periodo", props: { width: 20 } },
@@ -149,8 +149,7 @@ export const SirePeriodList: React.FC<ISirePeriodListProps> = ({
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: items.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

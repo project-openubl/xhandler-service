@@ -39,6 +39,12 @@ public class JpaPlatformProvider implements PlatformProvider {
     }
 
     @Override
+    public long countDomains(String query) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.admin_domains(:q, 2147483647, 0)")
+                .setParameter("q", query == null ? "" : query).getSingleResult()).longValue();
+    }
+
+    @Override
     public Optional<DomainRow> getDomain(UUID id) {
         return getDomains(id.toString(), 1, 0).stream().filter(t -> t.id().equals(id)).findFirst();
     }

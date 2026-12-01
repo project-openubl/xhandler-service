@@ -34,7 +34,7 @@ import org.jboss.resteasy.reactive.RestForm;
 import org.jboss.resteasy.reactive.multipart.FileUpload;
 
 /** A company's signing certificate (.pfx). The private key goes into the {@link KeyVault}. */
-@Path("/api/v1/domains/{domain}/companies/{companyId}/certificate")
+@Path("/{domain}/api/v1/companies/{companyId}/certificate")
 public class CertificateResource {
 
     private final ModelToRepresentation modelToRepresentation;

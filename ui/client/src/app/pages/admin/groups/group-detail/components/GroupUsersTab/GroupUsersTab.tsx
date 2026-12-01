@@ -26,11 +26,7 @@ import {
 } from "@app/queries/xhandler/groups";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import {
-  estimateItemCount,
-  PAGINATION_LIST_STATE,
-  toPageParams,
-} from "@app/utils/listState";
+import { PAGINATION_LIST_STATE, toPageParams } from "@app/utils/listState";
 
 import { AddGroupUserModal } from "./AddGroupUserModal";
 import { AddGroupUsersModal } from "./AddGroupUsersModal";
@@ -60,7 +56,7 @@ export const GroupUsersTab: React.FC<IGroupUsersTabProps> = ({ group }) => {
     groupId: group.id,
     params: toPageParams(pagination),
   });
-  const users = data?.items ?? [];
+  const users = data?.results ?? [];
 
   const removeUser = useGroupUserRemoveMutation({
     onSuccess: (_data, { username }) =>
@@ -121,8 +117,7 @@ export const GroupUsersTab: React.FC<IGroupUsersTabProps> = ({ group }) => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: users.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

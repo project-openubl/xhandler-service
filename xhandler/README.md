@@ -20,7 +20,7 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md): the engine and the SUNAT fake with `c
 TOKEN=$(curl -s http://localhost:8180/realms/xhandler/protocol/openid-connect/token \
   -d grant_type=password -d client_id=xhandler-service -d client_secret=secret \
   -d username=alice -d password=alice | jq -r .access_token)
-# POST /api/v1/domains → POST /api/v1/domains/{domain}/companies → POST …/companies/{c}/documents
+# POST /xhandler/{domain}/api/v1/domains → POST /xhandler/{domain}/api/v1/companies → POST …/companies/{c}/documents
 ```
 
 - Swagger UI: http://localhost:8080/q/swagger-ui · Health: http://localhost:8080/q/health ·

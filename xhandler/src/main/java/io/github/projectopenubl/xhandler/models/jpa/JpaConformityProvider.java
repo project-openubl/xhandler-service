@@ -45,6 +45,13 @@ public class JpaConformityProvider implements ConformityProvider {
     }
 
     @Override
+    public long countConformities(UUID companyId, String state) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.conformity c WHERE c.company_id = :c"
+                        + " AND (cast(:s AS text) IS NULL OR c.state = :s)")
+                .setParameter("c", companyId).setParameter("s", state).getSingleResult()).longValue();
+    }
+
+    @Override
     public void addConformity(UUID id, UUID domainId, UUID companyId, UUID documentId, String buyerRuc, Instant acceptedAt,
             Instant windowEndsAt) {
         em.createNativeStatement("""

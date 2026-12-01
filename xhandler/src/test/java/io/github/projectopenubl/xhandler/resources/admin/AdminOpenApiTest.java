@@ -51,7 +51,7 @@ class AdminOpenApiTest {
         Set<String> documented = new TreeSet<>();
         Set<String> ids = new HashSet<>();
         admin.get("paths").properties().forEach(path -> {
-            assertTrue(path.getKey().startsWith("/api/admin/v1/"), "not an admin path: " + path.getKey());
+            assertTrue(path.getKey().startsWith("/xhandler/api/admin/v1/"), "not an admin path: " + path.getKey());
             path.getValue().properties().forEach(op -> {
                 if (METHODS.contains(op.getKey())) {
                     documented.add(op.getKey().toUpperCase() + " " + path.getKey());
@@ -68,7 +68,7 @@ class AdminOpenApiTest {
         assertEquals(declared(), documented);
 
         published.get("paths").propertyNames().iterator().forEachRemaining(
-                path -> assertFalse(path.startsWith("/api/admin/"), "the admin API stays out of the public document: " + path));
+                path -> assertFalse(path.startsWith("/xhandler/api/admin/"), "the admin API stays out of the public document: " + path));
         assertFalse(published.at("/components/schemas").has("AdminDomain"), "admin schemas stay out of the public document");
     }
 
@@ -85,7 +85,7 @@ class AdminOpenApiTest {
     private static Set<String> declared() {
         Set<String> declared = new TreeSet<>();
         for (Class<?> resource : ADMIN_RESOURCES) {
-            String base = resource.getAnnotation(Path.class).value();
+            String base = "/xhandler" + resource.getAnnotation(Path.class).value();
             for (Method method : resource.getDeclaredMethods()) {
                 String verb = method.isAnnotationPresent(GET.class) ? "GET"
                         : method.isAnnotationPresent(POST.class) ? "POST"

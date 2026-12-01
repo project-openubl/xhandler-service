@@ -60,15 +60,18 @@ export const CLIENT_ENV_KEYS = [
   "LIBRO_RECLAMACIONES_URL",
 ] as const satisfies readonly (keyof OpenublEnvType)[];
 
-/** Path prefix the browser uses for xhandler-service; the proxies send it to `/api`. */
+/** Path prefix the browser uses for xhandler-service; the proxies send it to its API root (`/xhandler`). */
 export const XHANDLER_PROXY_PREFIX = "/api/xhandler";
 
 /** Path prefix the browser uses for searchpe; the proxies send it to `/api`. */
 export const SEARCHPE_PROXY_PREFIX = "/api/searchpe";
 
-/** Rewrite a client path (`/api/xhandler/v1/...`) to xhandler-service's (`/api/v1/...`). */
+/**
+ * Rewrite a client path (`/api/xhandler/default/api/v1/...`) to xhandler-service's, under its API
+ * root as pulpcore's API_ROOT (`/xhandler/default/api/v1/...`).
+ */
 export const rewriteXhandlerApiPath = (path: string): string =>
-  path.replace(/^\/api\/xhandler(?=\/|$)/, "/api");
+  path.replace(/^\/api\/xhandler(?=\/|$)/, "/xhandler");
 
 /**
  * Rewrite a client path (`/api/searchpe/whoami`) to searchpe's (`/api/whoami`). Its health

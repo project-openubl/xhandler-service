@@ -84,6 +84,11 @@ public class JpaCompanyProvider implements CompanyProvider {
     }
 
     @Override
+    public long countLiveCompanies() {
+        return repository.count("deletedAt is null");
+    }
+
+    @Override
     public boolean isBusy(UUID companyId) {
         Object busy = repository.getEntityManager()
                 .createNativeQuery("""

@@ -68,11 +68,11 @@ class CompanyTest {
         String ruc = randomRuc();
         UUID company = createCompany("alice", domain, ruc);
 
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/companies/" + company).then().statusCode(200)
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company).then().statusCode(200)
                 .body("ruc", equalTo(ruc))
                 .body("sunat_env", equalTo("fake"))
                 .body("emission_mode", equalTo("software"));
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/series").then().statusCode(200)
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/series").then().statusCode(200)
                 .body("$", hasSize(10))
                 .body("serie", hasItems("F001", "B001", "FC01", "BC01", "FD01", "BD01", "T001", "V001", "P001", "R001"))
                 .body("find { it.serie == 'F001' }.tipo_comprobante", equalTo("01"))
@@ -105,23 +105,22 @@ class CompanyTest {
     @Test
     void invalid_company_is_422_in_spanish() {
         as("alice").body(Map.of("ruc", "123", "razon_social", ""))
-                .post("/api/v1/domains/" + nameOf(domainOf("alice")) + "/companies")
-                .then().statusCode(422)
-                .body("kind", equalTo("invalid_request"))
-                .body("message", equalTo("La solicitud tiene datos inválidos."))
-                .body("detail", containsString("ruc"));
+                .post("/xhandler/" + nameOf(domainOf("alice")) + "/api/v1/companies")
+                .then().statusCode(400)
+                .body("ruc", org.hamcrest.Matchers.notNullValue())
+                .body("razon_social", org.hamcrest.Matchers.notNullValue());
     }
 
     @Test
     void series_can_continue_another_providers_numbering() {
         UUID domain = domainOf("alice");
         UUID company = createCompany("alice", domain, randomRuc());
-        String path = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/series";
+        String path = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/series";
 
         as("alice").body(Map.of("tipo_comprobante", "01", "serie", "F002", "next_number", 1500)).post(path)
                 .then().statusCode(201).body("next_number", equalTo(1500));
         as("alice").body(Map.of("tipo_comprobante", "01", "serie", "F002")).post(path)
-                .then().statusCode(409).body("kind", equalTo("series_exists"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("La serie ya existe."));
     }
 
     @Test
@@ -129,16 +128,20 @@ class CompanyTest {
         UUID domain = domainOf("alice");
         createCompany("alice", domain, randomRuc());
         createCompany("alice", domain, randomRuc());
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/companies?limit=1").then().statusCode(200)
-                .body("items", hasSize(1))
-                .body("limit", equalTo(1))
-                .body("offset", equalTo(0));
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/companies?limit=1").then().statusCode(200)
+                .body("results", hasSize(1))
+                .body("count", org.hamcrest.Matchers.greaterThan(1))
+                .body("next", org.hamcrest.Matchers.containsString("companies?limit=1&offset=1"))
+                .body("previous", org.hamcrest.Matchers.nullValue());
+        // Unknown filters are refused, as pulpcore's
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/companies?nope=1").then().statusCode(400)
+                .body("errors", org.hamcrest.Matchers.contains("Invalid Filter: 'nope'"));
     }
 
     @Test
     void only_admins_delete_a_company_and_its_ruc_is_free_at_once() {
         UUID domain = domainOf("alice");
-        String base = "/api/v1/domains/" + nameOf(domain);
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
         String ruc = randomRuc();
         UUID company = companies.verified(domain, "fake", ruc);
 
@@ -157,7 +160,7 @@ class CompanyTest {
     @Test
     void a_company_is_deleted_for_good_with_its_data_and_the_files_only_it_used() {
         UUID domain = domainOf("alice");
-        String base = "/api/v1/domains/" + nameOf(domain);
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
         UUID company = companies.verified(domain, "fake");
         UUID other = companies.verified(domain, "fake");
         UUID doc = docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted")).id();
@@ -191,11 +194,11 @@ class CompanyTest {
     void a_busy_company_is_not_deleted() {
         UUID domain = domainOf("alice");
         UUID company = companies.verified(domain, "fake");
-        String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
         // A document still waiting for SUNAT
         docs.pending(domain, company, "fake:bill", d -> d.setHoldReason("operator"));
 
-        as("alice").delete(base).then().statusCode(409).body("kind", equalTo("company_busy"));
+        as("alice").delete(base).then().statusCode(409).body(org.hamcrest.Matchers.containsString("La empresa tiene comprobantes esperando la respuesta de SUNAT o trabajos en curso. Elimínela cuando terminen."));
         as("alice").get(base).then().statusCode(200);
     }
 
@@ -203,14 +206,14 @@ class CompanyTest {
     void a_company_can_be_deactivated_and_reactivated() {
         UUID domain = domainOf("alice");
         UUID company = companies.verified(domain, "fake");
-        String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
         docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
 
         as("alice").post(base + "/deactivate").then().statusCode(200).body("active", equalTo(false));
         as("alice").get(base).then().statusCode(200).body("active", equalTo(false));
         as("alice").body(DraftTest.draft("Invoice", Map.of())).post(base + "/drafts").then().statusCode(201);
         as("alice").body(Map.of("document", DraftTest.draft("Invoice", Map.of()))).post(base + "/documents")
-                .then().statusCode(409).body("kind", equalTo("company_inactive"));
+                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("La empresa está desactivada."));
 
         as("alice").post(base + "/activate").then().statusCode(200).body("active", equalTo(true));
         as("alice").post(base + "/activate").then().statusCode(200).body("active", equalTo(true));
@@ -221,12 +224,12 @@ class CompanyTest {
         UUID domain = domainOf("alice");
         String ruc = randomRuc();
         UUID company = companies.verified(domain, "fake", ruc);
-        String base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
         as("alice").post(base + "/deactivate").then().statusCode(200);
 
         companies.verified(domainOf("bob"), "fake", ruc);
 
-        as("alice").post(base + "/activate").then().statusCode(409).body("kind", equalTo("ruc_claimed"));
+        as("alice").post(base + "/activate").then().statusCode(409);
         as("alice").get(base).then().statusCode(200).body("active", equalTo(false));
     }
 

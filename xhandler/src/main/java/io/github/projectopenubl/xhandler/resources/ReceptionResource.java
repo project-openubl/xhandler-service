@@ -52,7 +52,7 @@ import tools.jackson.core.JacksonException;
  * Its validity is checked with SUNAT, now if possible and again by a job while unknown. Kept for
  * the purchases side of SIRE.
  */
-@Path("/api/v1/domains/{domain}/companies/{companyId}/receptions")
+@Path("/{domain}/api/v1/companies/{companyId}/receptions")
 public class ReceptionResource {
 
     private final CompanyManager companyManager;
@@ -152,7 +152,7 @@ public class ReceptionResource {
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<UUID> ids = receptionProvider.getReceptionIds(companyId, from, to, size, start);
-        return new PageRepresentation<>(ids.stream().map(this::find).toList(), size, start);
+        return PageRepresentation.of(ids.stream().map(this::find).toList(), receptionProvider.countReceptions(companyId, from, to), size, start);
     }
 
     @Operation(operationId = "getReception")

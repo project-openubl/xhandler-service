@@ -46,7 +46,7 @@ export const DomainContextSelector: React.FC = () => {
     return null;
   }
 
-  const options = (data?.items ?? [])
+  const options = (data?.results ?? [])
     // A deleting domain's pages are gone
     .filter((item) => !!item.name && !isDomainDeleting(item))
     .map((item) => ({

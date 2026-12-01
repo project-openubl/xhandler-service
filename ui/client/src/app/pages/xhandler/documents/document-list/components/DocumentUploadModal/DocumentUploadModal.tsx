@@ -119,7 +119,7 @@ const DocumentUploadForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
   const { data: companies, isLoading } = useCompaniesListQuery({
     params: { limit: DROPDOWN_PAGE_SIZE, offset: 0 },
   });
-  const firstCompanyId = companies?.items?.[0]?.id ?? "";
+  const firstCompanyId = companies?.results?.[0]?.id ?? "";
 
   const { control, handleSubmit, watch } = useForm<IDocumentUploadValues>({
     resolver: yupResolver(documentUploadSchema),
@@ -214,7 +214,7 @@ const DocumentUploadForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                   isDisabled={isLoading}
                   validated={fieldState.error ? "error" : "default"}
                 >
-                  {(companies?.items ?? []).length === 0 ? (
+                  {(companies?.results ?? []).length === 0 ? (
                     <FormSelectOption
                       value=""
                       label={
@@ -223,7 +223,7 @@ const DocumentUploadForm: React.FC<{ onClose: () => void }> = ({ onClose }) => {
                       isPlaceholder
                     />
                   ) : null}
-                  {(companies?.items ?? []).map((company) => (
+                  {(companies?.results ?? []).map((company) => (
                     <FormSelectOption
                       key={company.id}
                       value={company.id}

@@ -34,7 +34,7 @@ import {
 } from "@app/queries/xhandler/roleAssignments";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { AddRoleAssignmentModal } from "./AddRoleAssignmentModal";
 import { ROLE_ASSIGNMENTS_STATE } from "./roleAssignmentsState";
@@ -114,7 +114,7 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
       domain: debouncedDominio || undefined,
     },
   });
-  const assignments = data?.items ?? [];
+  const assignments = data?.results ?? [];
 
   const columns: DataViewTh[] = [
     { cell: "Rol", props: { width: 25 } },
@@ -166,11 +166,7 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({
-        pagination,
-        pageSize: assignments.length,
-      })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

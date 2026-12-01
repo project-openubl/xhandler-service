@@ -45,11 +45,7 @@ import {
 } from "@app/queries/xhandler/reports";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import {
-  estimateItemCount,
-  PAGINATION_LIST_STATE,
-  toPageParams,
-} from "@app/utils/listState";
+import { PAGINATION_LIST_STATE, toPageParams } from "@app/utils/listState";
 
 import { CreateReportModal } from "./components/CreateReportModal";
 import {
@@ -96,12 +92,12 @@ export const ReportList: React.FC<IReportListProps> = ({ companyId }) => {
     options: {
       // Server-derived status: poll while a report on the page is still being generated.
       refetchInterval: (query) =>
-        query.state.data?.items?.some((report) => report.status === "pending")
+        query.state.data?.results?.some((report) => report.status === "pending")
           ? DEFAULT_REFETCH_INTERVAL
           : false,
     },
   });
-  const reports = data?.items ?? [];
+  const reports = data?.results ?? [];
 
   const download = useReportFileDownloadMutation({
     onError: (err) =>
@@ -194,8 +190,7 @@ export const ReportList: React.FC<IReportListProps> = ({ companyId }) => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: reports.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

@@ -15,6 +15,7 @@ import {
   updateUser,
   type UserView,
 } from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -48,7 +49,13 @@ export const usersListQueryOptions = ({
     ...options,
     queryKey: userKeys.listQuery(params),
     queryFn: async () =>
-      (await listUsers({ query: params, throwOnError: true })).data,
+      (
+        await listUsers({
+          path: { domain: DEFAULT_DOMAIN },
+          query: params,
+          throwOnError: true,
+        })
+      ).data,
   });
 
 /** `GET /users` (`xhandler.view_user`): `username` contains, `email` and `is_active` filter. */
@@ -64,7 +71,12 @@ export const userDetailQueryOptions = ({ userId }: { userId: string }) =>
   queryOptions<UserView, XhandlerAxiosError>({
     queryKey: userKeys.detail(userId),
     queryFn: async () =>
-      (await getUser({ path: { userId }, throwOnError: true })).data,
+      (
+        await getUser({
+          path: { domain: DEFAULT_DOMAIN, userId },
+          throwOnError: true,
+        })
+      ).data,
   });
 
 export const useSuspenseUserDetailQuery = ({ userId }: { userId: string }) =>
@@ -92,7 +104,7 @@ export const useUserActiveMutation = (
     mutationFn: async ({ user, isActive }) =>
       (
         await updateUser({
-          path: { userId: user.id },
+          path: { domain: DEFAULT_DOMAIN, userId: user.id },
           body: { is_active: isActive },
           throwOnError: true,
         })

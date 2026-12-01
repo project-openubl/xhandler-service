@@ -11,6 +11,8 @@ export interface IApiProxyRoute {
   prefix: string;
   /** Client path → backend path (query string kept). */
   rewrite: (path: string) => string;
+  /** The backend's API prefix (`/xhandler/`, `/api/`): rewritten paths must stay below it. */
+  backendPrefix: string;
   /** Backend paths outside `/api/` this route may reach, matched exactly. */
   extraBackendPaths?: readonly string[];
 }
@@ -24,18 +26,19 @@ export const SEARCHPE_HEALTH_PATH = `${SEARCHPE_PROXY_PREFIX}${SEARCHPE_HEALTH_B
 export const XHANDLER_API_ROUTE: IApiProxyRoute = {
   prefix: XHANDLER_PROXY_PREFIX,
   rewrite: rewriteXhandlerApiPath,
+  backendPrefix: "/xhandler/",
 };
 
 export const SEARCHPE_API_ROUTE: IApiProxyRoute = {
   prefix: SEARCHPE_PROXY_PREFIX,
   rewrite: rewriteSearchpeApiPath,
+  backendPrefix: "/api/",
   extraBackendPaths: [SEARCHPE_HEALTH_BACKEND_PATH],
 };
 
-/** The 400 body for a rejected API path (xhandler's error shape, Spanish message). */
+/** The 400 body for a rejected API path (xhandler's error shape, pulpcore's `{detail}`, in Spanish). */
 export const INVALID_API_PATH_ERROR = {
-  kind: "invalid_request",
-  message: "La ruta solicitada no es válida.",
+  detail: "La ruta solicitada no es válida.",
 } as const;
 
 const pathOf = (url: string): string => url.split(/[?#]/, 1)[0];
@@ -86,7 +89,7 @@ export const resolveApiProxyPath = (
   }
   const backend = route.rewrite(url);
   const backendPath = pathOf(backend);
-  return backendPath.startsWith("/api/") ||
+  return backendPath.startsWith(route.backendPrefix) ||
     route.extraBackendPaths?.includes(backendPath)
     ? backend
     : undefined;

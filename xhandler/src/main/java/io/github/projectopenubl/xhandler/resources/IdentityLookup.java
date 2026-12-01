@@ -34,7 +34,7 @@ import tools.jackson.core.JacksonException;
  * {@code url} with {@code {tipo}} and {@code {numero}} placeholders, and {@code token}). Results are
  * cached in the company's customer catalog. Provider URLs are user-supplied: egress rules apply.
  */
-@Path("/api/v1/domains/{domain}/companies/{companyId}/lookup/{tipo}/{numero}")
+@Path("/{domain}/api/v1/companies/{companyId}/lookup/{tipo}/{numero}")
 public class IdentityLookup {
 
     private final CompanyManager companyManager;

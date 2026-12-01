@@ -32,12 +32,13 @@ const setUp = () => {
   vi.mocked(useSelectedDomain).mockReturnValue("t1");
   vi.mocked(useCompaniesListQuery).mockReturnValue({
     data: {
-      items: [
+      results: [
         { id: "c1", ruc: "20123456789", razon_social: "Bodega Lima SAC" },
         { id: "c2", ruc: "20999999999", razon_social: "Ferretería Sur SAC" },
       ],
-      limit: 10,
-      offset: 0,
+      count: 3,
+      next: null,
+      previous: null,
     },
     isLoading: false,
   } as unknown as ReturnType<typeof useCompaniesListQuery>);
