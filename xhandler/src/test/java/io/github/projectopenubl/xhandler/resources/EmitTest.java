@@ -159,7 +159,7 @@ class EmitTest {
         }
         assertTrue(statuses.contains(201), statuses.toString());
         assertTrue(statuses.stream().allMatch(s -> s == 201 || s == 409), statuses.toString());
-        as("alice").get(base + "/documents?label=erp_id:" + label).then().statusCode(200).body("items", hasSize(1));
+        as("alice").get(base + "/documents?label=erp_id:" + label).then().statusCode(200).body("results", hasSize(1));
     }
 
     @Test
@@ -228,9 +228,9 @@ class EmitTest {
         body.put("labels", Map.of("erp_id", erp));
         String id = emit(body, null).path("id");
         as("alice").get(base + "/documents?label=erp_id:" + erp).then().statusCode(200)
-                .body("items", hasSize(1)).body("items[0].id", equalTo(id));
+                .body("results", hasSize(1)).body("results[0].id", equalTo(id));
         as("alice").get(base + "/documents?company_id=" + company + "&tipo_comprobante=01").then().statusCode(200)
-                .body("items.id", hasItem(id));
+                .body("results.id", hasItem(id));
     }
 
     @Test

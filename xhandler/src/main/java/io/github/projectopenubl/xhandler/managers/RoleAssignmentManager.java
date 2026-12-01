@@ -92,6 +92,11 @@ public class RoleAssignmentManager {
 
     // Assignments of one user or group (/users/{id}/roles, /groups/{id}/roles)
 
+    /** How many assignments {@link #list} pages over (after its checks). */
+    public long count(Principal principal, UUID principalId, String role, String domain) {
+        return assignments.countAssignments(principal, principalId, role, domain);
+    }
+
     public List<RoleAssignmentRepresentation> list(Principal principal, UUID principalId, String role, String domain, int offset, int limit) {
         iam.require(managePermission(principal));
         requirePrincipal(principal, principalId);

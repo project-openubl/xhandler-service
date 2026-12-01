@@ -38,7 +38,7 @@ vi.mock(import("@app/queries/xhandler/roles"), () => ({
 }));
 vi.mock(import("@app/queries/xhandler/domains"), () => ({
   useDomainsListQuery: vi.fn(() => ({
-    data: { items: [], limit: 10, offset: 0 },
+    data: { count: 0, next: null, previous: null, results: [] },
   })) as never,
 }));
 vi.mock(import("@app/queries/xhandler/roleAssignments"), () => ({
@@ -62,7 +62,7 @@ const setUp = ({ canManage }: { canManage: boolean }) => {
   } as unknown as ReturnType<typeof useGlobalPermissions>);
   vi.mocked(useRoleAssignmentsListQuery).mockReturnValue({
     data: {
-      items: [
+      results: [
         {
           id: "a1",
           role: "xhandler.domain_viewer",
@@ -78,8 +78,9 @@ const setUp = ({ canManage }: { canManage: boolean }) => {
           created_at: "2026-11-02T10:00:00Z",
         },
       ],
-      limit: 10,
-      offset: 0,
+      count: 3,
+      next: null,
+      previous: null,
     },
     isLoading: false,
     error: null,

@@ -53,8 +53,8 @@ class DomainTest {
 
         UUID domain = domainOf("alice");
         as("alice").queryParam("name", nameOf(domain)).get("/xhandler/default/api/v1/domains").then().statusCode(200)
-                .body("items.id", hasItem(domain.toString()))
-                .body("items[0].permissions", hasItem("xhandler.delete_domain"));
+                .body("results.id", hasItem(domain.toString()))
+                .body("results[0].permissions", hasItem("xhandler.delete_domain"));
 
         String name = randomDomainName();
         String another = as("alice").body(Map.of("name", name, "description", "  Otra SAC  ", "labels", Map.of("env", "prod")))
@@ -81,23 +81,23 @@ class DomainTest {
                     .post("/xhandler/default/api/v1/domains").then().statusCode(201);
         }
         as("alice").queryParam("name__contains", prefix).get("/xhandler/default/api/v1/domains").then().statusCode(200)
-                .body("items.name", org.hamcrest.Matchers.contains(prefix + "-C", prefix + "-a", prefix + "-b"))
-                .body("limit", equalTo(50)).body("offset", equalTo(0));
+                .body("results.name", org.hamcrest.Matchers.contains(prefix + "-C", prefix + "-a", prefix + "-b"))
+                .body("count", equalTo(3)).body("next", org.hamcrest.Matchers.nullValue()).body("previous", org.hamcrest.Matchers.nullValue());
         as("alice").queryParam("name__icontains", prefix.toUpperCase()).queryParam("ordering", "-name").queryParam("limit", 2)
                 .get("/xhandler/default/api/v1/domains").then().statusCode(200)
-                .body("items.name", org.hamcrest.Matchers.contains(prefix + "-b", prefix + "-a"));
+                .body("results.name", org.hamcrest.Matchers.contains(prefix + "-b", prefix + "-a"));
         as("alice").queryParam("name__in", prefix + "-a," + prefix + "-C").get("/xhandler/default/api/v1/domains").then().statusCode(200)
-                .body("items", hasSize(2));
-        as("alice").queryParam("name", prefix + "-a").get("/xhandler/default/api/v1/domains").then().statusCode(200).body("items", hasSize(1));
+                .body("results", hasSize(2));
+        as("alice").queryParam("name", prefix + "-a").get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results", hasSize(1));
         // pulpcore's pulp_label_select
         as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier=gold").get("/xhandler/default/api/v1/domains")
-                .then().statusCode(200).body("items.name", org.hamcrest.Matchers.contains(prefix + "-a"));
+                .then().statusCode(200).body("results.name", org.hamcrest.Matchers.contains(prefix + "-a"));
         as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier!=gold,k").get("/xhandler/default/api/v1/domains")
-                .then().statusCode(200).body("items", hasSize(2));
+                .then().statusCode(200).body("results", hasSize(2));
         as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "tier~SIL").get("/xhandler/default/api/v1/domains")
-                .then().statusCode(200).body("items", hasSize(2));
+                .then().statusCode(200).body("results", hasSize(2));
         as("alice").queryParam("name__contains", prefix).queryParam("pulp_label_select", "!tier").get("/xhandler/default/api/v1/domains")
-                .then().statusCode(200).body("items", hasSize(0));
+                .then().statusCode(200).body("results", hasSize(0));
         as("alice").queryParam("pulp_label_select", "!tier=gold").get("/xhandler/default/api/v1/domains").then().statusCode(422);
         as("alice").queryParam("ordering", "plan").get("/xhandler/default/api/v1/domains").then().statusCode(422);
     }
@@ -200,7 +200,7 @@ class DomainTest {
         createCompany("alice", alices, randomRuc());
         domainOf("bob");
 
-        as("bob").queryParam("name", nameOf(alices)).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("items", hasSize(0));
+        as("bob").queryParam("name", nameOf(alices)).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results", hasSize(0));
         // Unknown and foreign domains look the same: 404, nothing leaks
         as("bob").get("/xhandler/default/api/v1/domains/" + nameOf(alices)).then().statusCode(404).body("kind", equalTo("not_found"));
         as("bob").get("/xhandler/" + nameOf(alices) + "/api/v1/companies").then().statusCode(404);
@@ -325,7 +325,7 @@ class DomainTest {
                 .post("/xhandler/default/api/v1/users/" + dave + "/roles").then().extract().statusCode();
         assertTrue(status == 201 || status == 409, "assigned now or by an earlier run: " + status);
 
-        as("dave").queryParam("name", "default").get("/xhandler/default/api/v1/domains").then().statusCode(200).body("items.name", hasItem("default"));
+        as("dave").queryParam("name", "default").get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results.name", hasItem("default"));
         as("dave").get("/xhandler/default/api/v1/domains/default").then().statusCode(200).body("name", equalTo("default"));
         as("dave").body(Map.of("name", randomDomainName())).put("/xhandler/default/api/v1/domains/default").then().statusCode(409)
                 .body("kind", equalTo("default_domain"));

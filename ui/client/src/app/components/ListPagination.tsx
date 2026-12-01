@@ -39,8 +39,6 @@ const TITLES: PaginationTitles = {
 interface IListPaginationProps {
   variant: PaginationVariant;
   itemCount: number;
-  /** The API gave no total (`estimateItemCount`): show "1 - 10 de muchos" while more may follow. */
-  isCountEstimated?: boolean;
   pagination: ListPaginationState;
   onPaginationChange: (next: ListPaginationState) => void;
 }
@@ -49,7 +47,6 @@ interface IListPaginationProps {
 export const ListPagination: React.FC<IListPaginationProps> = ({
   variant,
   itemCount,
-  isCountEstimated,
   pagination,
   onPaginationChange,
 }) => (
@@ -70,12 +67,7 @@ export const ListPagination: React.FC<IListPaginationProps> = ({
         <b>
           {firstIndex} - {lastIndex}
         </b>{" "}
-        de{" "}
-        <b>
-          {isCountEstimated && (lastIndex ?? 0) < (total ?? 0)
-            ? "muchos"
-            : total}
-        </b>
+        de <b>{total}</b>
       </>
     )}
   />

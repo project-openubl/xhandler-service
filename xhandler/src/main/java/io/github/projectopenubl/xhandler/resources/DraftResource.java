@@ -154,7 +154,8 @@ public class DraftResource {
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<DocumentDraftModel> page = documentDraftProvider.getDocumentDrafts(companyId, status, start, size);
-        return new PageRepresentation<>(page.stream().map(modelToRepresentation::toRepresentation).toList(), size, start);
+        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(),
+                documentDraftProvider.countDocumentDrafts(companyId, status), size, start);
     }
 
     @GET

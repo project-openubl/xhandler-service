@@ -180,6 +180,6 @@ class AdapterTest {
         // A document addressed to someone else
         Files.writeString(file, xml.replace("6|" + ruc, "6|20666666666"), StandardCharsets.UTF_8);
         given().auth().oauth2(token).multiPart("xml", file.toFile(), "application/xml").post(base + "/receptions").then().statusCode(422);
-        as("alice").get(base + "/receptions").then().statusCode(200).body("items.supplier_ruc", org.hamcrest.Matchers.hasItem("20555555555"));
+        as("alice").get(base + "/receptions").then().statusCode(200).body("results.supplier_ruc", org.hamcrest.Matchers.hasItem("20555555555"));
     }
 }

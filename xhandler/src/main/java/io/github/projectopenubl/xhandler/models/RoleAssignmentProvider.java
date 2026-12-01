@@ -30,6 +30,8 @@ public interface RoleAssignmentProvider {
     /** Assignments of a principal, filtered by role name fragment and domain ({@code ""}: global only). */
     List<RoleAssignmentModel> getAssignments(Principal principal, UUID principalId, String role, String domainName, int offset, int limit);
 
+    long countAssignments(Principal principal, UUID principalId, String role, String domainName);
+
     Optional<RoleAssignmentModel> getAssignment(Principal principal, UUID principalId, UUID assignmentId);
 
     Optional<RoleAssignmentModel> findAssignment(Principal principal, UUID principalId, UUID roleId, UUID domainId);

@@ -57,7 +57,8 @@ public class GroupResource {
         iam.require(Permission.VIEW_GROUP);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(groups.getGroups(name, from, size).stream().map(g -> toRepresentation(g, null)).toList(), size, from);
+        return PageRepresentation.of(groups.getGroups(name, from, size).stream().map(g -> toRepresentation(g, null)).toList(), groups.countGroups(name),
+                size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Grupo creado.",
@@ -115,8 +116,8 @@ public class GroupResource {
         groupManager.getGroup(groupId);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(groups.getGroupUsers(groupId, from, size).stream().map(GroupResource::toRepresentation).toList(),
-                size, from);
+        return PageRepresentation.of(groups.getGroupUsers(groupId, from, size).stream().map(GroupResource::toRepresentation).toList(),
+                groups.countGroupUsers(groupId), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Usuario agregado al grupo (o ya estaba).",
@@ -153,7 +154,8 @@ public class GroupResource {
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(assignments.list(Principal.GROUP, groupId, role, domain, from, size), size, from);
+        return PageRepresentation.of(assignments.list(Principal.GROUP, groupId, role, domain, from, size),
+                assignments.count(Principal.GROUP, groupId, role, domain), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Rol asignado.",

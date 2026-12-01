@@ -152,7 +152,7 @@ public class ReceptionResource {
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<UUID> ids = receptionProvider.getReceptionIds(companyId, from, to, size, start);
-        return new PageRepresentation<>(ids.stream().map(this::find).toList(), size, start);
+        return PageRepresentation.of(ids.stream().map(this::find).toList(), receptionProvider.countReceptions(companyId, from, to), size, start);
     }
 
     @Operation(operationId = "getReception")

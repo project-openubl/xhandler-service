@@ -142,8 +142,8 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
   const domain = !domainsEnabled
     ? DEFAULT_DOMAIN
     : selectedDomain ||
-      last?.items?.find((item) => !isDomainDeleting(item))?.name ||
-      firstByName?.items?.find((item) => !isDomainDeleting(item))?.name ||
+      last?.results?.find((item) => !isDomainDeleting(item))?.name ||
+      firstByName?.results?.find((item) => !isDomainDeleting(item))?.name ||
       "";
 
   const companyMatch = matchRoute({

@@ -82,7 +82,7 @@ public class CatalogResource {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<CatalogProvider.CatalogRow> rows = catalogProvider.searchEntries(companyId, kind, q, size, from);
-        return new PageRepresentation<>(rows.stream().map(this::entry).toList(), size, from);
+        return PageRepresentation.of(rows.stream().map(this::entry).toList(), catalogProvider.countEntries(companyId, kind, q), size, from);
     }
 
     @Operation(operationId = "getCatalogEntry")

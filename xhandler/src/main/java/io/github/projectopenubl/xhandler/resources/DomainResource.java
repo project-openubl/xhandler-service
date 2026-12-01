@@ -141,10 +141,10 @@ public class DomainResource {
         Comparator<MembershipProvider.MemberDomain> order = ordering(ordering);
         Actor actor = currentActor.get();
         if (actor.userId() == null) {
-            return new PageRepresentation<>(List.of(), size, from);
+            return PageRepresentation.of(List.of(), 0, size, from);
         }
         Set<String> names = nameIn == null || nameIn.isBlank() ? null : Set.copyOf(Arrays.stream(nameIn.split(",")).map(String::strip).toList());
-        List<DomainRepresentation> items = membership.getDomainsOf(actor.userId()).stream()
+        List<MembershipProvider.MemberDomain> selected = membership.getDomainsOf(actor.userId()).stream()
                 // While domains are disabled only the default one exists for them
                 .filter(r -> domains.resolves(r.name()))
                 // A user holding only global identity permissions has no domain to show
@@ -155,6 +155,8 @@ public class DomainResource {
                 .filter(r -> names == null || names.contains(r.name()))
                 .filter(r -> Labels.matches(r.labels(), labelSelect))
                 .sorted(order)
+                .toList();
+        List<DomainRepresentation> items = selected.stream()
                 .skip(from)
                 .limit(size)
                 .map(r -> {
@@ -165,7 +167,7 @@ public class DomainResource {
                             List.copyOf(Permission.domainOnly(r.permissions())));
                 })
                 .toList();
-        return new PageRepresentation<>(items, size, from);
+        return PageRepresentation.of(items, selected.size(), size, from);
     }
 
     /** A comparator for pulpcore's {@code ordering} (comma-separated fields, {@code -} for descending); name breaks ties. */

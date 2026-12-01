@@ -12,7 +12,6 @@ import { definePersistentState } from "@app/hooks/usePersistentState";
 import {
   defineListState,
   defineSortState,
-  estimateItemCount,
   listSearch,
   PAGINATION_STATE,
   schemaFromGuard,
@@ -90,13 +89,5 @@ describe("listSearch", () => {
       "add.page": "3",
       page: 2,
     });
-  });
-});
-
-describe("estimateItemCount", () => {
-  it("offers one more page only when the page came back full", () => {
-    const pagination = { page: 3, perPage: 10 } as const;
-    expect(estimateItemCount({ pagination, pageSize: 10 })).toBe(31);
-    expect(estimateItemCount({ pagination, pageSize: 4 })).toBe(24);
   });
 });

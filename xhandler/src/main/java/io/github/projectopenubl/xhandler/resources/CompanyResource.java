@@ -142,7 +142,8 @@ public class CompanyResource {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<CompanyModel> companies = companyProvider.getCompanies(from, size);
-        return new PageRepresentation<>(companies.stream().map(modelToRepresentation::toRepresentation).toList(), size, from);
+        return PageRepresentation.of(companies.stream().map(modelToRepresentation::toRepresentation).toList(), companyProvider.countLiveCompanies(),
+                size, from);
     }
 
     @Operation(operationId = "getCompany")

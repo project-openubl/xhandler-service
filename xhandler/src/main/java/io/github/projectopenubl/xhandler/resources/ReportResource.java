@@ -90,7 +90,7 @@ public class ReportResource {
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<UUID> ids = reportProvider.getReportIds(companyId, size, start);
-        return new PageRepresentation<>(ids.stream().map(this::view).toList(), size, start);
+        return PageRepresentation.of(ids.stream().map(this::view).toList(), reportProvider.countReports(companyId), size, start);
     }
 
     @Operation(operationId = "getReport")

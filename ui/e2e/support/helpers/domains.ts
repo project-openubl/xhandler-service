@@ -103,10 +103,10 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
   // oldest one is reused, so every run lands on the same domain.
   const myDomains = async () =>
     (
-      await get<{ items: { name: string }[] }>(
+      await get<{ results: { name: string }[] }>(
         "/default/api/v1/domains?ordering=created_at&limit=1",
       )
-    ).items;
+    ).results;
   if ((await myDomains()).length === 0) {
     const created = await page.request.post(`${api}/default/api/v1/domains`, {
       headers,
@@ -128,8 +128,8 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
 
   // The company
   // Paged (PageCompanyView): the first page is enough to reuse one
-  const { items: companies } = await get<{
-    items: { id: string; ruc: string }[];
+  const { results: companies } = await get<{
+    results: { id: string; ruc: string }[];
   }>(`/${domain}/api/v1/companies`);
   const company =
     companies[0] ??

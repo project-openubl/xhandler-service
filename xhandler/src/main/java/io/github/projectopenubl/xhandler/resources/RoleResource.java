@@ -49,8 +49,8 @@ public class RoleResource {
         iam.require(Permission.VIEW_ROLE);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(roles.getRoles(name, locked, from, size).stream().map(RoleManager::toRepresentation).toList(),
-                size, from);
+        return PageRepresentation.of(roles.getRoles(name, locked, from, size).stream().map(RoleManager::toRepresentation).toList(),
+                roles.countRoles(name, locked), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Rol creado.",

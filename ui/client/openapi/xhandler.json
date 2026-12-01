@@ -2269,410 +2269,461 @@
         }
       },
       "PageCompanyView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/CompanyView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageConformityView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ConformityView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageDeliveryView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/DeliveryView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageDocumentView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/DocumentView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageDomain" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Domain"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageDraftView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/DraftView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageEntry" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Entry"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageGroupView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/GroupView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageGroupUserView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/GroupUserView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageJobView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/JobView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageNotificationView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/NotificationView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageReceptionView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ReceptionView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageReportView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ReportView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageRoleAssignmentView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/RoleAssignmentView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageRoleView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/RoleView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageSirePeriodSummary" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SirePeriodSummary"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       },
       "PageUserView" : {
-        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
-        "required" : [ "items", "limit", "offset" ],
+        "required" : [ "count", "results" ],
         "properties" : {
-          "items" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/UserView"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
-          },
-          "limit" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
-          },
-          "offset" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "Elementos saltados antes de esta página."
           }
         }
       }

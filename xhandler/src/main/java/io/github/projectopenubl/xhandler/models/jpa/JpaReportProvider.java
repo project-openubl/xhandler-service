@@ -49,6 +49,12 @@ public class JpaReportProvider implements ReportProvider {
     }
 
     @Override
+    public long countReports(UUID companyId) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.report WHERE company_id = :c")
+                .setParameter("c", companyId).getSingleResult()).longValue();
+    }
+
+    @Override
     public Optional<ReportRow> getReport(UUID id) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("""

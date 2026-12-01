@@ -48,6 +48,6 @@ hand-written body. Public pages pass `client: xhandlerPublicClient` (no token).
 
 - xhandler names every operation (`operationId`: `listJobs`, `getCompany`); searchpe doesn't,
   so its names derive from method + path and change if a path changes.
-- searchpe documents no error body; xhandler's list pages (`Page*View`) have no total count
-  (the pager estimates one page ahead).
+- searchpe documents no error body; xhandler's list pages (`Page*View`) are pulpcore's, with a
+  `count` the pager shows.
 - searchpe's `VersionDto` documents both `isActive` and `active`; the JSON has `active`.

@@ -125,7 +125,7 @@ const AssignDomainRoleForm: React.FC<IAssignDomainRoleFormProps> = ({
 
   const known = [
     ...held.map((item) => ({ name: item.role, description: item.description })),
-    ...(listed.data?.items ?? []).map((role) => ({
+    ...(listed.data?.results ?? []).map((role) => ({
       name: role.name,
       description: role.description,
     })),

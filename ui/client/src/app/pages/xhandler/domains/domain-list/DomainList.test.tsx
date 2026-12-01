@@ -84,13 +84,14 @@ const setUp = (
   } as unknown as ReturnType<typeof useDomainDeleteMutation>);
   vi.mocked(useDomainsListQuery).mockReturnValue({
     data: {
-      items: domains.map((domain) => ({
+      results: domains.map((domain) => ({
         permissions: ["xhandler.change_domain", "xhandler.delete_domain"],
         ...domain,
         id: domain.name,
       })),
-      limit: 10,
-      offset: 0,
+      count: 3,
+      next: null,
+      previous: null,
     },
     isLoading: false,
     error: null,

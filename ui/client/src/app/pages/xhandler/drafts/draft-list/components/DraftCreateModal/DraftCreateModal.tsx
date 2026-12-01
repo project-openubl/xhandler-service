@@ -77,7 +77,7 @@ const DraftCreateForm: React.FC<IDraftCreateFormProps> = ({ onClose }) => {
   const { data: companies, isLoading } = useCompaniesListQuery({
     params: { limit: DROPDOWN_PAGE_SIZE, offset: 0 },
   });
-  const firstCompanyId = companies?.items?.[0]?.id ?? "";
+  const firstCompanyId = companies?.results?.[0]?.id ?? "";
 
   const { control, handleSubmit } = useForm({
     resolver: yupResolver(schema),
@@ -151,7 +151,7 @@ const DraftCreateForm: React.FC<IDraftCreateFormProps> = ({ onClose }) => {
                   isDisabled={isLoading}
                   validated={fieldState.error ? "error" : "default"}
                 >
-                  {(companies?.items ?? []).length === 0 ? (
+                  {(companies?.results ?? []).length === 0 ? (
                     <FormSelectOption
                       value=""
                       label={
@@ -160,7 +160,7 @@ const DraftCreateForm: React.FC<IDraftCreateFormProps> = ({ onClose }) => {
                       isPlaceholder
                     />
                   ) : null}
-                  {(companies?.items ?? []).map((company) => (
+                  {(companies?.results ?? []).map((company) => (
                     <FormSelectOption
                       key={company.id}
                       value={company.id}

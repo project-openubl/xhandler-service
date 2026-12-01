@@ -56,9 +56,9 @@ public class NotificationResource {
         access.enter(domainId, Permission.VIEW_NOTIFICATION);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(notificationProvider.getNotifications(Boolean.TRUE.equals(unread), size, from).stream()
+        return PageRepresentation.of(notificationProvider.getNotifications(Boolean.TRUE.equals(unread), size, from).stream()
                 .map(r -> new NotificationRepresentation(r.id(), r.kind(), r.title(), r.body(), r.documentId(), r.createdAt(), r.readAt())).toList(),
-                size, from);
+                notificationProvider.countNotifications(Boolean.TRUE.equals(unread)), size, from);
     }
 
     @APIResponse(responseCode = "204", description = "Notificación marcada como leída.")

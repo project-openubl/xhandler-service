@@ -25,7 +25,8 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
   the domain reads `status: migrating` until it ends (the list polls while any domain is
   `deleting` or `migrating`). The generator drops a `$ref` field that has a `description` beside
   it from the writable request types: describe the referenced schema instead.
-- **Pages** answer `{ items, limit, offset }` with no total; `limit`/`offset` are query params.
+- **Pages** are pulpcore's `{ count, next, previous, results }` (`limit` default 100); unknown
+  query parameters are a 400.
 - **Jobs** (`/domains/{d}/jobs`) are Pulp-like: `state` in `waiting | running | completed |
 failed | canceling | canceled`, filter by `state` and `name`; cancel is
   `POST /jobs/{id}/cancel` (`xhandler.cancel_job`), answering the job.

@@ -96,7 +96,7 @@ public class OpenApiDocumentFilter implements OASFilter {
         Map<String, String> renames = new LinkedHashMap<>();
         for (Map.Entry<String, Schema> schema : schemas.entrySet()) {
             Map<String, Schema> properties = schema.getValue().getProperties();
-            Schema items = properties == null ? null : properties.get("items");
+            Schema items = properties == null ? null : properties.get("results");
             if (!schema.getKey().startsWith("Page") || items == null || items.getItems() == null || items.getItems().getRef() == null
                     || !items.getItems().getRef().startsWith(SCHEMA_REF)) {
                 continue;

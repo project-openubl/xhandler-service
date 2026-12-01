@@ -142,7 +142,8 @@ public class AdminResource {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         String query = q == null ? null : q.strip();
-        return new PageRepresentation<>(platform.getDomains(query, size, from).stream().map(AdminResource::domain).toList(), size, from);
+        return PageRepresentation.of(platform.getDomains(query, size, from).stream().map(AdminResource::domain).toList(), platform.countDomains(query),
+                size, from);
     }
 
     @Operation(operationId = "adminGetDomain", summary = "Un dominio de la plataforma")

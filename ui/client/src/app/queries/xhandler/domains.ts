@@ -83,7 +83,7 @@ export const domainsListQueryOptions = ({
     placeholderData: keepPreviousData,
     // Server-derived state (ADR 0007): poll while a job is deleting or migrating one of them.
     refetchInterval: (query) =>
-      query.state.data?.items?.some(isDomainInFlight)
+      query.state.data?.results?.some(isDomainInFlight)
         ? DEFAULT_REFETCH_INTERVAL
         : false,
     ...options,

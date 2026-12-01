@@ -186,7 +186,8 @@ public class WebhookResource {
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<WebhookDeliveryModel> page = webhookDeliveryProvider.getWebhookDeliveries(webhookId, status, start, size);
-        return new PageRepresentation<>(page.stream().map(modelToRepresentation::toRepresentation).toList(), size, start);
+        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(),
+                webhookDeliveryProvider.countWebhookDeliveries(webhookId, status), size, start);
     }
 
     @Operation(operationId = "redeliverWebhook")

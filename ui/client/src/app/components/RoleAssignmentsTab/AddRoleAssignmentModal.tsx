@@ -43,7 +43,7 @@ import {
 import { useRolesListQuery } from "@app/queries/xhandler/roles";
 import { notifyBatchResult } from "@app/utils/batchNotify";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { domainOptions } from "./domainOptions";
 import { ADD_ROLE_ASSIGNMENT_STATE } from "./roleAssignmentsState";
@@ -99,7 +99,7 @@ const AddRoleAssignmentModalInner: React.FC<
       name: debouncedNombre || undefined,
     },
   });
-  const roles = data?.items ?? [];
+  const roles = data?.results ?? [];
 
   // Each request settles on its own: failures arrive in the result, not in onError
   const addAssignments = useRoleAssignmentsAddMutation({
@@ -183,8 +183,7 @@ const AddRoleAssignmentModalInner: React.FC<
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: roles.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />
@@ -232,7 +231,7 @@ const AddRoleAssignmentModalInner: React.FC<
                 ariaLabel="Dominio"
                 placeholder="Escribe el nombre del dominio"
                 options={domainOptions({
-                  names: (myDomains?.items ?? []).flatMap((item) =>
+                  names: (myDomains?.results ?? []).flatMap((item) =>
                     item.name ? [item.name] : [],
                   ),
                   term: domainTerm,

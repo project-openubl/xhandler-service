@@ -31,7 +31,7 @@ import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useAdminDomainListQuery } from "@app/queries/xhandler-admin/domains";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { domainStatusLabel } from "@app/utils/domainPresentation";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { PLATFORM_DOMAIN_LIST_STATE } from "./platformDomainListState";
 
@@ -61,7 +61,7 @@ const PlatformDomainListContent: React.FC = () => {
   const { data, isLoading, error } = useAdminDomainListQuery({
     params: { ...toPageParams(pagination), q: debouncedNombre || undefined },
   });
-  const domains = data?.items ?? [];
+  const domains = data?.results ?? [];
 
   const columns: DataViewTh[] = [
     { cell: "Dominio", props: { width: 25 } },
@@ -115,8 +115,7 @@ const PlatformDomainListContent: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: domains.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

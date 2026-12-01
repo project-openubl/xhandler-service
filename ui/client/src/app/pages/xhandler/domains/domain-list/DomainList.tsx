@@ -54,7 +54,7 @@ import {
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 import type { DomainPermission } from "@app/utils/permissions";
 import { columnSort } from "@app/utils/sortHelpers";
 
@@ -203,7 +203,7 @@ const DomainTable: React.FC = () => {
       pulp_label_select: debouncedEtiqueta || undefined,
     },
   });
-  const data = page?.items ?? [];
+  const data = page?.results ?? [];
 
   const deleteDomain = useDomainDeleteMutation({
     onSuccess: (_data, deleted) => {
@@ -370,8 +370,7 @@ const DomainTable: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: data.length })}
-      isCountEstimated
+      itemCount={page?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

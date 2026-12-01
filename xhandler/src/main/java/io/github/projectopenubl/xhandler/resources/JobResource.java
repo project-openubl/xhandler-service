@@ -53,7 +53,7 @@ public class JobResource {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<JobModel> page = jobProvider.getJobs(state, name, from, size);
-        return new PageRepresentation<>(page.stream().map(modelToRepresentation::toRepresentation).toList(), size, from);
+        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(), jobProvider.countJobs(state, name), size, from);
     }
 
     @Operation(operationId = "getJob")

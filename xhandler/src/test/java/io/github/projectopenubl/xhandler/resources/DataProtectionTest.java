@@ -126,7 +126,7 @@ class DataProtectionTest {
         as("alice").delete(Api.self(base)).then().statusCode(202).body("status", equalTo("deleting"));
         as("alice").delete(Api.self(base)).then().statusCode(404);
         await().atMost(Duration.ofSeconds(30)).until(() -> as("alice").get(Api.self(base)).then().extract().statusCode() == 404);
-        as("alice").queryParam("name", name).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("items.name", not(hasItem(name)));
+        as("alice").queryParam("name", name).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results.name", not(hasItem(name)));
         // For good, as pulpcore: no row of it is left, the domain's own included
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain));
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.company WHERE domain_id = :p", domain));
@@ -143,7 +143,7 @@ class DataProtectionTest {
         sql("UPDATE xhandler.domain SET status = 'deleting' WHERE id = :t", Map.of("t", domain));
 
         as("alice").queryParam("name", name).get("/xhandler/default/api/v1/domains").then().statusCode(200)
-                .body("items[0].status", equalTo("deleting"));
+                .body("results[0].status", equalTo("deleting"));
         as("alice").get("/xhandler/default/api/v1/domains/" + name).then().statusCode(404);
         as("alice").body(Map.of("ruc", Api.randomRuc(), "razon_social", "X")).post("/xhandler/" + name + "/api/v1/companies")
                 .then().statusCode(404);

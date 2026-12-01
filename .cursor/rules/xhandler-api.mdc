@@ -22,7 +22,8 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
   (never its id): the name comes from the URL through `useSelectedDomain()`
   ([queries](queries.md)). A `404` there can mean a foreign domain: show it as "no existe",
   never as "forbidden" ([ADR 0002](../../../docs/adr/0002-navigation-domain-company.md)).
-- Pages answer `{ items, limit, offset }` with no total ([list-reads](list-reads.md)).
+- Pages are pulpcore's: `{ count, next, previous, results }` ([list-reads](list-reads.md)); a query
+  parameter a list doesn't declare is a 400 `{"errors": ["Invalid Filter: 'x'"]}`.
 - Only the documented filters exist (`state`, `name` for jobs; `status`, `serie`, … for
   documents); don't filter client-side what the API can't.
 

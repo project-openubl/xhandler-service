@@ -37,6 +37,8 @@ public interface ReportProvider {
     /** Ids of the company's reports, newest first. */
     List<UUID> getReportIds(UUID companyId, int limit, int offset);
 
+    long countReports(UUID companyId);
+
     Optional<ReportRow> getReport(UUID id);
 
     Optional<UUID> getReportCompanyId(UUID id);

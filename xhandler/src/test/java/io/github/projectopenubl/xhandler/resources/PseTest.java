@@ -101,6 +101,6 @@ class PseTest {
 
         // Revoking goes back to software mode and tells the domain
         as("alice").delete(base + "/pse/authorization").then().statusCode(200).body("emission_mode", equalTo("software"));
-        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("items.kind", hasItem("pse.authorization_revoked"));
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("results.kind", hasItem("pse.authorization_revoked"));
     }
 }

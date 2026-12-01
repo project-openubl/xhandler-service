@@ -59,6 +59,8 @@ public interface SireProvider {
 
     List<PeriodSummary> getPeriods(UUID companyId, String sunatEnv, String book, int limit, int offset);
 
+    long countPeriods(UUID companyId, String sunatEnv, String book);
+
     /** The file key of SUNAT's proposal, if stored. */
     Optional<String> getProposalRef(UUID id);
 

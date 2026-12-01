@@ -39,7 +39,7 @@ import {
 } from "@app/queries/xhandler/notifications";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 import { notificationKindLabel } from "@app/utils/notificationKinds";
 
 import { NOTIFICATION_LIST_STATE } from "./notificationListState";
@@ -63,7 +63,7 @@ export const NotificationList: React.FC = () => {
       unread: filters.noLeidas || undefined,
     },
   });
-  const notifications = data?.items ?? [];
+  const notifications = data?.results ?? [];
 
   const markRead = useNotificationReadMutation({
     onError: (err) =>
@@ -181,11 +181,7 @@ export const NotificationList: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({
-        pagination,
-        pageSize: notifications.length,
-      })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

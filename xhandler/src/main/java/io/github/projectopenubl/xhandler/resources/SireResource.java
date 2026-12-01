@@ -208,9 +208,10 @@ public class SireResource {
         CompanyModel company = companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(sireProvider.getPeriods(companyId, company.getSunatEnv(), book, size, start).stream()
+        return PageRepresentation.of(sireProvider.getPeriods(companyId, company.getSunatEnv(), book, size, start).stream()
                 .map(r -> new SirePeriodSummaryRepresentation(r.id(), r.book(), r.period(), r.sunatEnv(), r.status(), r.detail(), r.proposalFile(),
-                        r.replacementFile(), r.createdAt(), r.updatedAt())).toList(), size, start);
+                        r.replacementFile(), r.createdAt(), r.updatedAt())).toList(),
+                sireProvider.countPeriods(companyId, company.getSunatEnv(), book), size, start);
     }
 
     /** SUNAT's proposal ({@code proposal}) or the submitted replacement ({@code replacement}), as SUNAT's ZIP. */

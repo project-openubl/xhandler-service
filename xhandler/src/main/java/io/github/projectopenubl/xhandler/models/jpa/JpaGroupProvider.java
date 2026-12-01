@@ -52,6 +52,13 @@ public class JpaGroupProvider implements GroupProvider {
     }
 
     @Override
+    public long countGroups(String name) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.app_group"
+                        + " WHERE CAST(:n AS text) IS NULL OR name ILIKE '%' || CAST(:n AS text) || '%'")
+                .setParameter("n", JpaUserProvider.blankToNull(name)).getSingleResult()).longValue();
+    }
+
+    @Override
     public boolean addGroup(UUID id, String name) {
         return em.createNativeStatement("INSERT INTO xhandler.app_group (id, name) VALUES (:id, :n) ON CONFLICT (name) DO NOTHING")
                 .setParameter("id", id).setParameter("n", name).execute() == 1;
@@ -76,6 +83,12 @@ public class JpaGroupProvider implements GroupProvider {
                         + " FROM xhandler.app_user u JOIN xhandler.group_user gu ON gu.user_id = u.id WHERE gu.group_id = :g"
                         + " ORDER BY u.username LIMIT :limit OFFSET :offset")
                 .setParameter("g", groupId).setParameter("limit", limit).setParameter("offset", offset).getResultList());
+    }
+
+    @Override
+    public long countGroupUsers(UUID groupId) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.group_user WHERE group_id = :g")
+                .setParameter("g", groupId).getSingleResult()).longValue();
     }
 
     @Override

@@ -58,7 +58,7 @@ public class UserResource {
         iam.require(Permission.VIEW_USER);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(users.list(username, email, active, from, size), size, from);
+        return PageRepresentation.of(users.list(username, email, active, from, size), users.count(username, email, active), size, from);
     }
 
     @Operation(operationId = "getUser", summary = "Un usuario con sus grupos (permiso xhandler.view_user)")
@@ -93,7 +93,8 @@ public class UserResource {
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return new PageRepresentation<>(assignments.list(Principal.USER, userId, role, domain, from, size), size, from);
+        return PageRepresentation.of(assignments.list(Principal.USER, userId, role, domain, from, size),
+                assignments.count(Principal.USER, userId, role, domain), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Rol asignado.",

@@ -57,6 +57,14 @@ public class JpaReceptionProvider implements ReceptionProvider {
     }
 
     @Override
+    public long countReceptions(UUID companyId, LocalDate from, LocalDate to) {
+        return ((Number) em.createNativeQuery("""
+                        SELECT count(*) FROM xhandler.reception WHERE company_id = :c
+                          AND (CAST(:from AS date) IS NULL OR fecha_emision >= :from) AND (CAST(:to AS date) IS NULL OR fecha_emision <= :to)""")
+                .setParameter("c", companyId).setParameter("from", from).setParameter("to", to).getSingleResult()).longValue();
+    }
+
+    @Override
     public boolean existsReception(UUID id, UUID companyId) {
         return !em.createNativeQuery("SELECT 1 FROM xhandler.reception WHERE id = :id AND company_id = :c")
                 .setParameter("id", id).setParameter("c", companyId).getResultList().isEmpty();

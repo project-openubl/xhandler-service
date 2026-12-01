@@ -40,6 +40,17 @@ public class JpaRoleAssignmentProvider implements RoleAssignmentProvider {
     }
 
     @Override
+    public long countAssignments(Principal p, UUID principalId, String role, String domainName) {
+        return ((Number) em.createNativeQuery("SELECT count(*) FROM (" + select(p) + "WHERE a." + p.column + " = :p"
+                        + " AND (CAST(:r AS text) IS NULL OR r.name ILIKE '%' || CAST(:r AS text) || '%')"
+                        + " AND (CAST(:d AS text) IS NULL"
+                        + "      OR (CAST(:d AS text) = '' AND a.domain_id IS NULL)"
+                        + "      OR (a.domain_id IS NOT NULL AND xhandler.domain_name(a.domain_id) = CAST(:d AS text)))) q")
+                .setParameter("p", principalId).setParameter("r", JpaUserProvider.blankToNull(role)).setParameter("d", domainName)
+                .getSingleResult()).longValue();
+    }
+
+    @Override
     public Optional<RoleAssignmentModel> getAssignment(Principal p, UUID principalId, UUID assignmentId) {
         return all(em.createNativeQuery(select(p) + "WHERE a." + p.column + " = :p AND a.id = :id")
                 .setParameter("p", principalId).setParameter("id", assignmentId).getResultList()).stream().findFirst();

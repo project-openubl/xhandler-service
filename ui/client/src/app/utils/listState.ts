@@ -44,21 +44,6 @@ export const toPageParams = (
   offset: (pagination.page - 1) * pagination.perPage,
 });
 
-/**
- * xhandler-service pages answer no total (`{ items, limit, offset }`): count what was seen,
- * plus one more page when this one came back full, so the pager offers "next" only then.
- */
-export const estimateItemCount = ({
-  pagination,
-  pageSize,
-}: {
-  pagination: ListPaginationState;
-  pageSize: number;
-}): number =>
-  (pagination.page - 1) * pagination.perPage +
-  pageSize +
-  (pageSize === pagination.perPage ? 1 : 0);
-
 /** A list's sort over its sortable column keys (the endpoint's `ordering` enum); call it at module scope. */
 export const defineSortState = <K extends string>({
   columnKeys,

@@ -27,6 +27,8 @@ public interface PlatformProvider {
     /** Domains of the whole platform, newest first, filtered by name, description or id prefix (SECURITY DEFINER). */
     List<DomainRow> getDomains(String query, int limit, int offset);
 
+    long countDomains(String query);
+
     /** One domain of the platform, deleted ones excluded (SECURITY DEFINER). */
     Optional<DomainRow> getDomain(UUID id);
 

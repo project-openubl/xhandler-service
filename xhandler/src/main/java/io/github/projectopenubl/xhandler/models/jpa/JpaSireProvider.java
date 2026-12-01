@@ -99,6 +99,14 @@ public class JpaSireProvider implements SireProvider {
     }
 
     @Override
+    public long countPeriods(UUID companyId, String sunatEnv, String book) {
+        return ((Number) em.createNativeQuery("""
+                        SELECT count(*) FROM xhandler.sire_period WHERE company_id = :c AND sunat_env = :env
+                          AND (CAST(:b AS text) IS NULL OR book = :b)""")
+                .setParameter("c", companyId).setParameter("env", sunatEnv).setParameter("b", book).getSingleResult()).longValue();
+    }
+
+    @Override
     public Optional<String> getProposalRef(UUID id) {
         List<?> ref = em.createNativeQuery("SELECT proposal_ref FROM xhandler.sire_period WHERE id = :id").setParameter("id", id).getResultList();
         return ref.isEmpty() ? Optional.empty() : Optional.ofNullable((String) ref.get(0));

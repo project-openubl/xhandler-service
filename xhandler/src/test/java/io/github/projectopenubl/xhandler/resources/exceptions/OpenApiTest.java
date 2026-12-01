@@ -90,7 +90,7 @@ class OpenApiTest {
         collect(spec, "", camel);
         assertTrue(camel.isEmpty(), "not snake_case: " + camel);
         assertTrue(spec.at("/components/schemas/DocumentView/properties").has("serie_numero"));
-        assertEquals(Set.of("items", "limit", "offset"), names(spec.at("/components/schemas/PageDocumentView/properties")));
+        assertEquals(Set.of("count", "next", "previous", "results"), names(spec.at("/components/schemas/PageDocumentView/properties")));
     }
 
     @Test

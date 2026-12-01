@@ -32,7 +32,7 @@ import {
 } from "@app/queries/xhandler/groups";
 import { notifyBatchResult } from "@app/utils/batchNotify";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { ADD_USER_GROUP_STATE } from "./addUserGroupState";
 
@@ -68,7 +68,7 @@ const AddUserGroupModalInner: React.FC<IAddUserGroupModalInnerProps> = ({
       name: debouncedNombre || undefined,
     },
   });
-  const groups = data?.items ?? [];
+  const groups = data?.results ?? [];
   const memberOf = new Set(user.groups.map((group) => group.id));
 
   const addToGroups = useUserGroupsAddMutation({
@@ -113,8 +113,7 @@ const AddUserGroupModalInner: React.FC<IAddUserGroupModalInnerProps> = ({
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: groups.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

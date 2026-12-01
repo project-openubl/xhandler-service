@@ -142,7 +142,8 @@ public class DocumentResource {
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
         List<DocumentModel> page = documentProvider.searchDocuments(search, start, size);
-        return new PageRepresentation<>(page.stream().map(modelToRepresentation::toRepresentation).toList(), size, start);
+        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(), documentProvider.countDocuments(search), size,
+                start);
     }
 
     @GET

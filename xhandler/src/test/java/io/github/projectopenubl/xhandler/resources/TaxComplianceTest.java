@@ -121,10 +121,12 @@ class TaxComplianceTest {
 
         // Listed a page at a time, the most recent first
         List<String> first = as("alice").get(base + "/reports?limit=2").then().statusCode(200)
-                .body("items.size()", equalTo(2)).body("limit", equalTo(2)).body("offset", equalTo(0))
-                .body("items[0].register", equalTo("purchases")).extract().path("items.id");
+                .body("results.size()", equalTo(2)).body("previous", org.hamcrest.Matchers.nullValue())
+                .body("next", org.hamcrest.Matchers.endsWith("reports?limit=2&offset=2"))
+                .body("results[0].register", equalTo("purchases")).extract().path("results.id");
         List<String> second = as("alice").get(base + "/reports?limit=2&offset=2").then().statusCode(200)
-                .body("items.size()", equalTo(2)).body("offset", equalTo(2)).extract().path("items.id");
+                .body("results.size()", equalTo(2)).body("previous", org.hamcrest.Matchers.endsWith("reports?limit=2"))
+                .extract().path("results.id");
         assertTrue(java.util.Collections.disjoint(first, second), first + " " + second);
     }
 
@@ -186,7 +188,7 @@ class TaxComplianceTest {
         assertTrue(replacement.contains("\"book\":\"rvie\"") && replacement.contains("\"period\":\"" + period + "\""), replacement);
         sire.poll(domain, UUID.fromString(id));
         as("alice").get(sireBase).then().body("status", equalTo("accepted")).body("replacement_file", equalTo(true));
-        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("items.kind", hasItem("sire.accepted"));
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("results.kind", hasItem("sire.accepted"));
     }
 
     @Test
@@ -216,14 +218,14 @@ class TaxComplianceTest {
         conformity.check(domain, conformityId);
         as("alice").get(docs + credit + "/conformity").then().body("state", equalTo("objected"))
                 .body("suggested_credit_note.kind", equalTo("CreditNote")).body("suggested_credit_note.spec.tipo_nota", equalTo("13"));
-        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("items.kind", hasItem("conformity.objected"));
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("results.kind", hasItem("conformity.objected"));
         String export = as("alice").get(base + "/conformity/export?state=objected").then().statusCode(200).extract().asString();
         assertTrue(export.contains(serieNumero(credit)) && export.contains("objected"), export);
         as("alice").get(base + "/conformity?state=bad").then().statusCode(422);
         as("alice").get(base + "/conformity?state=objected").then().statusCode(200)
-                .body("items.serie_numero", hasItem(serieNumero(credit))).body("limit", equalTo(50));
-        as("alice").get(base + "/conformity?limit=1").then().statusCode(200).body("items.size()", equalTo(1)).body("limit", equalTo(1));
-        as("alice").get(base + "/conformity?state=pending&limit=1&offset=1000").then().statusCode(200).body("items.size()", equalTo(0))
-                .body("offset", equalTo(1000));
+                .body("results.serie_numero", hasItem(serieNumero(credit))).body("count", org.hamcrest.Matchers.greaterThan(0));
+        as("alice").get(base + "/conformity?limit=1").then().statusCode(200).body("results.size()", equalTo(1));
+        as("alice").get(base + "/conformity?state=pending&limit=1&offset=1000").then().statusCode(200).body("results.size()", equalTo(0))
+                .body("next", org.hamcrest.Matchers.nullValue());
     }
 }

@@ -92,6 +92,21 @@ public class JpaJobProvider implements JobProvider {
     }
 
     @Override
+    public long countJobs(String state, String name) {
+        StringBuilder query = new StringBuilder("1 = 1");
+        Map<String, Object> params = new HashMap<>();
+        if (state != null) {
+            query.append(" and state = :state");
+            params.put("state", state);
+        }
+        if (name != null) {
+            query.append(" and name = :name");
+            params.put("name", name);
+        }
+        return repository.count(query.toString(), params);
+    }
+
+    @Override
     public String cancelDomainJob(UUID jobId) {
         Object state = repository.getEntityManager().createNativeQuery("SELECT xhandler.cancel_domain_job(:id)")
                 .setParameter("id", jobId)

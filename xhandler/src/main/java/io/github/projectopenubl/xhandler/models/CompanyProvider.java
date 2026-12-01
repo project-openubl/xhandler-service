@@ -38,6 +38,9 @@ public interface CompanyProvider {
     /** Companies not deleted, oldest first. */
     List<CompanyModel> getCompanies(int offset, int limit);
 
+    /** How many companies {@link #getCompanies} pages over. */
+    long countLiveCompanies();
+
     /**
      * Whether the company is busy: a document waiting for SUNAT (pending_send, in_progress,
      * unknown, voiding) or a waiting or running job about one of its documents, reports or SIRE

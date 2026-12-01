@@ -52,7 +52,7 @@ class RbacTest {
 
     private static String roleId(String name) {
         return as("olga").queryParam("name", name).get("/xhandler/default/api/v1/roles").then().statusCode(200)
-                .extract().path("items.find { it.name == '" + name + "' }.id");
+                .extract().path("results.find { it.name == '" + name + "' }.id");
     }
 
     @Test
@@ -108,8 +108,8 @@ class RbacTest {
                     .body("role_count", notNullValue());
             as("olga").get("/xhandler/default/api/v1/groups/" + groupId).then().statusCode(200).body("user_count", equalTo(1)).body("role_count", equalTo(1));
             as("olga").queryParam("name", group).get("/xhandler/default/api/v1/groups").then().statusCode(200)
-                    .body("items[0].user_count", nullValue()).body("items[0].role_count", nullValue());
-            as("olga").queryParam("username", "carol").get("/xhandler/default/api/v1/users").then().statusCode(200).body("items[0].role_count", nullValue());
+                    .body("results[0].user_count", nullValue()).body("results[0].role_count", nullValue());
+            as("olga").queryParam("username", "carol").get("/xhandler/default/api/v1/users").then().statusCode(200).body("results[0].role_count", nullValue());
 
             as("olga").delete("/xhandler/default/api/v1/groups/" + groupId + "/users/" + carol).then().statusCode(204);
             as("carol").get(Api.self(base(domain))).then().statusCode(404);
@@ -131,9 +131,9 @@ class RbacTest {
             as("carol").get(Api.self(base(domain))).then().statusCode(200);
             as("carol").get(base(newDomain()) + "/companies").then().statusCode(200);
             as("carol").queryParam("name", nameOf(domain)).get("/xhandler/default/api/v1/domains").then().statusCode(200)
-                    .body("items.id", hasItem(domain.toString()));
+                    .body("results.id", hasItem(domain.toString()));
             as("olga").queryParam("domain", "").get("/xhandler/default/api/v1/users/" + carol + "/roles").then().statusCode(200)
-                    .body("items.id", hasItem(assignment));
+                    .body("results.id", hasItem(assignment));
         } finally {
             as("olga").delete("/xhandler/default/api/v1/users/" + carol + "/roles/" + assignment).then().statusCode(204);
         }
@@ -147,7 +147,7 @@ class RbacTest {
                 .then().statusCode(403).body("kind", equalTo("role_locked"));
         as("olga").delete("/xhandler/default/api/v1/roles/" + owner).then().statusCode(403).body("kind", equalTo("role_locked"));
         as("olga").queryParam("locked", true).get("/xhandler/default/api/v1/roles").then().statusCode(200)
-                .body("items.name", hasItem("xhandler.iam_admin"));
+                .body("results.name", hasItem("xhandler.iam_admin"));
 
         as("olga").body(Map.of("name", randomName("r"), "permissions", List.of("xhandler.view_domain", "xhandler.fly")))
                 .post("/xhandler/default/api/v1/roles").then().statusCode(422).body("kind", equalTo("unknown_permission"));
@@ -191,7 +191,7 @@ class RbacTest {
                 .then().statusCode(404);
 
         String ownerAssignment = as("olga").queryParam("domain", nameOf(domain)).get("/xhandler/default/api/v1/users/" + alice + "/roles")
-                .then().statusCode(200).extract().path("items.find { it.role == 'xhandler.domain_owner' }.id");
+                .then().statusCode(200).extract().path("results.find { it.role == 'xhandler.domain_owner' }.id");
         as("alice").delete("/xhandler/default/api/v1/users/" + alice + "/roles/" + ownerAssignment)
                 .then().statusCode(409).body("kind", equalTo("last_owner"));
     }
@@ -202,7 +202,7 @@ class RbacTest {
         String olga = userId("olga");
         as("olga").get("/xhandler/default/api/v1/me").then().statusCode(200).body("is_platform_admin", equalTo(true));
         as("bob").get("/xhandler/default/api/v1/me").then().statusCode(200).body("is_platform_admin", equalTo(false)).body("username", equalTo("bob"));
-        as("olga").queryParam("username", "CARO").get("/xhandler/default/api/v1/users").then().statusCode(200).body("items.id", hasItem(carol));
+        as("olga").queryParam("username", "CARO").get("/xhandler/default/api/v1/users").then().statusCode(200).body("results.id", hasItem(carol));
         as("bob").get("/xhandler/default/api/v1/users").then().statusCode(403);
         as("bob").body(Map.of("is_active", false)).patch("/xhandler/default/api/v1/users/" + carol).then().statusCode(403);
         as("bob").get("/xhandler/default/api/v1/permissions").then().statusCode(200)
@@ -214,7 +214,7 @@ class RbacTest {
         try {
             as("olga").body(Map.of("is_active", false)).patch("/xhandler/default/api/v1/users/" + carol).then().statusCode(200).body("is_active", equalTo(false));
             as("carol").get("/xhandler/default/api/v1/me").then().statusCode(403).body("kind", equalTo("user_inactive"));
-            as("olga").queryParam("is_active", false).get("/xhandler/default/api/v1/users").then().statusCode(200).body("items.id", hasItem(carol));
+            as("olga").queryParam("is_active", false).get("/xhandler/default/api/v1/users").then().statusCode(200).body("results.id", hasItem(carol));
         } finally {
             as("olga").body(Map.of("is_active", true)).patch("/xhandler/default/api/v1/users/" + carol).then().statusCode(200);
         }

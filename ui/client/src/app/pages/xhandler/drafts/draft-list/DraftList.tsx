@@ -41,7 +41,7 @@ import {
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { draftTypeLabel } from "@app/utils/draftTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { DraftCreateModal } from "./components/DraftCreateModal";
 import {
@@ -84,7 +84,7 @@ export const DraftList: React.FC = () => {
   const { data, isLoading, error } = useDraftsListQuery({
     params: { ...toPageParams(pagination), status: filters.estado[0] },
   });
-  const drafts = data?.items ?? [];
+  const drafts = data?.results ?? [];
 
   const deleteDraft = useDraftDeleteMutation({
     onSuccess: () =>
@@ -186,8 +186,7 @@ export const DraftList: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: drafts.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

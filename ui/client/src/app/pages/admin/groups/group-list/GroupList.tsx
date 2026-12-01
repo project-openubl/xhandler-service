@@ -40,7 +40,7 @@ import {
 } from "@app/queries/xhandler/groups";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { GROUP_LIST_STATE } from "./groupListState";
 
@@ -83,7 +83,7 @@ const GroupListContent: React.FC = () => {
       name: debouncedNombre || undefined,
     },
   });
-  const groups = data?.items ?? [];
+  const groups = data?.results ?? [];
 
   const deleteGroup = useGroupDeleteMutation({
     onSuccess: (_data, group) =>
@@ -148,8 +148,7 @@ const GroupListContent: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: groups.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

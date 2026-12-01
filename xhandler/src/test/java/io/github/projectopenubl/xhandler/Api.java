@@ -42,7 +42,7 @@ public final class Api {
     /** The user's first domain, created on first use. */
     public static UUID domainOf(String user) {
         List<Map<String, String>> domains = as(user).queryParam("ordering", "created_at").get("/xhandler/default/api/v1/domains")
-                .then().statusCode(200).extract().path("items");
+                .then().statusCode(200).extract().path("results");
         domains.forEach(d -> NAMES.put(UUID.fromString(d.get("id")), d.get("name")));
         if (!domains.isEmpty()) {
             return UUID.fromString(domains.get(0).get("id"));

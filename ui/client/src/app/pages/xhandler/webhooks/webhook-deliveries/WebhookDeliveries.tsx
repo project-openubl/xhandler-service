@@ -42,7 +42,7 @@ import {
 } from "@app/queries/xhandler/webhooks";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import {
   DELIVERY_STATUS_PRESENTATION,
@@ -91,12 +91,12 @@ export const WebhookDeliveries: React.FC<IWebhookDeliveriesProps> = ({
     options: {
       // Server-derived status: poll while a delivery on the page is still pending.
       refetchInterval: (query) =>
-        query.state.data?.items?.some((item) => item.status === "pending")
+        query.state.data?.results?.some((item) => item.status === "pending")
           ? DEFAULT_REFETCH_INTERVAL
           : false,
     },
   });
-  const deliveries = data?.items ?? [];
+  const deliveries = data?.results ?? [];
 
   const redeliver = useWebhookRedeliverMutation(webhookId, {
     onSuccess: (delivery) =>
@@ -188,8 +188,7 @@ export const WebhookDeliveries: React.FC<IWebhookDeliveriesProps> = ({
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: deliveries.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

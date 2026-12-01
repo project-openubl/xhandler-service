@@ -19,6 +19,8 @@ public interface RoleProvider {
     /** Roles by name fragment (case-insensitive) and lock state, by name. */
     List<RoleModel> getRoles(String name, Boolean locked, int offset, int limit);
 
+    long countRoles(String name, Boolean locked);
+
     /** Creates the role; false if the name is taken. */
     boolean addRole(UUID id, String name, String description, boolean locked);
 

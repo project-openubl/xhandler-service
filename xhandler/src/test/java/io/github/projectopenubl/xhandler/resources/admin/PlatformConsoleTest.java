@@ -39,18 +39,18 @@ class PlatformConsoleTest {
 
         // By a piece of its name or description, any case; and by its id
         as("olga").queryParam("q", name.substring(4).toUpperCase()).get("/xhandler/api/admin/v1/domains").then().statusCode(200)
-                .body("items.id", equalTo(java.util.List.of(domain.toString())));
+                .body("results.id", equalTo(java.util.List.of(domain.toString())));
         as("olga").queryParam("q", description.substring(10).toUpperCase()).get("/xhandler/api/admin/v1/domains").then().statusCode(200)
-                .body("items", hasSize(1))
-                .body("items[0].id", equalTo(domain.toString()))
-                .body("items[0]", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("plan")))
-                .body("items[0].status", equalTo("active"))
-                .body("items[0].companies", equalTo(1))
-                .body("limit", equalTo(50));
+                .body("results", hasSize(1))
+                .body("results[0].id", equalTo(domain.toString()))
+                .body("results[0]", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("plan")))
+                .body("results[0].status", equalTo("active"))
+                .body("results[0].companies", equalTo(1))
+                .body("count", org.hamcrest.Matchers.greaterThan(0));
         as("olga").queryParam("q", domain.toString()).get("/xhandler/api/admin/v1/domains").then().statusCode(200)
-                .body("items.id", equalTo(java.util.List.of(domain.toString())));
+                .body("results.id", equalTo(java.util.List.of(domain.toString())));
         as("olga").queryParam("limit", 2).get("/xhandler/api/admin/v1/domains").then().statusCode(200)
-                .body("items.size()", lessThanOrEqualTo(2));
+                .body("results.size()", lessThanOrEqualTo(2));
 
         as("olga").get("/xhandler/api/admin/v1/domains/" + nameOf(domain)).then().statusCode(200)
                 .body("name", equalTo(name))

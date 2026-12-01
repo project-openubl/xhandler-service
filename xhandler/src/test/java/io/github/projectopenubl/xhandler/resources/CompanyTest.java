@@ -130,9 +130,13 @@ class CompanyTest {
         createCompany("alice", domain, randomRuc());
         createCompany("alice", domain, randomRuc());
         as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/companies?limit=1").then().statusCode(200)
-                .body("items", hasSize(1))
-                .body("limit", equalTo(1))
-                .body("offset", equalTo(0));
+                .body("results", hasSize(1))
+                .body("count", org.hamcrest.Matchers.greaterThan(1))
+                .body("next", org.hamcrest.Matchers.containsString("companies?limit=1&offset=1"))
+                .body("previous", org.hamcrest.Matchers.nullValue());
+        // Unknown filters are refused, as pulpcore's
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/companies?nope=1").then().statusCode(400)
+                .body("errors", org.hamcrest.Matchers.contains("Invalid Filter: 'nope'"));
     }
 
     @Test

@@ -49,7 +49,7 @@ import {
   formatTotal,
   tipoComprobanteLabel,
 } from "@app/utils/documentPresentation";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { ReceptionDetailModal } from "./components/ReceptionDetailModal";
 import { ReceptionUploadModal } from "./components/ReceptionUploadModal";
@@ -97,7 +97,7 @@ export const ReceptionList: React.FC<IReceptionListProps> = ({ companyId }) => {
       to: filters.hasta || undefined,
     },
   });
-  const receptions = data?.items ?? [];
+  const receptions = data?.results ?? [];
 
   const download = useReceptionFileDownloadMutation({
     onError: (err) =>
@@ -184,8 +184,7 @@ export const ReceptionList: React.FC<IReceptionListProps> = ({ companyId }) => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: receptions.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

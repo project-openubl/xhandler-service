@@ -99,7 +99,7 @@ class ConsoleApiTest {
         Api.named(domain, renamed);
         String base = "/xhandler/" + renamed + "/api/v1";
         as("alice").get(Api.self(base)).then().body("description", equalTo("Nombre nuevo"));
-        as("alice").queryParam("name", renamed).get("/xhandler/default/api/v1/domains").then().body("items[0].description", equalTo("Nombre nuevo"));
+        as("alice").queryParam("name", renamed).get("/xhandler/default/api/v1/domains").then().body("results[0].description", equalTo("Nombre nuevo"));
         as("alice").body(Map.of("name", " ")).put(Api.self(base)).then().statusCode(422);
 
         as("alice").get(base + "/notification-settings").then().statusCode(200).body("notification_email", nullValue());
@@ -145,7 +145,7 @@ class ConsoleApiTest {
         Map<String, String> company = Map.of("ruc", randomRuc(), "razon_social", "Empresa idempotente");
         String id = as("alice").header("Idempotency-Key", key).body(company).post(base).then().statusCode(201).extract().path("id");
         as("alice").header("Idempotency-Key", key).body(company).post(base).then().statusCode(201).body("id", equalTo(id));
-        as("alice").get(base).then().body("items.id", hasSize(1));
+        as("alice").get(base).then().body("results.id", hasSize(1));
 
         String seriesKey = UUID.randomUUID().toString();
         Map<String, Object> series = Map.of("tipo_comprobante", "01", "serie", "F777");
@@ -183,9 +183,9 @@ class ConsoleApiTest {
             }
         });
         String base = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/sire";
-        as("alice").get(base).then().statusCode(200).body("items.period", contains("202602", "202602", "202601"))
-                .body("items.book", contains("rce", "rvie", "rvie")).body("items[0].status", equalTo("requested"));
-        as("alice").get(base + "?book=rvie&limit=1").then().statusCode(200).body("items.period", contains("202602")).body("limit", equalTo(1));
+        as("alice").get(base).then().statusCode(200).body("results.period", contains("202602", "202602", "202601"))
+                .body("results.book", contains("rce", "rvie", "rvie")).body("results[0].status", equalTo("requested"));
+        as("alice").get(base + "?book=rvie&limit=1").then().statusCode(200).body("results.period", contains("202602")).body("count", equalTo(2));
         as("alice").get(base + "?book=otro").then().statusCode(422);
         as("alice").get(base + "/rvie/202601").then().statusCode(200).body("book", equalTo("rvie"));
         as("bob").get(base).then().statusCode(404);
@@ -235,12 +235,12 @@ class ConsoleApiTest {
         }).id().toString();
         String base = "/xhandler/" + nameOf(domain) + "/api/v1/documents";
 
-        as("alice").queryParam("customer_numero", dni).get(base).then().statusCode(200).body("items.id", contains(mine));
-        as("alice").queryParam("customer_nombre", "juan").get(base).then().body("items.id", hasItems(mine, other));
-        as("alice").queryParam("customer_nombre", "JUANA 100%").get(base).then().body("items.id", contains(mine));
+        as("alice").queryParam("customer_numero", dni).get(base).then().statusCode(200).body("results.id", contains(mine));
+        as("alice").queryParam("customer_nombre", "juan").get(base).then().body("results.id", hasItems(mine, other));
+        as("alice").queryParam("customer_nombre", "JUANA 100%").get(base).then().body("results.id", contains(mine));
         // LIKE wildcards in the term are literal
-        as("alice").queryParam("customer_nombre", "juan_").get(base).then().body("items.id", hasSize(0));
-        as("alice").queryParam("customer_nombre", "pérez").get(base).then().body("items.id", not(hasItem(mine)));
+        as("alice").queryParam("customer_nombre", "juan_").get(base).then().body("results.id", hasSize(0));
+        as("alice").queryParam("customer_nombre", "pérez").get(base).then().body("results.id", not(hasItem(mine)));
     }
 
     @Test

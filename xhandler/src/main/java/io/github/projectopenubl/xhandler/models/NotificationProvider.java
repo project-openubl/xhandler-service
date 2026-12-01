@@ -32,6 +32,8 @@ public interface NotificationProvider {
     /** Newest first; only unread ones when {@code unreadOnly}. */
     List<NotificationRow> getNotifications(boolean unreadOnly, int limit, int offset);
 
+    long countNotifications(boolean unreadOnly);
+
     /** False when the notification doesn't exist. */
     boolean markNotificationRead(UUID id);
 

@@ -52,13 +52,14 @@ const setUp = () => {
   const mutate = vi.fn();
   vi.mocked(useUsersListQuery).mockReturnValue({
     data: {
-      items: [
+      results: [
         user("u1", "alice"),
         user("u2", "bob", [{ id: "g1", name: "contadores" }]),
         user("u3", "carol"),
       ],
-      limit: 10,
-      offset: 0,
+      count: 3,
+      next: null,
+      previous: null,
     },
     isLoading: false,
     error: null,

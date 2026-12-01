@@ -37,7 +37,7 @@ import {
 } from "@app/queries/xhandler/roles";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { estimateItemCount, toPageParams } from "@app/utils/listState";
+import { toPageParams } from "@app/utils/listState";
 
 import { RoleModal } from "./components/RoleModal";
 import { ROLE_LIST_STATE } from "./roleListState";
@@ -96,7 +96,7 @@ const RoleListContent: React.FC = () => {
       locked: bloqueado ? bloqueado === "si" : undefined,
     },
   });
-  const roles = data?.items ?? [];
+  const roles = data?.results ?? [];
 
   const deleteRole = useRoleDeleteMutation({
     onSuccess: (_data, role) =>
@@ -184,8 +184,7 @@ const RoleListContent: React.FC = () => {
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={estimateItemCount({ pagination, pageSize: roles.length })}
-      isCountEstimated
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />

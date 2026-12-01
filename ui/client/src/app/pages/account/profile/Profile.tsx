@@ -128,9 +128,9 @@ export const Profile: React.FC = () => {
                       <Skeleton screenreaderText="Cargando dominios" />
                     ) : domains.error || !xhandler.isAvailable ? (
                       "No se pudieron cargar tus dominios."
-                    ) : (domains.data?.items ?? []).length > 0 ? (
+                    ) : (domains.data?.results ?? []).length > 0 ? (
                       <LabelGroup aria-label="Dominios" numLabels={5}>
-                        {(domains.data?.items ?? []).map((domain) => (
+                        {(domains.data?.results ?? []).map((domain) => (
                           <Label key={domain.id} isCompact>
                             {domain.name}
                           </Label>

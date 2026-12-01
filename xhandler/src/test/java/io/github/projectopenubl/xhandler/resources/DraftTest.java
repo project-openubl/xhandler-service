@@ -111,7 +111,7 @@ class DraftTest {
                 .body("spec.observaciones", equalTo("Entrega en tienda"));
         as("alice").body(edited).put(base + "/drafts/" + id).then().statusCode(409).body("kind", equalTo("draft_changed"));
 
-        as("alice").get(base + "/drafts?status=draft&company_id=" + company).then().statusCode(200).body("items.id", hasItem(id));
+        as("alice").get(base + "/drafts?status=draft&company_id=" + company).then().statusCode(200).body("results.id", hasItem(id));
 
         // Issue: only the version the user reviewed, numbered by emit like any document
         as("alice").post(base + "/drafts/" + id + "/issue?version=1").then().statusCode(409).body("kind", equalTo("draft_changed"));
@@ -124,8 +124,8 @@ class DraftTest {
         as("alice").get(base + "/drafts/" + id).then().statusCode(200)
                 .body("status", equalTo("issued"))
                 .body("document_id", equalTo(documentId));
-        as("alice").get(base + "/drafts?status=draft&company_id=" + company).then().body("items.id", not(hasItem(id)));
-        as("alice").get(base + "/drafts?status=issued&company_id=" + company).then().body("items.id", hasItem(id));
+        as("alice").get(base + "/drafts?status=draft&company_id=" + company).then().body("results.id", not(hasItem(id)));
+        as("alice").get(base + "/drafts?status=issued&company_id=" + company).then().body("results.id", hasItem(id));
 
         // An issued draft is history: no edit, no second issue, no delete
         as("alice").body(draft("Invoice", Map.of())).put(base + "/drafts/" + id).then().statusCode(409).body("kind", equalTo("draft_issued"));
@@ -174,7 +174,7 @@ class DraftTest {
         assertEquals(1, statuses.stream().filter(s -> s == 201).count(), statuses.toString());
         assertTrue(statuses.stream().allMatch(s -> s == 201 || s == 409 || s == 503), statuses.toString());
         List<String> numbers = as("alice").get(base + "/documents?company_id=" + company).then().statusCode(200)
-                .extract().path("items.serie_numero");
+                .extract().path("results.serie_numero");
         assertEquals(List.of("F001-1"), numbers, "one document: the losing issues created none");
         String documentId = as("alice").get(base + "/drafts/" + id).then().extract().path("document_id");
 
@@ -207,7 +207,7 @@ class DraftTest {
         String other = create(draft("Invoice", Map.of())).path("id");
         as("alice").header("Idempotency-Key", key).post(base + "/drafts/" + other + "/issue").then().statusCode(422)
                 .body("kind", equalTo("idempotency_key_reused"));
-        List<String> numbers = as("alice").get(base + "/documents?company_id=" + company).then().extract().path("items.serie_numero");
+        List<String> numbers = as("alice").get(base + "/documents?company_id=" + company).then().extract().path("results.serie_numero");
         assertEquals(List.of("F001-1"), numbers);
     }
 
@@ -308,7 +308,7 @@ class DraftTest {
         as("alice").delete(base + "/drafts/" + id).then().statusCode(204);
         as("alice").get(base + "/drafts/" + id).then().statusCode(404);
         as("alice").post(base + "/drafts/" + id + "/issue").then().statusCode(404);
-        as("alice").get(base + "/drafts?company_id=" + company).then().body("items.id", not(hasItem(id)));
+        as("alice").get(base + "/drafts?company_id=" + company).then().body("results.id", not(hasItem(id)));
     }
 
     @Test
