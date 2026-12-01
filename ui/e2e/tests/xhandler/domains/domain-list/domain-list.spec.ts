@@ -63,6 +63,7 @@ test("creates a domain with a label, finds it by name and label, edits and delet
   await expect(row).toContainText("Predeterminado");
   // …and by its name
   await page.getByRole("button", { name: "Limpiar filtros" }).first().click();
+  await domainsPage.chooseFilter("Etiqueta", "Nombre");
   await page.getByPlaceholder("Filtrar por nombre").fill(domain);
   await expect(row).toContainText(`e2e=${domain}`);
 
