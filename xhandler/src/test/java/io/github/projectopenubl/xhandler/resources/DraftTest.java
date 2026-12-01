@@ -325,7 +325,7 @@ class DraftTest {
     void another_domains_drafts_are_not_found() {
         String id = create(draft("Invoice", Map.of())).path("id");
         UUID bobs = domainOf("bob");
-        as("bob").get("/xhandler/" + nameOf(domain) + "/api/v1/drafts/" + id).then().statusCode(404);
+        as("bob").get("/xhandler/" + nameOf(domain) + "/api/v1/drafts/" + id).then().statusCode(403);
         as("bob").get("/xhandler/" + nameOf(bobs) + "/api/v1/drafts/" + id).then().statusCode(404);
         as("bob").post("/xhandler/" + nameOf(bobs) + "/api/v1/drafts/" + id + "/issue").then().statusCode(404);
         as("bob").body(draft("Invoice", Map.of())).post("/xhandler/" + nameOf(bobs) + "/api/v1/companies/" + company + "/drafts").then().statusCode(404);

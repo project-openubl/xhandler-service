@@ -502,7 +502,7 @@
           },
           "status" : {
             "type" : "string",
-            "description" : "active; migrating mientras un trabajo mueve sus archivos a otro almacenamiento (POST …/migrate); deleting mientras un trabajo borra sus datos (DELETE /domains/{domain})."
+            "description" : "active; migrating mientras una tarea mueve sus archivos a otro almacenamiento (POST …/migrate); deleting mientras una tarea borra sus datos (DELETE /domains/{domain})."
           },
           "storage_class" : {
             "type" : "string",
@@ -522,61 +522,6 @@
           },
           "updated_at" : {
             "$ref" : "#/components/schemas/Instant"
-          },
-          "permissions" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            },
-            "description" : "Permisos del usuario en el dominio (códigos `xhandler.*`)."
-          }
-        }
-      },
-      "DomainRoleRequest" : {
-        "type" : "object",
-        "required" : [ "role" ],
-        "properties" : {
-          "role" : {
-            "type" : "string",
-            "pattern" : "\\S"
-          },
-          "users" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            },
-            "description" : "Nombres de usuario."
-          },
-          "groups" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            },
-            "description" : "Nombres de grupo."
-          }
-        }
-      },
-      "DomainRoleView" : {
-        "type" : "object",
-        "required" : [ "role", "users", "groups" ],
-        "properties" : {
-          "role" : {
-            "type" : "string"
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "users" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/UserRef"
-            }
-          },
-          "groups" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/GroupRef"
-            }
           }
         }
       },
@@ -1169,7 +1114,7 @@
       },
       "PermissionView" : {
         "type" : "object",
-        "required" : [ "codename", "description", "scope" ],
+        "required" : [ "codename", "description", "content_type" ],
         "properties" : {
           "codename" : {
             "type" : "string"
@@ -1177,10 +1122,9 @@
           "description" : {
             "type" : "string"
           },
-          "scope" : {
+          "content_type" : {
             "type" : "string",
-            "description" : "`domain`: vale en un dominio (o en todos con una asignación global); `global`: usuarios, grupos y roles.",
-            "enum" : [ "domain", "global" ]
+            "description" : "El modelo del permiso: `domain`, `company`, `document`, `task`, `group`, …"
           }
         }
       },
@@ -1197,24 +1141,6 @@
           },
           "in_app" : {
             "type" : "boolean"
-          }
-        }
-      },
-      "PrincipalsView" : {
-        "type" : "object",
-        "required" : [ "users", "groups" ],
-        "properties" : {
-          "users" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/GroupUserView"
-            }
-          },
-          "groups" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/GroupRef"
-            }
           }
         }
       },
@@ -1430,21 +1356,49 @@
             "description" : "Nombre del rol.",
             "pattern" : "\\S"
           },
+          "content_object" : {
+            "type" : "string",
+            "description" : "href del objeto; `null`: global o en un dominio."
+          },
+          "content_object_prn" : {
+            "type" : "string",
+            "description" : "PRN del objeto, en lugar de su href."
+          },
           "domain" : {
             "type" : "string",
-            "description" : "Nombre del dominio; `null` u omitido: en todos los dominios."
+            "description" : "href (o PRN) del dominio; excluyente con el objeto."
           }
         }
       },
       "RoleAssignmentView" : {
         "type" : "object",
-        "required" : [ "id", "role", "permissions", "created_at" ],
+        "required" : [ "xh_href", "prn", "xh_created", "role", "permissions" ],
         "properties" : {
-          "id" : {
-            "$ref" : "#/components/schemas/UUID"
+          "xh_href" : {
+            "type" : "string"
+          },
+          "prn" : {
+            "type" : "string"
+          },
+          "xh_created" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
           },
           "role" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Nombre del rol."
+          },
+          "content_object" : {
+            "type" : "string",
+            "description" : "El objeto sobre el que vale el rol (href); `null`: global o en un dominio."
+          },
+          "content_object_prn" : {
+            "type" : "string",
+            "description" : "El objeto sobre el que vale el rol (PRN)."
+          },
+          "domain" : {
+            "type" : "string",
+            "description" : "El dominio donde vale el rol, sobre sus objetos (href); `null`: global o sobre un objeto."
           },
           "description" : {
             "type" : "string"
@@ -1454,14 +1408,6 @@
             "items" : {
               "type" : "string"
             }
-          },
-          "domain" : {
-            "type" : "string",
-            "description" : "Nombre del dominio; `null`: la asignación vale en todos los dominios."
-          },
-          "created_at" : {
-            "type" : "string",
-            "$ref" : "#/components/schemas/Instant"
           }
         }
       },
@@ -2167,18 +2113,6 @@
           },
           "active" : {
             "type" : "boolean"
-          }
-        }
-      },
-      "UserRef" : {
-        "type" : "object",
-        "required" : [ "id", "username" ],
-        "properties" : {
-          "id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "username" : {
-            "type" : "string"
           }
         }
       },
@@ -3294,7 +3228,7 @@
         } ],
         "responses" : {
           "202" : {
-            "description" : "La empresa se está eliminando; la borra un trabajo.",
+            "description" : "La empresa se está eliminando; la borra una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -3304,7 +3238,7 @@
             }
           },
           "409" : {
-            "description" : "La empresa tiene comprobantes esperando a SUNAT o trabajos en curso.",
+            "description" : "La empresa tiene comprobantes esperando a SUNAT o tareas en curso.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6864,7 +6798,7 @@
         } ],
         "responses" : {
           "202" : {
-            "description" : "Propuesta solicitada a SUNAT; la trae un trabajo.",
+            "description" : "Propuesta solicitada a SUNAT; la trae una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -6948,7 +6882,7 @@
         },
         "responses" : {
           "202" : {
-            "description" : "Reemplazo enviado a SUNAT; lo sigue un trabajo.",
+            "description" : "Reemplazo enviado a SUNAT; lo sigue una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -7506,7 +7440,7 @@
         },
         "responses" : {
           "202" : {
-            "description" : "Correo encolado: lo envía un trabajo.",
+            "description" : "Correo encolado: lo envía una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8244,8 +8178,18 @@
           "required" : true
         },
         "responses" : {
+          "200" : {
+            "description" : "Nada que cambiar: el dominio, sin tarea (como el AsyncUpdateMixin de pulpcore).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Domain"
+                }
+              }
+            }
+          },
           "202" : {
-            "description" : "Actualización encargada a un trabajo.",
+            "description" : "Actualización encargada a una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8332,8 +8276,18 @@
           "required" : true
         },
         "responses" : {
+          "200" : {
+            "description" : "Nada que cambiar: el dominio, sin tarea (como el AsyncUpdateMixin de pulpcore).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Domain"
+                }
+              }
+            }
+          },
           "202" : {
-            "description" : "Actualización encargada a un trabajo.",
+            "description" : "Actualización encargada a una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8470,7 +8424,7 @@
         } ],
         "responses" : {
           "202" : {
-            "description" : "El dominio se está eliminando; lo borra un trabajo.",
+            "description" : "El dominio se está eliminando; lo borra una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8550,7 +8504,7 @@
         },
         "responses" : {
           "202" : {
-            "description" : "Migración encargada a un trabajo.",
+            "description" : "Migración encargada a una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8612,7 +8566,6 @@
     },
     "/xhandler/{domain}/api/v1/domains/{name}/my_permissions" : {
       "get" : {
-        "summary" : "Los permisos del usuario en el dominio",
         "operationId" : "getMyDomainPermissions",
         "parameters" : [ {
           "name" : "name",
@@ -8665,331 +8618,8 @@
             }
           }
         },
-        "tags" : [ "Domain Role Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/xhandler/{domain}/api/v1/domains/{name}/principals" : {
-      "get" : {
-        "summary" : "Busca usuarios (por nombre de usuario o correo) y grupos (por nombre) con coincidencia exacta (xhandler.manage_roles_domain)",
-        "operationId" : "findDomainPrincipals",
-        "parameters" : [ {
-          "name" : "name",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "description" : "Nombre de usuario, correo o nombre de grupo exactos.",
-          "name" : "q",
-          "in" : "query",
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PrincipalsView"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Domain Role Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/xhandler/{domain}/api/v1/domains/{name}/roles" : {
-      "get" : {
-        "summary" : "Roles asignados en el dominio y a quién (xhandler.manage_roles_domain)",
-        "operationId" : "listDomainRoles",
-        "parameters" : [ {
-          "name" : "name",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/DomainRoleView"
-                  }
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Domain Role Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/xhandler/{domain}/api/v1/domains/{name}/roles/add" : {
-      "post" : {
-        "summary" : "Da un rol en el dominio a usuarios y grupos (xhandler.manage_roles_domain)",
-        "operationId" : "addDomainRole",
-        "parameters" : [ {
-          "name" : "name",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/DomainRoleRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "El rol con sus usuarios y grupos en el dominio.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DomainRoleView"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Sin permiso, o el rol tiene permisos que usted no tiene en el dominio (permission_escalation).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Domain Role Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/xhandler/{domain}/api/v1/domains/{name}/roles/remove" : {
-      "post" : {
-        "summary" : "Quita un rol en el dominio a usuarios y grupos (xhandler.manage_roles_domain)",
-        "operationId" : "removeDomainRole",
-        "parameters" : [ {
-          "name" : "name",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/DomainRoleRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "El rol con sus usuarios y grupos en el dominio.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/DomainRoleView"
-                }
-              }
-            }
-          },
-          "403" : {
-            "description" : "Sin permiso, o el rol tiene permisos que usted no tiene en el dominio (permission_escalation).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "Dejaría al dominio sin propietario directo (last_owner).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Rol, usuario o grupo desconocido (unknown_role, unknown_user, unknown_group).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "tags" : [ "Domain Role Resource" ],
+        "summary" : "My Permissions",
+        "tags" : [ "Domain Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
@@ -10238,7 +9868,7 @@
     },
     "/xhandler/{domain}/api/v1/groups/{groupId}/roles" : {
       "get" : {
-        "summary" : "Roles asignados a un grupo (permiso xhandler.manage_roles_group)",
+        "summary" : "Roles asignados (UserRole/GroupRole de pulpcore; solo superusuario)",
         "operationId" : "listGroupRoles",
         "parameters" : [ {
           "name" : "groupId",
@@ -10248,7 +9878,14 @@
             "$ref" : "#/components/schemas/UUID"
           }
         }, {
-          "description" : "Nombre del dominio; vacío: solo las asignaciones globales.",
+          "description" : "href del objeto, o `null`: las asignaciones sin objeto.",
+          "name" : "content_object",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "href del dominio, o `null`: las asignaciones sin dominio.",
           "name" : "domain",
           "in" : "query",
           "schema" : {
@@ -10269,8 +9906,37 @@
             "format" : "int32"
           }
         }, {
-          "description" : "Parte del nombre del rol.",
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "role",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role__startswith",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -10325,7 +9991,7 @@
         } ]
       },
       "post" : {
-        "summary" : "Asigna un rol a un grupo, en un dominio o global (xhandler.manage_roles_group, o xhandler.manage_roles_domain en el dominio)",
+        "summary" : "Asigna un rol: global, en un dominio o sobre un objeto (solo superusuario)",
         "operationId" : "addGroupRole",
         "parameters" : [ {
           "name" : "groupId",
@@ -10364,28 +10030,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Sin permiso, o el rol tiene permisos que usted no tiene (permission_escalation).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "El grupo ya tiene el rol ahí (role_assigned).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "400" : {
-            "description" : "Rol desconocido (unknown_role).",
+            "description" : "Rol u objeto desconocido, dominio y objeto a la vez, un rol sin permisos sobre ese objeto o dominio, o ya asignado.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -10426,7 +10072,7 @@
     },
     "/xhandler/{domain}/api/v1/groups/{groupId}/roles/{assignmentId}" : {
       "delete" : {
-        "summary" : "Quita un rol asignado a un grupo",
+        "summary" : "Quita una asignación de rol (solo superusuario)",
         "operationId" : "removeGroupRole",
         "parameters" : [ {
           "name" : "assignmentId",
@@ -10454,6 +10100,72 @@
         "responses" : {
           "204" : {
             "description" : "Asignación eliminada."
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Una asignación de rol (solo superusuario)",
+        "operationId" : "getGroupRole",
+        "parameters" : [ {
+          "name" : "assignmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleAssignmentView"
+                }
+              }
+            }
           },
           "401" : {
             "description" : "Sin token o con un token inválido (sin cuerpo)."
@@ -12609,7 +12321,7 @@
     },
     "/xhandler/{domain}/api/v1/users/{userId}/roles" : {
       "get" : {
-        "summary" : "Roles asignados a un usuario (permiso xhandler.manage_roles_user)",
+        "summary" : "Roles asignados (UserRole/GroupRole de pulpcore; solo superusuario)",
         "operationId" : "listUserRoles",
         "parameters" : [ {
           "name" : "userId",
@@ -12619,7 +12331,14 @@
             "$ref" : "#/components/schemas/UUID"
           }
         }, {
-          "description" : "Nombre del dominio; vacío: solo las asignaciones globales.",
+          "description" : "href del objeto, o `null`: las asignaciones sin objeto.",
+          "name" : "content_object",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "href del dominio, o `null`: las asignaciones sin dominio.",
           "name" : "domain",
           "in" : "query",
           "schema" : {
@@ -12640,8 +12359,37 @@
             "format" : "int32"
           }
         }, {
-          "description" : "Parte del nombre del rol.",
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "role",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "role__startswith",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -12696,7 +12444,7 @@
         } ]
       },
       "post" : {
-        "summary" : "Asigna un rol a un usuario, en un dominio o global (xhandler.manage_roles_user, o xhandler.manage_roles_domain en el dominio)",
+        "summary" : "Asigna un rol: global, en un dominio o sobre un objeto (solo superusuario)",
         "operationId" : "addUserRole",
         "parameters" : [ {
           "name" : "userId",
@@ -12735,28 +12483,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Sin permiso, o el rol tiene permisos que usted no tiene (permission_escalation).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "El usuario ya tiene el rol ahí (role_assigned).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "400" : {
-            "description" : "Rol desconocido (unknown_role).",
+            "description" : "Rol u objeto desconocido, dominio y objeto a la vez, un rol sin permisos sobre ese objeto o dominio, o ya asignado.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -12797,7 +12525,7 @@
     },
     "/xhandler/{domain}/api/v1/users/{userId}/roles/{assignmentId}" : {
       "delete" : {
-        "summary" : "Quita un rol asignado a un usuario",
+        "summary" : "Quita una asignación de rol (solo superusuario)",
         "operationId" : "removeUserRole",
         "parameters" : [ {
           "name" : "assignmentId",
@@ -12826,12 +12554,68 @@
           "204" : {
             "description" : "Asignación eliminada."
           },
-          "409" : {
-            "description" : "Es el último propietario directo del dominio (last_owner).",
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "User Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Una asignación de rol (solo superusuario)",
+        "operationId" : "getUserRole",
+        "parameters" : [ {
+          "name" : "assignmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoleAssignmentView"
                 }
               }
             }

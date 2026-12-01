@@ -68,7 +68,7 @@ public class VoidingManager {
      */
     public DocumentModel cancelVoid(UUID domainId, UUID documentId) {
         return QuarkusTransaction.requiringNew().call(() -> {
-            DomainScope scope = access.enter(domainId, Permission.VOID_DOCUMENT);
+            DomainScope scope = access.enter(domainId);
             DocumentModel original = documentProvider.getDocumentForUpdate(documentId).orElse(null);
             if (original == null) {
                 throw ApiException.notFound();
@@ -100,7 +100,7 @@ public class VoidingManager {
     }
 
     private DocumentModel voidInTransaction(UUID domainId, UUID documentId, VoidRequestRepresentation request, String correlationId, boolean platform) {
-        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId, Permission.VOID_DOCUMENT);
+        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId);
         DocumentModel original = documentProvider.getDocument(documentId).orElse(null);
         if (original == null) {
             throw ApiException.notFound();

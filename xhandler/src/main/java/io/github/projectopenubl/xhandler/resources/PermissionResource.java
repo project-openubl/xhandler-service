@@ -24,7 +24,7 @@ public class PermissionResource {
     public List<PermissionRepresentation> list() {
         currentActor.get();
         return Arrays.stream(Permission.values())
-                .map(p -> new PermissionRepresentation(p.codename(), p.description(), p.scope().json()))
+                .map(p -> new PermissionRepresentation(p.codename(), p.description(), p.model().label()))
                 .toList();
     }
 }

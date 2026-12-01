@@ -1,5 +1,7 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import java.util.List;
+
 import io.github.projectopenubl.xhandler.managers.RoleAssignmentManager;
 import io.github.projectopenubl.xhandler.managers.UserManager;
 import io.github.projectopenubl.xhandler.models.RoleAssignmentProvider.Principal;
@@ -9,8 +11,6 @@ import io.github.projectopenubl.xhandler.representations.idm.RoleAssignmentReque
 import io.github.projectopenubl.xhandler.representations.idm.UserRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.UserUpdateRepresentation;
 import io.github.projectopenubl.xhandler.security.CurrentActor;
-import io.github.projectopenubl.xhandler.security.IamAccess;
-import io.github.projectopenubl.xhandler.security.Permission;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.DELETE;
@@ -37,13 +37,11 @@ public class UserResource {
 
     private final UserManager users;
     private final RoleAssignmentManager assignments;
-    private final IamAccess iam;
     private final CurrentActor currentActor;
 
-    public UserResource(UserManager users, RoleAssignmentManager assignments, IamAccess iam, CurrentActor currentActor) {
+    public UserResource(UserManager users, RoleAssignmentManager assignments, CurrentActor currentActor) {
         this.users = users;
         this.assignments = assignments;
-        this.iam = iam;
         this.currentActor = currentActor;
     }
 
@@ -55,7 +53,6 @@ public class UserResource {
             @Parameter(description = "Correo exacto.") @QueryParam("email") String email,
             @QueryParam("is_active") Boolean active,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        iam.require(Permission.VIEW_USER);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         return PageRepresentation.of(users.list(username, email, active, from, size), users.count(username, email, active), size, from);
@@ -66,7 +63,6 @@ public class UserResource {
     @Path("/{userId}")
     @Transactional
     public UserRepresentation get(@PathParam("userId") UUID userId) {
-        iam.require(Permission.VIEW_USER);
         return users.get(userId);
     }
 
@@ -79,50 +75,53 @@ public class UserResource {
     @Path("/{userId}")
     @Transactional
     public UserRepresentation update(@PathParam("userId") UUID userId, @Valid UserUpdateRepresentation request) {
-        iam.require(Permission.CHANGE_USER);
         return users.setActive(userId, request.isActive(), currentActor.userId());
     }
 
-    @Operation(operationId = "listUserRoles", summary = "Roles asignados a un usuario (permiso xhandler.manage_roles_user)")
+    @Operation(operationId = "listUserRoles", summary = "Roles asignados (UserRole/GroupRole de pulpcore; solo superusuario)")
     @GET
     @Path("/{userId}/roles")
     @Transactional
-    public PageRepresentation<RoleAssignmentRepresentation> listRoles(@PathParam("userId") UUID userId,
-            @Parameter(description = "Parte del nombre del rol.") @QueryParam("role") String role,
-            @Parameter(description = "Nombre del dominio; vacío: solo las asignaciones globales.") @QueryParam("domain") String domain,
-            @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+    public PageRepresentation<RoleAssignmentRepresentation> listRoles(@PathParam("userId") UUID principalId,
+            @QueryParam("role") String role, @QueryParam("role__in") String roleIn, @QueryParam("role__contains") String roleContains,
+            @QueryParam("role__icontains") String roleIcontains, @QueryParam("role__startswith") String roleStartswith,
+            @Parameter(description = "href del objeto, o `null`: las asignaciones sin objeto.") @QueryParam("content_object") String contentObject,
+            @Parameter(description = "href del dominio, o `null`: las asignaciones sin dominio.") @QueryParam("domain") String domain,
+            @QueryParam("ordering") String ordering, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+        List<RoleAssignmentRepresentation> all = assignments.list(Principal.USER, principalId, new RoleAssignmentManager.Filter(role,
+                roleIn == null ? null : List.of(roleIn.split(",")), roleContains, roleIcontains, roleStartswith, contentObject, domain, ordering));
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return PageRepresentation.of(assignments.list(Principal.USER, userId, role, domain, from, size),
-                assignments.count(Principal.USER, userId, role, domain), size, from);
+        return PageRepresentation.of(all.subList(Math.min(from, all.size()), Math.min(from + size, all.size())), all.size(), size, from);
+    }
+
+    @Operation(operationId = "getUserRole", summary = "Una asignación de rol (solo superusuario)")
+    @GET
+    @Path("/{userId}/roles/{assignmentId}")
+    @Transactional
+    public RoleAssignmentRepresentation getRole(@PathParam("userId") UUID principalId, @PathParam("assignmentId") UUID assignmentId) {
+        return assignments.get(Principal.USER, principalId, assignmentId);
     }
 
     @APIResponse(responseCode = "201", description = "Rol asignado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = RoleAssignmentRepresentation.class)))
-    @APIResponse(responseCode = "403", description = "Sin permiso, o el rol tiene permisos que usted no tiene (permission_escalation).",
+    @APIResponse(responseCode = "400", description = "Rol u objeto desconocido, dominio y objeto a la vez, un rol sin permisos sobre ese objeto o dominio, o ya asignado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "409", description = "El usuario ya tiene el rol ahí (role_assigned).",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "400", description = "Rol desconocido (unknown_role).",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @Operation(operationId = "addUserRole",
-            summary = "Asigna un rol a un usuario, en un dominio o global (xhandler.manage_roles_user, o xhandler.manage_roles_domain en el dominio)")
+    @Operation(operationId = "addUserRole", summary = "Asigna un rol: global, en un dominio o sobre un objeto (solo superusuario)")
     @POST
     @Path("/{userId}/roles")
     @Transactional
-    public Response addRole(@PathParam("userId") UUID userId, @Valid RoleAssignmentRequestRepresentation request) {
-        return Response.status(201).entity(assignments.assign(Principal.USER, userId, request.role(), request.domain())).build();
+    public Response addRole(@PathParam("userId") UUID principalId, @Valid RoleAssignmentRequestRepresentation request) {
+        return Response.status(201).entity(assignments.assign(Principal.USER, principalId, request)).build();
     }
 
     @APIResponse(responseCode = "204", description = "Asignación eliminada.")
-    @APIResponse(responseCode = "409", description = "Es el último propietario directo del dominio (last_owner).",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @Operation(operationId = "removeUserRole", summary = "Quita un rol asignado a un usuario")
+    @Operation(operationId = "removeUserRole", summary = "Quita una asignación de rol (solo superusuario)")
     @DELETE
     @Path("/{userId}/roles/{assignmentId}")
     @Transactional
-    public Response removeRole(@PathParam("userId") UUID userId, @PathParam("assignmentId") UUID assignmentId) {
-        assignments.unassign(Principal.USER, userId, assignmentId);
+    public Response removeRole(@PathParam("userId") UUID principalId, @PathParam("assignmentId") UUID assignmentId) {
+        assignments.unassign(Principal.USER, principalId, assignmentId);
         return Response.noContent().build();
     }
 }

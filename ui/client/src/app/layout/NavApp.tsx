@@ -38,7 +38,6 @@ const UnavailableItem: React.FC<IUnavailableItemProps> = ({ isLoading }) => (
 // Domain pages by group (ADR 0002): they carry the domain in the URL.
 const systemLinks = [
   { to: "/dominios/$domain/configuracion", label: "Configuración" },
-  { to: "/dominios/$domain/acceso", label: "Acceso" },
   { to: "/dominios/$domain/webhooks", label: "Webhooks" },
   { to: "/dominios/$domain/notificaciones", label: "Notificaciones" },
   { to: "/dominios/$domain/correo", label: "Correo" },

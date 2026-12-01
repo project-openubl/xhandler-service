@@ -51,6 +51,7 @@ import {
   isDomainInFlight,
   useDomainDeleteMutation,
   useDomainsListQuery,
+  useMyDomainsPermissionsQueries,
 } from "@app/queries/xhandler/domains";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { getMutationErrorMessage } from "@app/utils/apiError";
@@ -162,7 +163,7 @@ const DomainTable: React.FC = () => {
   const [deleteTarget, setDeleteTarget] = useState<Domain | null>(null);
   const { addNotification } = useNotifications();
   const { reportStarted } = useTaskReporter();
-  const { disabledProps } = useGlobalPermissions();
+  const { disabledProps, me } = useGlobalPermissions();
 
   const [pagination, setPagination] = usePersistentState({
     ...DOMAIN_LIST_STATE.pagination,
@@ -235,17 +236,22 @@ const DomainTable: React.FC = () => {
     { cell: "Dominio", props: { sort: sortProps("name"), width: 20 } },
     {
       cell: "Descripción",
-      props: { width: hasInFlight ? (25 as const) : (30 as const) },
+      props: { width: hasInFlight ? (35 as const) : (40 as const) },
     },
     { cell: "Etiquetas", props: { width: 20 } },
     {
       cell: "Almacenamiento",
       props: { width: hasInFlight ? (15 as const) : (20 as const) },
     },
-    { cell: "Mis permisos", props: { width: 10 } },
     ...(hasInFlight ? [{ cell: "Estado", props: { width: 10 as const } }] : []),
     { cell: "", props: { screenReaderText: "Acciones" } },
   ];
+
+  const isSuperuser = !!me?.is_platform_admin;
+  const rowPermissions = useMyDomainsPermissionsQueries({
+    domains: data.map((d) => d.name ?? "").filter(Boolean),
+    enabled: !!me && !isSuperuser,
+  });
 
   /** A row action the row's own permission, the default domain and an operation in flight gate. */
   const gate = ({
@@ -257,8 +263,10 @@ const DomainTable: React.FC = () => {
   }) => {
     if (isDomainInFlight(domain)) return { isDisabled: true };
     if (domain.name === DEFAULT_DOMAIN) return DEFAULT_DOMAIN_REASON;
-    // The row's own permissions: the list spans domains
-    return domain.permissions?.includes(permission)
+    // The row's own permissions (my_permissions per domain): the list spans domains. The superuser
+    // may do anything; until they load nothing is disabled, the server still enforces
+    const permissions = rowPermissions[domain.name ?? ""];
+    return isSuperuser || !permissions || permissions.includes(permission)
       ? {}
       : domainDeniedProps(permission);
   };
@@ -295,10 +303,6 @@ const DomainTable: React.FC = () => {
             ? `S3: ${domain.storage_settings?.bucket ?? "-"}`
             : "Predeterminado",
         props: { dataLabel: "Almacenamiento" },
-      },
-      {
-        cell: String(domain.permissions?.length ?? 0),
-        props: { dataLabel: "Mis permisos" },
       },
       ...(hasInFlight
         ? [

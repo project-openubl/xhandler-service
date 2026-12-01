@@ -113,7 +113,7 @@ class CredentialTest {
         UUID company = createCompany("alice", domain, randomRuc());
         as("bob").body(Map.of("username", "x", "password", "y"))
                 .put("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/credentials/sol")
-                .then().statusCode(404);
+                .then().statusCode(403);
     }
 
     @Test

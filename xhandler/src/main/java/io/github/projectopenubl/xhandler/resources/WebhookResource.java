@@ -95,8 +95,8 @@ public class WebhookResource {
     public Response create(@PathParam("domain") String domainName, @HeaderParam("Idempotency-Key") String idempotencyKey,
             @Valid CreateWebhookRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        return idempotency.create(domainId, Permission.CHANGE_WEBHOOK, idempotencyKey, idempotency.hash("webhook", domainId, request), () -> {
-            DomainScope scope = access.enter(domainId, Permission.CHANGE_WEBHOOK);
+        return idempotency.create(domainId, idempotencyKey, idempotency.hash("webhook", domainId, request), () -> {
+            DomainScope scope = access.enter(domainId);
             egress.check(request.url());
             byte[] raw = new byte[32];
             RANDOM.nextBytes(raw);
@@ -118,7 +118,7 @@ public class WebhookResource {
     @Transactional
     public List<WebhookRepresentation> list(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_WEBHOOK);
+        access.enter(domainId);
         List<WebhookSubscriptionModel> subscriptions = webhookSubscriptionProvider.getWebhookSubscriptions();
         return subscriptions.stream().map(s -> modelToRepresentation.toRepresentation(s, null)).toList();
     }
@@ -129,7 +129,7 @@ public class WebhookResource {
     @Transactional
     public WebhookRepresentation get(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_WEBHOOK);
+        access.enter(domainId);
         return modelToRepresentation.toRepresentation(find(webhookId), null);
     }
 
@@ -140,7 +140,7 @@ public class WebhookResource {
     @Transactional
     public Response delete(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_WEBHOOK);
+        DomainScope scope = access.enter(domainId);
         WebhookSubscriptionModel subscription = find(webhookId);
         subscription.setDeletedAt(Instant.now());
         subscription.setActive(false);
@@ -155,7 +155,7 @@ public class WebhookResource {
     @Transactional
     public DeliveryRepresentation test(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_WEBHOOK);
+        DomainScope scope = access.enter(domainId);
         WebhookSubscriptionModel subscription = find(webhookId);
         auditor.record(scope, "webhook.test_sent", "webhook", webhookId);
         Map<String, Object> event = Map.of("specversion", "1.0", "id", Ids.newId().toString(), "source", WebhookEvents.SOURCE,
@@ -181,7 +181,7 @@ public class WebhookResource {
     public PageRepresentation<DeliveryRepresentation> deliveries(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId,
             @QueryParam("status") String status, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_WEBHOOK);
+        access.enter(domainId);
         find(webhookId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -197,7 +197,7 @@ public class WebhookResource {
     public DeliveryRepresentation redeliver(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId,
             @PathParam("deliveryId") UUID deliveryId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.REDELIVER_WEBHOOK);
+        DomainScope scope = access.enter(domainId);
         WebhookDeliveryModel delivery = webhookDeliveryProvider.getWebhookDeliveryForUpdate(deliveryId).orElse(null);
         if (delivery == null || !delivery.getSubscriptionId().equals(webhookId)) {
             throw ApiException.notFound();

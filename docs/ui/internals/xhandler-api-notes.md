@@ -56,15 +56,14 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
     them null. Mutations that change them invalidate the detail. A Keycloak identity deleted and
     recreated leaves its old row renamed `username~xxxxxxxx`, inactive and without email. `/roles` CRUD, filters `name`, `locked`; a locked role answers
     `403 role_locked`.
-  - `/users/{id}/roles` and `/groups/{id}/roles`: list (filters `role` contains, `domain` exact
-    name, empty for the global ones), add `{role, domain: name | null}` (`409 role_assigned`,
-    `403 permission_escalation`, `422 unknown_role`), remove by assignment id
-    (`409 last_owner`). Adds are one role per call: the UI settles a batch one by one
-    (`settleBatch`) and toasts what passed and what failed (`notifyBatchResult`).
-  - Per domain (`xhandler.manage_roles_domain`): `GET …/roles` (one row per role held, with its
-    users and groups; unpaged), `POST …/roles/add` and `…/roles/remove` `{role, users, groups}`
-    by usernames and group names, `GET …/principals?q=` (active users by username or email and groups by
-    name matching **exactly**: domain admins can't browse users), `GET …/my_permissions`.
+  - `/users/{id}/roles` and `/groups/{id}/roles` (pulp's UserRole/GroupRole, superuser only):
+    list (filters `role` lookups, `content_object` and `domain` hrefs or `null`), add
+    `{role, domain | content_object}` (hrefs; 400 for an unknown role or object, both at once, a
+    role without permissions there, or already assigned), remove by the id in `xh_href`. Adds are
+    one role per call: the UI settles a batch one by one (`settleBatch`) and toasts what passed
+    and what failed (`notifyBatchResult`).
+  - Domains have no role endpoints (pulpcore's DomainViewSet): `GET …/domains/{name}/my_permissions`
+    answers the caller's permissions in a domain, which `useDomainPermissions` gates with.
 - **Series**: `PUT …/series/{id}` moves `next_number` forward only (`409 series_number_used`)
   and sets `active`; a deactivated series refuses emits.
 - **Documents** filter by buyer: `customer_numero` (exact) and `customer_nombre` (prefix,

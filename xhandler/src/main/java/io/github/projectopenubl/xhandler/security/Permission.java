@@ -1,7 +1,6 @@
 package io.github.projectopenubl.xhandler.security;
 
 import java.util.Arrays;
-import java.util.EnumSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -9,108 +8,138 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * The permission catalog, single source of truth (DESIGN.md §6): pulpcore-style codenames {@code
- * xhandler.<action>_<model>}. {@link io.github.projectopenubl.xhandler.managers.PermissionSync} mirrors it into the {@code permission} table
- * and derives the locked roles from each permission's {@link Scope} and {@link Level}.
+ * The permission catalog, single source of truth (DESIGN.md §6), as pulpcore's Django permissions:
+ * codenames {@code xhandler.<action>_<model>}, each about one model (its content type). {@link
+ * io.github.projectopenubl.xhandler.managers.PermissionSync} mirrors it into the {@code permission}
+ * table; {@link LockedRole} groups it into the locked roles of each model.
  *
- * <p>Domain permissions are checked by {@link DomainAccess#enter} on one domain; global ones (users,
- * groups, roles) by the identity endpoints.
+ * <p>A permission is granted by a role assigned globally, on a domain (permissions on the objects
+ * inside it: every model but the domain itself and the platform's users, groups and roles) or on
+ * one object of its model (pulpcore's ObjectRolePermissionBackend, see {@link Rbac}).
  */
 public enum Permission {
 
-    // Domain, viewer level
-    VIEW_DOMAIN(Scope.DOMAIN, Level.VIEWER, "view_domain", "Ver el dominio."),
-    VIEW_COMPANY(Scope.DOMAIN, Level.VIEWER, "view_company",
+    // Domains (pulpcore's core.*_domain)
+    ADD_DOMAIN(Model.DOMAIN, "add_domain", "Crear dominios (y ser su propietario)."),
+    VIEW_DOMAIN(Model.DOMAIN, "view_domain", "Ver el dominio."),
+    CHANGE_DOMAIN(Model.DOMAIN, "change_domain", "Cambiar el dominio: nombre, descripción, etiquetas y almacenamiento."),
+    DELETE_DOMAIN(Model.DOMAIN, "delete_domain", "Eliminar el dominio, para siempre."),
+    MANAGE_ROLES_DOMAIN(Model.DOMAIN, "manage_roles_domain", "Gestionar los roles del dominio."),
+    EXPORT_DOMAIN(Model.DOMAIN, "export_domain", "Exportar los datos del dominio y descargar las exportaciones."),
+
+    // Companies
+    ADD_COMPANY(Model.COMPANY, "add_company", "Registrar empresas."),
+    VIEW_COMPANY(Model.COMPANY, "view_company",
             "Ver empresas, sus series, certificado, credenciales (sin secretos) y autorizaciones PSE."),
-    VIEW_DOCUMENT(Scope.DOMAIN, Level.VIEWER, "view_document", "Ver comprobantes, sus eventos, archivos y conformidad."),
-    VIEW_DRAFT(Scope.DOMAIN, Level.VIEWER, "view_draft", "Ver borradores."),
-    VIEW_TASK(Scope.DOMAIN, Level.VIEWER, "view_task", "Ver las tareas."),
-    VIEW_REPORT(Scope.DOMAIN, Level.VIEWER, "view_report", "Ver y descargar reportes."),
-    VIEW_RECEPTION(Scope.DOMAIN, Level.VIEWER, "view_reception", "Ver comprobantes recibidos."),
-    VIEW_SIRE(Scope.DOMAIN, Level.VIEWER, "view_sire", "Ver periodos SIRE y sus archivos."),
-    VIEW_CATALOG(Scope.DOMAIN, Level.VIEWER, "view_catalog", "Ver catálogos (clientes, productos)."),
-    VIEW_WEBHOOK(Scope.DOMAIN, Level.VIEWER, "view_webhook", "Ver webhooks y sus entregas."),
-    VIEW_SENDER_DOMAIN(Scope.DOMAIN, Level.VIEWER, "view_sender_domain", "Ver dominios de envío de correo."),
-    VIEW_EMAIL_SUPPRESSION(Scope.DOMAIN, Level.VIEWER, "view_email_suppression", "Ver direcciones de correo suprimidas."),
-    VIEW_NOTIFICATION(Scope.DOMAIN, Level.VIEWER, "view_notification",
-            "Ver avisos y marcarlos como leídos; ver preferencias y ajustes de avisos."),
-
-    // Domain, operator level
-    EMIT_DOCUMENT(Scope.DOMAIN, Level.OPERATOR, "emit_document",
-            "Emitir comprobantes (API, XML firmado, adaptadores y borradores)."),
-    VOID_DOCUMENT(Scope.DOMAIN, Level.OPERATOR, "void_document", "Dar de baja comprobantes."),
-    HANDLE_DOCUMENT(Scope.DOMAIN, Level.OPERATOR, "handle_document",
-            "Reintentar, retener, liberar o marcar como entregado un comprobante."),
-    SHARE_DOCUMENT(Scope.DOMAIN, Level.OPERATOR, "share_document", "Enviar comprobantes por correo y gestionar enlaces de acceso."),
-    CHANGE_DRAFT(Scope.DOMAIN, Level.OPERATOR, "change_draft", "Crear, editar y eliminar borradores."),
-    CHANGE_TASK(Scope.DOMAIN, Level.OPERATOR, "change_task", "Cancelar tareas."),
-    DELETE_TASK(Scope.DOMAIN, Level.OPERATOR, "delete_task", "Eliminar tareas terminadas."),
-    RUN_REPORT(Scope.DOMAIN, Level.OPERATOR, "run_report", "Generar reportes."),
-    ADD_RECEPTION(Scope.DOMAIN, Level.OPERATOR, "add_reception", "Registrar comprobantes recibidos."),
-    REQUEST_SIRE(Scope.DOMAIN, Level.OPERATOR, "request_sire", "Pedir propuestas SIRE."),
-    CHANGE_CATALOG(Scope.DOMAIN, Level.OPERATOR, "change_catalog", "Crear, editar y eliminar entradas de catálogos."),
-    LOOKUP_IDENTITY(Scope.DOMAIN, Level.OPERATOR, "lookup_identity", "Consultar RUC o DNI y guardarlo en el catálogo."),
-    REDELIVER_WEBHOOK(Scope.DOMAIN, Level.OPERATOR, "redeliver_webhook", "Reenviar entregas de webhooks."),
-
-    // Domain, admin level
-    CHANGE_DOMAIN(Scope.DOMAIN, Level.ADMIN, "change_domain", "Renombrar el dominio o cambiar su descripción."),
-    MANAGE_ROLES_DOMAIN(Scope.DOMAIN, Level.ADMIN, "manage_roles_domain", "Asignar y quitar roles en el dominio."),
-    ADD_COMPANY(Scope.DOMAIN, Level.ADMIN, "add_company", "Registrar empresas."),
-    CHANGE_COMPANY(Scope.DOMAIN, Level.ADMIN, "change_company",
+    CHANGE_COMPANY(Model.COMPANY, "change_company",
             "Cambiar ajustes, logo, ambiente, verificación y series de una empresa, y desactivarla o reactivarla."),
-    DELETE_COMPANY(Scope.DOMAIN, Level.ADMIN, "delete_company",
-            "Eliminar empresas con todos sus datos."),
-    CHANGE_CERTIFICATE(Scope.DOMAIN, Level.ADMIN, "change_certificate", "Subir el certificado digital de una empresa."),
-    CHANGE_CREDENTIAL(Scope.DOMAIN, Level.ADMIN, "change_credential", "Cambiar credenciales (SOL, GRE, SIRE, SMTP, consulta)."),
-    MANAGE_PSE(Scope.DOMAIN, Level.ADMIN, "manage_pse", "Autorizar o revocar al PSE y cambiar el modo de emisión."),
-    CHANGE_SIRE(Scope.DOMAIN, Level.ADMIN, "change_sire", "Reemplazar propuestas SIRE y descartar una aceptada o revisada."),
-    CHANGE_WEBHOOK(Scope.DOMAIN, Level.ADMIN, "change_webhook", "Crear, eliminar y probar webhooks."),
-    MANAGE_ADAPTER_TOKEN(Scope.DOMAIN, Level.ADMIN, "manage_adapter_token", "Crear, ver y revocar tokens de adaptadores."),
-    CHANGE_SENDER_DOMAIN(Scope.DOMAIN, Level.ADMIN, "change_sender_domain", "Agregar y verificar dominios de envío de correo."),
-    CHANGE_EMAIL_SUPPRESSION(Scope.DOMAIN, Level.ADMIN, "change_email_suppression", "Quitar direcciones de la lista de supresión."),
-    CHANGE_NOTIFICATION(Scope.DOMAIN, Level.ADMIN, "change_notification", "Cambiar preferencias y ajustes de avisos."),
-    EXPORT_DOMAIN(Scope.DOMAIN, Level.ADMIN, "export_domain", "Exportar los datos del dominio y descargar las exportaciones."),
+    DELETE_COMPANY(Model.COMPANY, "delete_company", "Eliminar empresas con todos sus datos."),
+    CHANGE_CERTIFICATE(Model.COMPANY, "change_certificate", "Subir el certificado digital de una empresa."),
+    CHANGE_CREDENTIAL(Model.COMPANY, "change_credential", "Cambiar credenciales (SOL, GRE, SIRE, SMTP, consulta)."),
+    MANAGE_PSE(Model.COMPANY, "manage_pse", "Autorizar o revocar al PSE y cambiar el modo de emisión."),
+    MANAGE_ADAPTER_TOKEN(Model.COMPANY, "manage_adapter_token", "Crear, ver y revocar tokens de adaptadores."),
+    LOOKUP_IDENTITY(Model.COMPANY, "lookup_identity", "Consultar RUC o DNI y guardarlo en el catálogo."),
 
-    // Domain, owner level
-    DELETE_DOMAIN(Scope.DOMAIN, Level.OWNER, "delete_domain", "Eliminar el dominio sin empresas, para siempre."),
+    // Documents
+    VIEW_DOCUMENT(Model.DOCUMENT, "view_document", "Ver comprobantes, sus eventos, archivos y conformidad."),
+    EMIT_DOCUMENT(Model.DOCUMENT, "emit_document", "Emitir comprobantes (API, XML firmado, adaptadores y borradores)."),
+    VOID_DOCUMENT(Model.DOCUMENT, "void_document", "Dar de baja comprobantes."),
+    HANDLE_DOCUMENT(Model.DOCUMENT, "handle_document", "Reintentar, retener, liberar o marcar como entregado un comprobante."),
+    SHARE_DOCUMENT(Model.DOCUMENT, "share_document", "Enviar comprobantes por correo y gestionar enlaces de acceso."),
 
-    // Global: domains (pulpcore's core.add_domain, held through the locked role domain_creator)
-    ADD_DOMAIN(Scope.GLOBAL, Level.ADMIN, "add_domain", "Crear dominios (y ser su propietario)."),
+    // Drafts
+    VIEW_DRAFT(Model.DRAFT, "view_draft", "Ver borradores."),
+    CHANGE_DRAFT(Model.DRAFT, "change_draft", "Crear, editar y eliminar borradores."),
 
-    // Global: identity and access
-    VIEW_USER(Scope.GLOBAL, Level.VIEWER, "view_user", "Ver usuarios."),
-    CHANGE_USER(Scope.GLOBAL, Level.ADMIN, "change_user", "Activar y desactivar usuarios."),
-    VIEW_GROUP(Scope.GLOBAL, Level.VIEWER, "view_group", "Ver grupos y sus usuarios."),
-    ADD_GROUP(Scope.GLOBAL, Level.ADMIN, "add_group", "Crear grupos."),
-    CHANGE_GROUP(Scope.GLOBAL, Level.ADMIN, "change_group", "Renombrar grupos y cambiar sus usuarios."),
-    DELETE_GROUP(Scope.GLOBAL, Level.ADMIN, "delete_group", "Eliminar grupos."),
-    VIEW_ROLE(Scope.GLOBAL, Level.VIEWER, "view_role", "Ver roles."),
-    ADD_ROLE(Scope.GLOBAL, Level.ADMIN, "add_role", "Crear roles."),
-    CHANGE_ROLE(Scope.GLOBAL, Level.ADMIN, "change_role", "Cambiar roles no bloqueados."),
-    DELETE_ROLE(Scope.GLOBAL, Level.ADMIN, "delete_role", "Eliminar roles no bloqueados."),
-    MANAGE_ROLES_USER(Scope.GLOBAL, Level.ADMIN, "manage_roles_user", "Asignar y quitar roles a usuarios, en cualquier dominio o globales."),
-    MANAGE_ROLES_GROUP(Scope.GLOBAL, Level.ADMIN, "manage_roles_group", "Asignar y quitar roles a grupos, en cualquier dominio o globales.");
+    // Reports
+    VIEW_REPORT(Model.REPORT, "view_report", "Ver y descargar reportes."),
+    RUN_REPORT(Model.REPORT, "run_report", "Generar reportes."),
 
-    /** Where a permission applies: on one domain (or all, through a global assignment), or platform-wide. */
-    public enum Scope {
-        DOMAIN,
-        GLOBAL;
+    // Receptions
+    VIEW_RECEPTION(Model.RECEPTION, "view_reception", "Ver comprobantes recibidos."),
+    ADD_RECEPTION(Model.RECEPTION, "add_reception", "Registrar comprobantes recibidos."),
 
-        public String json() {
-            return name().toLowerCase(java.util.Locale.ROOT);
+    // SIRE periods
+    VIEW_SIRE(Model.SIRE, "view_sire", "Ver periodos SIRE y sus archivos."),
+    REQUEST_SIRE(Model.SIRE, "request_sire", "Pedir propuestas SIRE."),
+    CHANGE_SIRE(Model.SIRE, "change_sire", "Reemplazar propuestas SIRE y descartar una aceptada o revisada."),
+
+    // Catalogs
+    VIEW_CATALOG(Model.CATALOG, "view_catalog", "Ver catálogos (clientes, productos)."),
+    CHANGE_CATALOG(Model.CATALOG, "change_catalog", "Crear, editar y eliminar entradas de catálogos."),
+
+    // Webhooks
+    VIEW_WEBHOOK(Model.WEBHOOK, "view_webhook", "Ver webhooks y sus entregas."),
+    CHANGE_WEBHOOK(Model.WEBHOOK, "change_webhook", "Crear, eliminar y probar webhooks."),
+    REDELIVER_WEBHOOK(Model.WEBHOOK, "redeliver_webhook", "Reenviar entregas de webhooks."),
+
+    // Sender domains, email suppressions, notifications
+    VIEW_SENDER_DOMAIN(Model.SENDER_DOMAIN, "view_senderdomain", "Ver dominios de envío de correo."),
+    CHANGE_SENDER_DOMAIN(Model.SENDER_DOMAIN, "change_senderdomain", "Agregar y verificar dominios de envío de correo."),
+    VIEW_EMAIL_SUPPRESSION(Model.EMAIL_SUPPRESSION, "view_emailsuppression", "Ver direcciones de correo suprimidas."),
+    CHANGE_EMAIL_SUPPRESSION(Model.EMAIL_SUPPRESSION, "change_emailsuppression", "Quitar direcciones de la lista de supresión."),
+    VIEW_NOTIFICATION(Model.NOTIFICATION, "view_notification",
+            "Ver avisos y marcarlos como leídos; ver preferencias y ajustes de avisos."),
+    CHANGE_NOTIFICATION(Model.NOTIFICATION, "change_notification", "Cambiar preferencias y ajustes de avisos."),
+
+    // Tasks (pulpcore's core.*_task)
+    ADD_TASK(Model.TASK, "add_task", "Despachar la tarea (rol de quien la despachó)."),
+    VIEW_TASK(Model.TASK, "view_task", "Ver las tareas."),
+    CHANGE_TASK(Model.TASK, "change_task", "Cancelar tareas."),
+    DELETE_TASK(Model.TASK, "delete_task", "Eliminar tareas terminadas."),
+    MANAGE_ROLES_TASK(Model.TASK, "manage_roles_task", "Gestionar los roles de una tarea."),
+
+    // Groups (pulpcore's core.*_group); users, roles and assignments are superuser-only, as pulp
+    ADD_GROUP(Model.GROUP, "add_group", "Crear grupos."),
+    VIEW_GROUP(Model.GROUP, "view_group", "Ver grupos y sus usuarios."),
+    CHANGE_GROUP(Model.GROUP, "change_group", "Renombrar grupos y cambiar sus usuarios."),
+    DELETE_GROUP(Model.GROUP, "delete_group", "Eliminar grupos."),
+    MANAGE_ROLES_GROUP(Model.GROUP, "manage_roles_group", "Gestionar los roles de un grupo.");
+
+    /** The models permissions are about (pulpcore's content types, {@code app_label.model}). */
+    public enum Model {
+        DOMAIN("domain", false),
+        COMPANY("company", true),
+        DOCUMENT("document", true),
+        DRAFT("draft", true),
+        REPORT("report", true),
+        RECEPTION("reception", true),
+        SIRE("sire", true),
+        CATALOG("catalog", true),
+        WEBHOOK("webhook", true),
+        SENDER_DOMAIN("senderdomain", true),
+        EMAIL_SUPPRESSION("emailsuppression", true),
+        NOTIFICATION("notification", true),
+        TASK("task", true),
+        GROUP("group", false),
+        USER("user", false),
+        ROLE("role", false);
+
+        private final String label;
+        private final boolean domainScoped;
+
+        Model(String label, boolean domainScoped) {
+            this.label = label;
+            this.domainScoped = domainScoped;
         }
-    }
 
-    /** The least privileged locked role that includes the permission, from most to least privileged. */
-    public enum Level {
-        OWNER,
-        ADMIN,
-        OPERATOR,
-        VIEWER;
+        /** The content type's name, as stored in {@code permission.content_type} and role assignments. */
+        public String label() {
+            return label;
+        }
 
-        /** True when a role of this level includes a permission of level {@code permission}. */
-        public boolean includes(Level permission) {
-            return ordinal() <= permission.ordinal();
+        /** Whether its objects live in a domain (pulp: the model has {@code pulp_domain}). */
+        public boolean domainScoped() {
+            return domainScoped;
+        }
+
+        /** The PRN of an object of this model, {@code prn:xhandler.<model>:<id>}. */
+        public String prn(Object id) {
+            return "prn:xhandler." + label + ":" + id;
+        }
+
+        public static Optional<Model> byLabel(String label) {
+            return Arrays.stream(values()).filter(m -> m.label.equals(label)).findFirst();
         }
     }
 
@@ -119,24 +148,18 @@ public enum Permission {
     private static final Map<String, Permission> BY_CODENAME =
             Arrays.stream(values()).collect(Collectors.toUnmodifiableMap(Permission::codename, Function.identity()));
 
-    private final Scope scope;
-    private final Level level;
+    private final Model model;
     private final String codename;
     private final String description;
 
-    Permission(Scope scope, Level level, String action, String description) {
-        this.scope = scope;
-        this.level = level;
+    Permission(Model model, String action, String description) {
+        this.model = model;
         this.codename = PREFIX + action;
         this.description = description;
     }
 
-    public Scope scope() {
-        return scope;
-    }
-
-    public Level level() {
-        return level;
+    public Model model() {
+        return model;
     }
 
     public String codename() {
@@ -151,28 +174,11 @@ public enum Permission {
         return Optional.ofNullable(BY_CODENAME.get(codename));
     }
 
-    /** Permissions of {@code scope} up to {@code level}. */
-    public static Set<Permission> of(Scope scope, Level level) {
-        EnumSet<Permission> set = EnumSet.noneOf(Permission.class);
-        for (Permission p : values()) {
-            if (p.scope == scope && level.includes(p.level)) {
-                set.add(p);
-            }
-        }
-        return set;
+    public static Permission of(String codename) {
+        return byCodename(codename).orElseThrow(() -> new IllegalArgumentException("unknown permission " + codename));
     }
 
-    /** Codenames of the domain permissions among {@code codenames} (global ones dropped). */
-    public static Set<String> domainOnly(java.util.Collection<String> codenames) {
-        return codenames.stream()
-                .filter(c -> byCodename(c).map(p -> p.scope == Scope.DOMAIN).orElse(false))
-                .collect(Collectors.toCollection(java.util.TreeSet::new));
-    }
-
-    /** Codenames of the global permissions among {@code codenames}. */
-    public static Set<String> globalOnly(java.util.Collection<String> codenames) {
-        return codenames.stream()
-                .filter(c -> byCodename(c).map(p -> p.scope == Scope.GLOBAL).orElse(false))
-                .collect(Collectors.toCollection(java.util.TreeSet::new));
+    public static Set<String> codenames(Set<Permission> permissions) {
+        return permissions.stream().map(Permission::codename).collect(Collectors.toCollection(java.util.TreeSet::new));
     }
 }

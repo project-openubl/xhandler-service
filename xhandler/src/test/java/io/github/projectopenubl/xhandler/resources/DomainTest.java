@@ -53,8 +53,7 @@ class DomainTest {
 
         UUID domain = domainOf("alice");
         as("alice").queryParam("name", nameOf(domain)).get("/xhandler/default/api/v1/domains").then().statusCode(200)
-                .body("results.id", hasItem(domain.toString()))
-                .body("results[0].permissions", hasItem("xhandler.delete_domain"));
+                .body("results.id", hasItem(domain.toString()));
 
         String name = randomDomainName();
         String another = as("alice").body(Map.of("name", name, "description", "  Otra SAC  ", "labels", Map.of("env", "prod")))
@@ -68,7 +67,9 @@ class DomainTest {
                 .extract().path("id");
         as("alice").get("/xhandler/default/api/v1/domains/" + name).then().statusCode(200)
                 .body("id", equalTo(another))
-                .body("prn", equalTo("prn:xhandler.domain:" + another))
+                .body("prn", equalTo("prn:xhandler.domain:" + another));
+        // pulp's creation hook: domain_owner on the Domain object
+        as("alice").get("/xhandler/default/api/v1/domains/" + name + "/my_permissions").then().statusCode(200)
                 .body("permissions", hasItem("xhandler.delete_domain"));
     }
 
@@ -122,7 +123,8 @@ class DomainTest {
         UUID domain = domainOf("alice");
         as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/status").then().statusCode(200)
                 .body("database", equalTo(true)).body("domain_enabled", equalTo(true));
-        as("bob").get("/xhandler/" + nameOf(domain) + "/api/v1/status").then().statusCode(404);
+        // pulp's per-domain status is open to every caller
+        as("bob").get("/xhandler/" + nameOf(domain) + "/api/v1/status").then().statusCode(200);
     }
 
     @Test
@@ -190,8 +192,8 @@ class DomainTest {
                 ;
         as("alice").body(Map.of("name", "api")).patch("/xhandler/default/api/v1/domains/" + after).then().statusCode(400);
         as("alice").body(Map.of("labels", Map.of("x", "(y)"))).patch("/xhandler/default/api/v1/domains/" + after).then().statusCode(400);
-        // Strangers can't rename it, and can't tell it exists
-        as("bob").body(Map.of("name", randomDomainName())).put("/xhandler/default/api/v1/domains/" + after).then().statusCode(404);
+        // Strangers can't rename it (pulp: 403 on a known domain)
+        as("bob").body(Map.of("name", randomDomainName())).put("/xhandler/default/api/v1/domains/" + after).then().statusCode(403);
     }
 
     @Test
@@ -203,7 +205,8 @@ class DomainTest {
         as("bob").queryParam("name", nameOf(alices)).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results", hasSize(0));
         // Unknown and foreign domains look the same: 404, nothing leaks
         as("bob").get("/xhandler/default/api/v1/domains/" + nameOf(alices)).then().statusCode(404).body(org.hamcrest.Matchers.containsString("No encontrado."));
-        as("bob").get("/xhandler/" + nameOf(alices) + "/api/v1/companies").then().statusCode(404);
+        // pulp's list: allowed, scoped to what the caller may view
+        as("bob").get("/xhandler/" + nameOf(alices) + "/api/v1/companies").then().statusCode(200).body("count", equalTo(0));
         as("bob").get("/xhandler/" + randomDomainName() + "/api/v1/companies").then().statusCode(404);
     }
 
@@ -280,9 +283,12 @@ class DomainTest {
         // A machine client is a user once it called the API: service-account-<client id>
         String acme = asAcmeErp().get("/xhandler/default/api/v1/me").then().statusCode(200)
                 .body("username", equalTo("service-account-acme-erp")).extract().path("id");
-        as("alice").body(Map.of("role", "xhandler.domain_operator", "users", java.util.List.of("service-account-acme-erp")))
-                .post("/xhandler/default/api/v1/domains/" + nameOf(domain) + "/roles/add")
-                .then().statusCode(200);
+        // pulp's role assignments are superuser-only: olga gives the operator's per-model roles on the domain
+        for (String role : java.util.List.of("xhandler.document_owner", "xhandler.company_viewer")) {
+            as("olga").body(Map.of("role", role, "domain", "/xhandler/default/api/v1/domains/" + nameOf(domain) + "/"))
+                    .post("/xhandler/default/api/v1/users/" + acme + "/roles").then().statusCode(org.hamcrest.Matchers.anyOf(
+                            org.hamcrest.Matchers.is(201), org.hamcrest.Matchers.is(400)));
+        }
 
         asAcmeErp().get("/xhandler/" + nameOf(domain) + "/api/v1/companies").then().statusCode(200);
         // Operators can't administer the domain
@@ -291,27 +297,26 @@ class DomainTest {
         // Machine clients can't sign up
         asAcmeErp().body(Map.of("name", randomDomainName())).post("/xhandler/default/api/v1/domains").then().statusCode(403);
 
-        // A domain admin assigns through the user's roles too, on their domain only
-        as("alice").body(Map.of("role", "xhandler.domain_operator", "domain", nameOf(domain)))
-                .post("/xhandler/default/api/v1/users/" + acme + "/roles")
-                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El rol ya está asignado."));
-        as("alice").body(Map.of("role", "xhandler.domain_operator")).post("/xhandler/default/api/v1/users/" + acme + "/roles").then().statusCode(403);
+        // Only the superuser assigns roles
+        as("alice").body(Map.of("role", "xhandler.company_viewer")).post("/xhandler/default/api/v1/users/" + acme + "/roles").then().statusCode(403);
     }
 
     @Test
-    void locked_roles_follow_the_permission_levels() {
-        assertTrue(LockedRole.DOMAIN_OWNER.permissions().contains(Permission.DELETE_DOMAIN));
-        assertTrue(!LockedRole.DOMAIN_ADMIN.permissions().contains(Permission.DELETE_DOMAIN));
-        assertTrue(LockedRole.DOMAIN_ADMIN.permissions().contains(Permission.MANAGE_ROLES_DOMAIN));
-        assertTrue(LockedRole.DOMAIN_OPERATOR.permissions().contains(Permission.EMIT_DOCUMENT));
-        assertTrue(!LockedRole.DOMAIN_OPERATOR.permissions().contains(Permission.ADD_COMPANY));
-        assertTrue(LockedRole.DOMAIN_VIEWER.permissions().stream().allMatch(p -> p.level() == Permission.Level.VIEWER));
-        assertTrue(LockedRole.DOMAIN_OWNER.permissions().stream().allMatch(p -> p.scope() == Permission.Scope.DOMAIN));
-        assertTrue(LockedRole.IAM_ADMIN.permissions().stream().allMatch(p -> p.scope() == Permission.Scope.GLOBAL));
-        assertTrue(!LockedRole.IAM_VIEWER.permissions().contains(Permission.CHANGE_USER));
-        // pulpcore's core.domain_creator: only add_domain, which no other role holds
+    void locked_roles_are_pulpcores() {
+        // core.domain_creator / owner / viewer (pulpcore/app/viewsets/domain.py)
         assertEquals(java.util.Set.of(Permission.ADD_DOMAIN), LockedRole.DOMAIN_CREATOR.permissions());
-        assertTrue(!LockedRole.IAM_ADMIN.permissions().contains(Permission.ADD_DOMAIN));
+        assertTrue(LockedRole.DOMAIN_OWNER.permissions().containsAll(java.util.Set.of(Permission.VIEW_DOMAIN, Permission.CHANGE_DOMAIN,
+                Permission.DELETE_DOMAIN, Permission.MANAGE_ROLES_DOMAIN)));
+        assertEquals(java.util.Set.of(Permission.VIEW_DOMAIN), LockedRole.DOMAIN_VIEWER.permissions());
+        // core.task_owner / viewer / user_dispatcher (viewsets/task.py)
+        assertEquals(java.util.Set.of(Permission.ADD_TASK), LockedRole.TASK_USER_DISPATCHER.permissions());
+        // every <model>_owner holds only permissions of its model; every viewer only its view permission
+        for (LockedRole role : LockedRole.values()) {
+            assertEquals(1, role.permissions().stream().map(Permission::model).distinct().count(), role.roleName());
+            if (role.roleName().endsWith("_viewer")) {
+                assertTrue(role.permissions().stream().allMatch(p -> p.codename().contains(".view_")), role.roleName());
+            }
+        }
         for (Permission p : Permission.values()) {
             assertTrue(p.codename().matches("xhandler\\.[a-z_]+"), p.codename());
         }
@@ -321,9 +326,9 @@ class DomainTest {
     void the_default_domain_exists_and_cant_be_changed_or_deleted() {
         // As pulpcore's: every installation has it. dave owns it here (the role is on it only)
         String dave = Api.userId("dave");
-        int status = as("olga").body(Map.of("role", "xhandler.domain_owner", "domain", "default"))
+        int status = as("olga").body(Map.of("role", "xhandler.domain_owner", "content_object", "/xhandler/default/api/v1/domains/default/"))
                 .post("/xhandler/default/api/v1/users/" + dave + "/roles").then().extract().statusCode();
-        assertTrue(status == 201 || status == 409, "assigned now or by an earlier run: " + status);
+        assertTrue(status == 201 || status == 400, "assigned now or by an earlier run: " + status);
 
         as("dave").queryParam("name", "default").get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results.name", hasItem("default"));
         as("dave").get("/xhandler/default/api/v1/domains/default").then().statusCode(200).body("name", equalTo("default"));

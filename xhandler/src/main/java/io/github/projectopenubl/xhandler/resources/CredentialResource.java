@@ -57,7 +57,7 @@ public class CredentialResource {
     @Transactional
     public List<CredentialRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_COMPANY);
+        access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         List<CredentialModel> list = credentialProvider.getCredentials(company.getId());
         return list.stream().map(c -> new CredentialRepresentation(c.getKind(), c.getLabel(), c.getUpdatedAt())).toList();
@@ -70,7 +70,7 @@ public class CredentialResource {
     public CredentialRepresentation putSol(
             @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid SolCredentialsRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_CREDENTIAL);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         CredentialModel stored = credentials.store(scope, company, "sol",
                 Map.of("username", request.username(), "password", request.password()), mask(request.username()));
@@ -85,7 +85,7 @@ public class CredentialResource {
     public CredentialRepresentation putGre(
             @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid GreCredentialsRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_CREDENTIAL);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         CredentialModel stored = credentials.store(scope, company, "gre", Map.of("username", request.username(), "password",
                 request.password(), "client_id", request.clientId(), "client_secret", request.clientSecret()), mask(request.username()));
@@ -100,7 +100,7 @@ public class CredentialResource {
     public CredentialRepresentation putSire(
             @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid SireCredentialsRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_CREDENTIAL);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         CredentialModel stored = credentials.store(scope, company, "sire", Map.of("username", request.username(), "password",
                 request.password(), "client_id", request.clientId(), "client_secret", request.clientSecret()), mask(request.username()));
@@ -117,7 +117,7 @@ public class CredentialResource {
     public CredentialRepresentation putSmtp(
             @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid SmtpCredentialsRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_CREDENTIAL);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         // A user-supplied host: it must resolve to public addresses (DESIGN.md §16)
         egress.checkHost(request.host());
@@ -135,7 +135,7 @@ public class CredentialResource {
     public CredentialRepresentation putLookup(
             @PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid LookupCredentialsRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_CREDENTIAL);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         egress.check(request.url().replace("{tipo}", "ruc").replace("{numero}", "20000000001"));
         Map<String, String> fields = new java.util.HashMap<>(Map.of("url", request.url()));

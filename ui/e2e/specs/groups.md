@@ -49,7 +49,7 @@ Summary: A global role assigned to a group from its Roles tab is listed as "Glob
 Seed: a new group
 
 Given the group's "Roles (0)" tab
-When I assign "xhandler.iam_viewer" globally
+When I assign "xhandler.company_viewer" globally
 Then the row shows the role with the scope "Global" and the tab reads "Roles (1)"
 When I remove it
 Then the row is gone

@@ -43,7 +43,7 @@ public class EmailSuppressions {
     @Transactional
     public List<SuppressionRepresentation> list(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_EMAIL_SUPPRESSION);
+        access.enter(domainId);
         return emailProvider.getEmailSuppressions().stream().map(r -> new SuppressionRepresentation(r.address(), r.reason(), r.createdAt())).toList();
     }
 
@@ -54,7 +54,7 @@ public class EmailSuppressions {
     @Transactional
     public Response remove(@PathParam("domain") String domainName, @PathParam("address") String address) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_EMAIL_SUPPRESSION);
+        DomainScope scope = access.enter(domainId);
         if (!emailProvider.deleteEmailSuppression(address)) {
             throw ApiException.notFound();
         }

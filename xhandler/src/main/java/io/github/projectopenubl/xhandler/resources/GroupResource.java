@@ -1,5 +1,17 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
+
+import io.github.projectopenubl.xhandler.security.policy.CreationHooks;
+
+import io.github.projectopenubl.xhandler.security.Permission.Model;
+
+import io.github.projectopenubl.xhandler.security.Permission;
+
+import io.github.projectopenubl.xhandler.security.Rbac;
+
+import java.util.List;
+
 import io.github.projectopenubl.xhandler.managers.GroupManager;
 import io.github.projectopenubl.xhandler.managers.RoleAssignmentManager;
 import io.github.projectopenubl.xhandler.models.GroupModel;
@@ -13,8 +25,6 @@ import io.github.projectopenubl.xhandler.representations.idm.GroupUserRequestRep
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.RoleAssignmentRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.RoleAssignmentRequestRepresentation;
-import io.github.projectopenubl.xhandler.security.IamAccess;
-import io.github.projectopenubl.xhandler.security.Permission;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.DELETE;
@@ -39,13 +49,16 @@ public class GroupResource {
     private final GroupManager groupManager;
     private final GroupProvider groups;
     private final RoleAssignmentManager assignments;
-    private final IamAccess iam;
+    private final Rbac rbac;
+    private final CreationHooks creationHooks;
 
-    public GroupResource(GroupManager groupManager, GroupProvider groups, RoleAssignmentManager assignments, IamAccess iam) {
+    public GroupResource(GroupManager groupManager, GroupProvider groups, RoleAssignmentManager assignments, Rbac rbac,
+            CreationHooks creationHooks) {
+        this.rbac = rbac;
+        this.creationHooks = creationHooks;
         this.groupManager = groupManager;
         this.groups = groups;
         this.assignments = assignments;
-        this.iam = iam;
     }
 
     @Operation(operationId = "listGroups", summary = "Lista los grupos (permiso xhandler.view_group)")
@@ -54,9 +67,15 @@ public class GroupResource {
     public PageRepresentation<GroupRepresentation> list(
             @Parameter(description = "Parte del nombre (sin distinguir mayúsculas).") @QueryParam("name") String name,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        iam.require(Permission.VIEW_GROUP);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
+        // pulp's queryset scoping: every group with view_group on the model, else those with it on the object
+        Rbac.Scope visible = rbac.scope(Permission.VIEW_GROUP, null);
+        if (!visible.all()) {
+            List<GroupModel> mine = groups.getGroups(name, 0, Integer.MAX_VALUE).stream().filter(g -> visible.allows(g.id())).toList();
+            return PageRepresentation.of(mine.subList(Math.min(from, mine.size()), Math.min(from + size, mine.size())).stream()
+                    .map(g -> toRepresentation(g, null)).toList(), mine.size(), size, from);
+        }
         return PageRepresentation.of(groups.getGroups(name, from, size).stream().map(g -> toRepresentation(g, null)).toList(), groups.countGroups(name),
                 size, from);
     }
@@ -69,8 +88,9 @@ public class GroupResource {
     @POST
     @Transactional
     public Response create(@Valid GroupRequestRepresentation request) {
-        iam.require(Permission.ADD_GROUP);
-        return Response.status(201).entity(detail(groupManager.create(request.name()))).build();
+        GroupModel group = groupManager.create(request.name());
+        creationHooks.afterCreate("groups", Model.GROUP, group.id());
+        return Response.status(201).entity(detail(group)).build();
     }
 
     @Operation(operationId = "getGroup", summary = "Un grupo (permiso xhandler.view_group)")
@@ -78,8 +98,11 @@ public class GroupResource {
     @Path("/{groupId}")
     @Transactional
     public GroupRepresentation get(@PathParam("groupId") UUID groupId) {
-        iam.require(Permission.VIEW_GROUP);
-        return detail(groupManager.getGroup(groupId));
+        GroupModel group = groupManager.getGroup(groupId);
+        if (!rbac.scope(Permission.VIEW_GROUP, null).allows(groupId)) {
+            throw ApiException.notFound();
+        }
+        return detail(group);
     }
 
     @APIResponse(responseCode = "200", description = "Grupo renombrado.",
@@ -91,7 +114,6 @@ public class GroupResource {
     @Path("/{groupId}")
     @Transactional
     public GroupRepresentation update(@PathParam("groupId") UUID groupId, @Valid GroupRequestRepresentation request) {
-        iam.require(Permission.CHANGE_GROUP);
         return detail(groupManager.rename(groupId, request.name()));
     }
 
@@ -101,7 +123,6 @@ public class GroupResource {
     @Path("/{groupId}")
     @Transactional
     public Response delete(@PathParam("groupId") UUID groupId) {
-        iam.require(Permission.DELETE_GROUP);
         groupManager.delete(groupId);
         return Response.noContent().build();
     }
@@ -112,7 +133,6 @@ public class GroupResource {
     @Transactional
     public PageRepresentation<GroupUserRepresentation> listUsers(@PathParam("groupId") UUID groupId,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        iam.require(Permission.VIEW_GROUP);
         groupManager.getGroup(groupId);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
@@ -129,7 +149,6 @@ public class GroupResource {
     @Path("/{groupId}/users")
     @Transactional
     public Response addUser(@PathParam("groupId") UUID groupId, @Valid GroupUserRequestRepresentation request) {
-        iam.require(Permission.CHANGE_GROUP);
         return Response.status(201).entity(toRepresentation(groupManager.addUser(groupId, request.username()))).build();
     }
 
@@ -139,49 +158,54 @@ public class GroupResource {
     @Path("/{groupId}/users/{userId}")
     @Transactional
     public Response removeUser(@PathParam("groupId") UUID groupId, @PathParam("userId") UUID userId) {
-        iam.require(Permission.CHANGE_GROUP);
         groupManager.removeUser(groupId, userId);
         return Response.noContent().build();
     }
 
-    @Operation(operationId = "listGroupRoles", summary = "Roles asignados a un grupo (permiso xhandler.manage_roles_group)")
+    @Operation(operationId = "listGroupRoles", summary = "Roles asignados (UserRole/GroupRole de pulpcore; solo superusuario)")
     @GET
     @Path("/{groupId}/roles")
     @Transactional
-    public PageRepresentation<RoleAssignmentRepresentation> listRoles(@PathParam("groupId") UUID groupId,
-            @Parameter(description = "Parte del nombre del rol.") @QueryParam("role") String role,
-            @Parameter(description = "Nombre del dominio; vacío: solo las asignaciones globales.") @QueryParam("domain") String domain,
-            @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+    public PageRepresentation<RoleAssignmentRepresentation> listRoles(@PathParam("groupId") UUID principalId,
+            @QueryParam("role") String role, @QueryParam("role__in") String roleIn, @QueryParam("role__contains") String roleContains,
+            @QueryParam("role__icontains") String roleIcontains, @QueryParam("role__startswith") String roleStartswith,
+            @Parameter(description = "href del objeto, o `null`: las asignaciones sin objeto.") @QueryParam("content_object") String contentObject,
+            @Parameter(description = "href del dominio, o `null`: las asignaciones sin dominio.") @QueryParam("domain") String domain,
+            @QueryParam("ordering") String ordering, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+        List<RoleAssignmentRepresentation> all = assignments.list(Principal.GROUP, principalId, new RoleAssignmentManager.Filter(role,
+                roleIn == null ? null : List.of(roleIn.split(",")), roleContains, roleIcontains, roleStartswith, contentObject, domain, ordering));
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return PageRepresentation.of(assignments.list(Principal.GROUP, groupId, role, domain, from, size),
-                assignments.count(Principal.GROUP, groupId, role, domain), size, from);
+        return PageRepresentation.of(all.subList(Math.min(from, all.size()), Math.min(from + size, all.size())), all.size(), size, from);
+    }
+
+    @Operation(operationId = "getGroupRole", summary = "Una asignación de rol (solo superusuario)")
+    @GET
+    @Path("/{groupId}/roles/{assignmentId}")
+    @Transactional
+    public RoleAssignmentRepresentation getRole(@PathParam("groupId") UUID principalId, @PathParam("assignmentId") UUID assignmentId) {
+        return assignments.get(Principal.GROUP, principalId, assignmentId);
     }
 
     @APIResponse(responseCode = "201", description = "Rol asignado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = RoleAssignmentRepresentation.class)))
-    @APIResponse(responseCode = "403", description = "Sin permiso, o el rol tiene permisos que usted no tiene (permission_escalation).",
+    @APIResponse(responseCode = "400", description = "Rol u objeto desconocido, dominio y objeto a la vez, un rol sin permisos sobre ese objeto o dominio, o ya asignado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "409", description = "El grupo ya tiene el rol ahí (role_assigned).",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "400", description = "Rol desconocido (unknown_role).",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @Operation(operationId = "addGroupRole",
-            summary = "Asigna un rol a un grupo, en un dominio o global (xhandler.manage_roles_group, o xhandler.manage_roles_domain en el dominio)")
+    @Operation(operationId = "addGroupRole", summary = "Asigna un rol: global, en un dominio o sobre un objeto (solo superusuario)")
     @POST
     @Path("/{groupId}/roles")
     @Transactional
-    public Response addRole(@PathParam("groupId") UUID groupId, @Valid RoleAssignmentRequestRepresentation request) {
-        return Response.status(201).entity(assignments.assign(Principal.GROUP, groupId, request.role(), request.domain())).build();
+    public Response addRole(@PathParam("groupId") UUID principalId, @Valid RoleAssignmentRequestRepresentation request) {
+        return Response.status(201).entity(assignments.assign(Principal.GROUP, principalId, request)).build();
     }
 
     @APIResponse(responseCode = "204", description = "Asignación eliminada.")
-    @Operation(operationId = "removeGroupRole", summary = "Quita un rol asignado a un grupo")
+    @Operation(operationId = "removeGroupRole", summary = "Quita una asignación de rol (solo superusuario)")
     @DELETE
     @Path("/{groupId}/roles/{assignmentId}")
     @Transactional
-    public Response removeRole(@PathParam("groupId") UUID groupId, @PathParam("assignmentId") UUID assignmentId) {
-        assignments.unassign(Principal.GROUP, groupId, assignmentId);
+    public Response removeRole(@PathParam("groupId") UUID principalId, @PathParam("assignmentId") UUID assignmentId) {
+        assignments.unassign(Principal.GROUP, principalId, assignmentId);
         return Response.noContent().build();
     }
 

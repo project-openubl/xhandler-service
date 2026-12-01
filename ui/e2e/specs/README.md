@@ -27,7 +27,6 @@ Cover the **main** cases, not every permutation.
 | [users.md](users.md)                 | `USR`  | Users list, activation, detail, Roles tab, Administración |
 | [groups.md](groups.md)               | `GRP`  | Groups list, create/rename/delete, Users and Roles tabs |
 | [roles.md](roles.md)                 | `ROL`  | Roles list, locked roles, create/edit/delete            |
-| [domain-access.md](domain-access.md) | `ACC`  | A domain's Acceso page: roles held, assign, remove      |
 
 ## Writing a scenario
 

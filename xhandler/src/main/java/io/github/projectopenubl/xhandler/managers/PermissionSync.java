@@ -39,9 +39,9 @@ public class PermissionSync {
 
     void sync() {
         roles.lockCatalog();
-        Map<String, String> catalog = new LinkedHashMap<>();
+        Map<String, RoleProvider.CatalogEntry> catalog = new LinkedHashMap<>();
         for (Permission permission : Permission.values()) {
-            catalog.put(permission.codename(), permission.description());
+            catalog.put(permission.codename(), new RoleProvider.CatalogEntry(permission.description(), permission.model().label()));
         }
         roles.syncPermissions(catalog);
 

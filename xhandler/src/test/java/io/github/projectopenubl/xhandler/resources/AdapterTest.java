@@ -175,7 +175,7 @@ class AdapterTest {
         as("alice").get(base + "/receptions/" + received).then().statusCode(200)
                 .body("serie_numero", equalTo("F100-" + number)).body("validity_state", equalTo("valid"));
         as("alice").get(base + "/receptions/" + UUID.randomUUID()).then().statusCode(404);
-        as("bob").get(base + "/receptions/" + received).then().statusCode(404);
+        as("bob").get(base + "/receptions/" + received).then().statusCode(403);
         given().auth().oauth2(token).multiPart("xml", file.toFile(), "application/xml").post(base + "/receptions").then().statusCode(409);
         // A document addressed to someone else
         Files.writeString(file, xml.replace("6|" + ruc, "6|20666666666"), StandardCharsets.UTF_8);

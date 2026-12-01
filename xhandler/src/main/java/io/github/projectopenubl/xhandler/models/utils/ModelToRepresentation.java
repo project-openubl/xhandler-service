@@ -56,12 +56,11 @@ public class ModelToRepresentation {
                 company.getRuc().equals(k.getRuc()));
     }
 
-    public DomainRepresentation toRepresentation(DomainModel domain, java.util.Collection<String> permissions,
+    public DomainRepresentation toRepresentation(DomainModel domain,
             io.github.projectopenubl.xhandler.managers.DomainStorageManager.View storage) {
         return new DomainRepresentation(domain.getId(), domainPrn(domain.getId()), domainHref(domain.getName()), domain.getName(),
                 domain.getDescription(), domain.getLabels(), domainStatus(domain.getStatus(), storage), storage.storageClass(),
-                storage.settings(), storage.redirectToObjectStorage(), domain.getCreatedAt(), domain.getUpdatedAt(),
-                permissions.stream().sorted().toList());
+                storage.settings(), storage.redirectToObjectStorage(), domain.getCreatedAt(), domain.getUpdatedAt());
     }
 
     /** {@code migrating} while a migrate job moves an active domain's files (a view, not a stored status). */

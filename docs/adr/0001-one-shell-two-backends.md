@@ -17,7 +17,7 @@ deployment, and either backend can be down while the other works.
 
 - [ ] One app serves both products: one masthead (sidebar toggle, brand, help and user menus)
       and one sidebar grouped as Pulp's UI groups its pages: **Inicio**; xhandler-service's
-      **Gestión del sistema** (Dominios and a domain's Configuración, Acceso, Webhooks,
+      **Gestión del sistema** (Dominios and a domain's Configuración, Webhooks,
       Notificaciones, Correo, Exportaciones), **Gestión de comprobantes** (Empresas,
       Comprobantes, Emisión manual and a company's pages), **Monitoreo** (Trabajos, Estado del
       servicio), **Administración** (users, groups, roles) and **Plataforma** (the platform

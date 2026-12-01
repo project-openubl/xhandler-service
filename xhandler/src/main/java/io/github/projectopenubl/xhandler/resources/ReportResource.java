@@ -67,7 +67,7 @@ public class ReportResource {
     @Transactional
     public Response create(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @Valid ReportRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.RUN_REPORT);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         UUID id = Ids.newId();
         reportProvider.addReport(id, domainId, company.getId(), company.getSunatEnv(), request.register(), request.format(), request.period(),
@@ -87,7 +87,7 @@ public class ReportResource {
     public PageRepresentation<ReportRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_REPORT);
+        access.enter(domainId);
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -102,7 +102,7 @@ public class ReportResource {
     public ReportRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("reportId") UUID reportId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_REPORT);
+        access.enter(domainId);
         companyManager.getCompany(companyId);
         ReportRepresentation view = view(reportId);
         if (view == null || !companyId.equals(companyOf(reportId))) {
@@ -124,7 +124,7 @@ public class ReportResource {
     public Response file(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("reportId") UUID reportId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.VIEW_REPORT);
+        DomainScope scope = access.enter(domainId);
         companyManager.getCompany(companyId);
         java.util.Optional<ReportProvider.ReportFile> found = reportProvider.getReportFile(reportId, companyId);
         if (found.isEmpty() || found.get().fileRef() == null) {

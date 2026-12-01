@@ -9,7 +9,6 @@ import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.jobs.handlers.DomainDeletionJob;
 import io.github.projectopenubl.xhandler.jobs.handlers.DomainUpdateJob;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
-import io.github.projectopenubl.xhandler.managers.RoleAssignmentManager;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.models.DomainExitProvider;
 import io.github.projectopenubl.xhandler.models.DomainModel;
@@ -33,7 +32,10 @@ import io.github.projectopenubl.xhandler.security.CurrentActor;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.github.projectopenubl.xhandler.security.DomainsConfig;
-import io.github.projectopenubl.xhandler.security.IamAccess;
+import io.github.projectopenubl.xhandler.security.Rbac;
+import io.github.projectopenubl.xhandler.security.Permission.Model;
+import io.github.projectopenubl.xhandler.security.policy.CreationHooks;
+import io.github.projectopenubl.xhandler.representations.idm.MyPermissionsRepresentation;
 import io.github.projectopenubl.xhandler.security.LockedRole;
 import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.utils.Constraints;
@@ -82,12 +84,12 @@ public class DomainResource {
 
     private final RepresentationToModel representationToModel;
     private final ModelToRepresentation modelToRepresentation;
-    private final RoleAssignmentManager roleAssignments;
+    private final CreationHooks creationHooks;
     private final DomainProvider domainProvider;
     private final MembershipProvider membership;
     private final CurrentActor currentActor;
     private final DomainAccess access;
-    private final IamAccess iam;
+    private final Rbac rbac;
     private final AuditManager auditor;
     private final CompanyProvider companyProvider;
     private final DomainExitProvider exits;
@@ -97,18 +99,18 @@ public class DomainResource {
     private final StatusResource status;
     private final DomainStorageManager storage;
 
-    public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, IamAccess iam, AuditManager auditor,
-            DomainProvider domainProvider, RoleAssignmentManager roleAssignments, ModelToRepresentation modelToRepresentation,
+    public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, Rbac rbac, AuditManager auditor,
+            DomainProvider domainProvider, CreationHooks creationHooks, ModelToRepresentation modelToRepresentation,
             RepresentationToModel representationToModel, CompanyProvider companyProvider, DomainExitProvider exits, JobStore jobStore,
             Jobs jobs, DomainsConfig domains, StatusResource status, DomainStorageManager storage) {
         this.storage = storage;
         this.membership = membership;
         this.currentActor = currentActor;
         this.access = access;
-        this.iam = iam;
+        this.rbac = rbac;
         this.auditor = auditor;
         this.domainProvider = domainProvider;
-        this.roleAssignments = roleAssignments;
+        this.creationHooks = creationHooks;
         this.modelToRepresentation = modelToRepresentation;
         this.representationToModel = representationToModel;
         this.companyProvider = companyProvider;
@@ -120,8 +122,9 @@ public class DomainResource {
     }
 
     /**
-     * The caller's domains (one row per domain where they hold a role, with their permissions
-     * there), paged and filtered as pulpcore's DomainFilter: by name, labels and ordering.
+     * The domains the caller may view (pulp's queryset scoping by {@code xhandler.view_domain}: every
+     * domain with it on the model, else those with it on the Domain object), paged and filtered as
+     * pulpcore's DomainFilter: by name, labels and ordering.
      */
     @Operation(operationId = "listDomains")
     @GET
@@ -139,17 +142,12 @@ public class DomainResource {
             @QueryParam("offset") Integer offset) {
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        Comparator<MembershipProvider.MemberDomain> order = ordering(ordering);
-        Actor actor = currentActor.get();
-        if (actor.userId() == null) {
-            return PageRepresentation.of(List.of(), 0, size, from);
-        }
+        Comparator<MembershipProvider.VisibleDomain> order = ordering(ordering);
+        Rbac.Scope visible = rbac.scope(Permission.VIEW_DOMAIN, null);
         Set<String> names = nameIn == null || nameIn.isBlank() ? null : Set.copyOf(Arrays.stream(nameIn.split(",")).map(String::strip).toList());
-        List<MembershipProvider.MemberDomain> selected = membership.getDomainsOf(actor.userId()).stream()
-                // While domains are disabled only the default one exists for them
+        List<MembershipProvider.VisibleDomain> selected = membership.getVisibleDomains(visible.all(), visible.ids()).stream()
+                // While domains are disabled only the default one exists
                 .filter(r -> domains.resolves(r.name()))
-                // A user holding only global identity permissions has no domain to show
-                .filter(r -> !Permission.domainOnly(r.permissions()).isEmpty())
                 .filter(r -> name == null || r.name().equals(name))
                 .filter(r -> nameContains == null || r.name().contains(nameContains))
                 .filter(r -> nameIcontains == null || r.name().toLowerCase(Locale.ROOT).contains(nameIcontains.toLowerCase(Locale.ROOT)))
@@ -164,32 +162,31 @@ public class DomainResource {
                     DomainStorageManager.View view = storage.view(r.id());
                     return new DomainRepresentation(r.id(), ModelToRepresentation.domainPrn(r.id()), ModelToRepresentation.domainHref(r.name()),
                             r.name(), r.description(), r.labels(), ModelToRepresentation.domainStatus(r.status(), view), view.storageClass(),
-                            view.settings(), view.redirectToObjectStorage(), r.createdAt(), r.updatedAt(),
-                            List.copyOf(Permission.domainOnly(r.permissions())));
+                            view.settings(), view.redirectToObjectStorage(), r.createdAt(), r.updatedAt());
                 })
                 .toList();
         return PageRepresentation.of(items, selected.size(), size, from);
     }
 
     /** A comparator for pulpcore's {@code ordering} (comma-separated fields, {@code -} for descending); name breaks ties. */
-    private static Comparator<MembershipProvider.MemberDomain> ordering(String ordering) {
+    private static Comparator<MembershipProvider.VisibleDomain> ordering(String ordering) {
         List<String> fields = ordering == null || ordering.isBlank() ? List.of("name") : Arrays.stream(ordering.split(",")).map(String::strip).toList();
-        Comparator<MembershipProvider.MemberDomain> result = null;
+        Comparator<MembershipProvider.VisibleDomain> result = null;
         for (String field : fields) {
             boolean descending = field.startsWith("-");
             String key = descending ? field.substring(1) : field;
             if (!ORDERINGS.contains(key)) {
                 throw ApiException.invalid("invalid_request", "Orden no válido: '" + field + "'. Use name, created_at o updated_at.", null);
             }
-            Comparator<MembershipProvider.MemberDomain> one = switch (key) {
-                case "created_at" -> Comparator.comparing(MembershipProvider.MemberDomain::createdAt, Comparator.nullsLast(Comparator.naturalOrder()));
-                case "updated_at" -> Comparator.comparing(MembershipProvider.MemberDomain::updatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
-                default -> Comparator.comparing(MembershipProvider.MemberDomain::name);
+            Comparator<MembershipProvider.VisibleDomain> one = switch (key) {
+                case "created_at" -> Comparator.comparing(MembershipProvider.VisibleDomain::createdAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                case "updated_at" -> Comparator.comparing(MembershipProvider.VisibleDomain::updatedAt, Comparator.nullsLast(Comparator.naturalOrder()));
+                default -> Comparator.comparing(MembershipProvider.VisibleDomain::name);
             };
             one = descending ? one.reversed() : one;
             result = result == null ? one : result.thenComparing(one);
         }
-        return result.thenComparing(MembershipProvider.MemberDomain::name);
+        return result.thenComparing(MembershipProvider.VisibleDomain::name);
     }
 
     /**
@@ -214,7 +211,6 @@ public class DomainResource {
         if (actor.userId() == null) {
             throw ApiException.forbidden();
         }
-        iam.require(Permission.ADD_DOMAIN);
         if (!domains.enabled()) {
             throw ApiException.conflict("domains_disabled",
                     "Los dominios están desactivados en esta instalación: todo vive en el dominio predeterminado.");
@@ -239,11 +235,11 @@ public class DomainResource {
         flush();
         storage.applyCurrent(domainId, spec);
 
-        // The creator becomes the domain's owner (pulpcore's creation hook)
-        DomainScope scope = new DomainScope(domainId, actor, LockedRole.DOMAIN_OWNER.codenames());
+        // The creator becomes the domain's owner (the domains policy's creation hook)
+        creationHooks.afterCreate("domains", Model.DOMAIN, domainId);
+        DomainScope scope = access.enter(domainId);
         auditor.record(scope, "domain.created", "domain", domainId, Map.of("name", name));
-        roleAssignments.assignOwner(scope, currentActor.userId());
-        return Response.status(201).entity(modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(domainId))).build();
+        return Response.status(201).entity(modelToRepresentation.toRepresentation(domain, storage.view(domainId))).build();
     }
 
     @Operation(operationId = "getDomain")
@@ -251,9 +247,29 @@ public class DomainResource {
     @Path("/domains/{name}")
     @Transactional
     public DomainRepresentation get(@PathParam("name") String name) {
-        DomainScope scope = access.enter(name, Permission.VIEW_DOMAIN);
+        DomainScope scope = access.enter(name);
+        if (!rbac.scope(Permission.VIEW_DOMAIN, null).allows(scope.domainId())) {
+            throw ApiException.notFound();
+        }
         DomainModel domain = domainProvider.getDomain(scope.domainId()).orElseThrow(ApiException::notFound);
-        return modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(scope.domainId()));
+        return modelToRepresentation.toRepresentation(domain, storage.view(scope.domainId()));
+    }
+
+    /**
+     * The caller's permissions in the domain: global ones, those on the objects inside it and those on
+     * the Domain object (pulp's domain policy names {@code my_permissions}; here it is what the UI
+     * gates a domain's pages with).
+     */
+    @Operation(operationId = "getMyDomainPermissions")
+    @GET
+    @Path("/domains/{name}/my_permissions")
+    @Transactional
+    public MyPermissionsRepresentation myPermissions(@PathParam("name") String name) {
+        DomainScope scope = access.enter(name);
+        if (!rbac.scope(Permission.VIEW_DOMAIN, null).allows(scope.domainId())) {
+            throw ApiException.notFound();
+        }
+        return new MyPermissionsRepresentation(List.copyOf(rbac.effectivePermissions(scope.domainId())));
     }
 
     /**
@@ -316,7 +332,7 @@ public class DomainResource {
 
     private Response requestUpdate(String requestDomain, String current, Map<String, Object> changes, String storageClass,
             StorageSettingsRepresentation storageSettings, Boolean redirectToObjectStorage) {
-        DomainScope scope = access.enter(current, Permission.CHANGE_DOMAIN);
+        DomainScope scope = access.enter(current);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
         if (DomainsConfig.DEFAULT.equals(domain.getName())) {
@@ -346,7 +362,7 @@ public class DomainResource {
         }
         if (unchanged(domain, changes)) {
             // pulpcore's AsyncUpdateMixin: nothing to change answers the object, no task
-            return Response.ok(modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(domainId))).build();
+            return Response.ok(modelToRepresentation.toRepresentation(domain, storage.view(domainId))).build();
         }
         Response accepted = dispatch(requestDomain, scope, DomainUpdateJob.NAME, 2, changes, domainId);
         auditor.record(scope, "domain.update_requested", "domain", domainId, Map.of("fields", List.copyOf(changes.keySet())));
@@ -391,7 +407,7 @@ public class DomainResource {
     @Path("/domains/{name}/set_label")
     @Transactional
     public Response setLabel(@PathParam("name") String name, @Valid SetLabelRepresentation request) {
-        DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
+        DomainScope scope = access.enter(name);
         DomainModel domain = domainProvider.getDomainForUpdate(scope.domainId()).orElseThrow(ApiException::notFound);
         if (DomainsConfig.DEFAULT.equals(domain.getName())) {
             throw defaultDomain();
@@ -414,7 +430,7 @@ public class DomainResource {
     @Path("/domains/{name}/unset_label")
     @Transactional
     public Response unsetLabel(@PathParam("name") String name, @Valid UnsetLabelRepresentation request) {
-        DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
+        DomainScope scope = access.enter(name);
         DomainModel domain = domainProvider.getDomainForUpdate(scope.domainId()).orElseThrow(ApiException::notFound);
         if (DomainsConfig.DEFAULT.equals(domain.getName())) {
             throw defaultDomain();
@@ -435,7 +451,7 @@ public class DomainResource {
     @Path("/status")
     @Transactional
     public StatusRepresentation status(@PathParam("domain") String name) {
-        access.enter(name, Permission.VIEW_DOMAIN);
+        access.enter(name);
         return status.status();
     }
 
@@ -457,7 +473,7 @@ public class DomainResource {
     @Path("/domains/{name}")
     @Transactional
     public Response delete(@PathParam("domain") String requestDomain, @PathParam("name") String name) {
-        DomainScope scope = access.enter(name, Permission.DELETE_DOMAIN);
+        DomainScope scope = access.enter(name);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
         checkDeletable(domain);
@@ -489,7 +505,7 @@ public class DomainResource {
     @Transactional
     public Response migrate(@PathParam("domain") String requestDomain, @PathParam("name") String name,
             @Valid MigrateDomainStorageRepresentation request) {
-        DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
+        DomainScope scope = access.enter(name);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
         if (DomainsConfig.DEFAULT.equals(domain.getName())) {

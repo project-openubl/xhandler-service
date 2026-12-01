@@ -24,29 +24,26 @@ public interface RoleAssignmentProvider {
         }
     }
 
-    /** An assignment on one domain, for its role list: the principal's id and name. */
-    record DomainAssignment(String roleName, String roleDescription, Principal principal, UUID principalId, String principalName) {}
-
-    /** Assignments of a principal, filtered by role name fragment and domain ({@code ""}: global only). */
-    List<RoleAssignmentModel> getAssignments(Principal principal, UUID principalId, String role, String domainName, int offset, int limit);
-
-    long countAssignments(Principal principal, UUID principalId, String role, String domainName);
+    /** Every assignment of a principal, oldest first. */
+    List<RoleAssignmentModel> getAssignments(Principal principal, UUID principalId);
 
     Optional<RoleAssignmentModel> getAssignment(Principal principal, UUID principalId, UUID assignmentId);
 
-    Optional<RoleAssignmentModel> findAssignment(Principal principal, UUID principalId, UUID roleId, UUID domainId);
-
     /** Creates the assignment; false if the principal already has the role there. */
-    boolean addAssignment(Principal principal, UUID id, UUID principalId, UUID roleId, UUID domainId);
+    boolean addAssignment(Principal principal, UUID id, UUID principalId, UUID roleId, UUID domainId, String contentType, String objectId);
 
     void deleteAssignment(Principal principal, UUID assignmentId);
 
-    /** Every assignment on the domain (not the global ones), by role then principal name. */
-    List<DomainAssignment> getDomainAssignments(UUID domainId);
+    /** The name of the domain an object lives in (a Domain: its own name); empty if there is no such object. */
+    Optional<String> getObjectDomainName(String contentType, UUID objectId);
 
-    /** Users given the role directly on the domain. */
-    long countUserAssignments(UUID roleId, UUID domainId);
+    /**
+     * One permission an active user holds through one assignment (own or a group's): globally (no
+     * domain, no object), on a domain ({@code domainId}) or on one object ({@code objectType},
+     * {@code objectId}), with the model the permission is about ({@code permissionType}).
+     */
+    record Grant(String codename, String permissionType, UUID domainId, String objectType, String objectId) {}
 
-    /** The permission codenames the active user holds through global assignments (own or groups'). */
-    List<String> getGlobalPermissions(UUID userId);
+    /** Every grant of the user; none if the user is inactive or unknown. */
+    List<Grant> getGrants(UUID userId);
 }

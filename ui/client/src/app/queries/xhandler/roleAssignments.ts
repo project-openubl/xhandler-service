@@ -22,7 +22,6 @@ import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
 import { type IBatchResult, settleBatch } from "../utils/settleBatch";
-import { domainRoleKeys } from "./domainRoles";
 import { domainKeys } from "./domains";
 import { groupKeys } from "./groups";
 import { meKeys } from "./me";
@@ -33,7 +32,10 @@ export const RoleAssignmentsQueryKey = "roleAssignments";
 /** Who holds the assignments: a user or a group (pulpcore's user roles and group roles). */
 export type RoleAssignee = "user" | "group";
 
-/** `role` contains; `domain` a domain's name, empty for the global ones only, absent for all. */
+/**
+ * pulp's role assignment filters: `role` lookups, `content_object` and `domain` (an href, or
+ * `"null"` for the assignments without one), `ordering`.
+ */
 export type IRoleAssignmentListParams = ListParams<ListUserRolesData>;
 
 interface IRoleAssignmentListOptions {
@@ -53,10 +55,7 @@ export const roleAssignmentKeys = {
   ) => [...roleAssignmentKeys.of(kind, id), "list", params] as const,
 };
 
-/**
- * `GET /users/{id}/roles` or `/groups/{id}/roles` (`xhandler.manage_roles_user` /
- * `manage_roles_group`).
- */
+/** `GET /users/{id}/roles` or `/groups/{id}/roles` (pulp's UserRole/GroupRole; superuser only). */
 export const roleAssignmentsListQueryOptions = ({
   kind,
   id,
@@ -105,22 +104,25 @@ const invalidateAssignmentReads = ({
       queryKey: kind === "user" ? userKeys.detail(id) : groupKeys.detail(id),
       exact: true,
     }),
-    queryClient.invalidateQueries({ queryKey: domainRoleKeys.all() }),
     queryClient.invalidateQueries({ queryKey: domainKeys.all() }),
     queryClient.invalidateQueries({ queryKey: meKeys.all() }),
   ]);
 
-/** Roles to give a user or group, all on one domain or all global (`domain` undefined). */
+/**
+ * Roles to give a user or group, as pulp's: all global, all on a domain's objects (`domain`, a
+ * domain href) or all on one object (`contentObject`, an object href).
+ */
 export interface IRoleAssignmentsAddVariables {
   kind: RoleAssignee;
   id: string;
   roles: string[];
   domain?: string;
+  contentObject?: string;
 }
 
 /**
  * `POST /users/{id}/roles` or `/groups/{id}/roles` once per role; each settles on its own, so
- * failures (`role_assigned`, `permission_escalation`, `unknown_role`) arrive in the result.
+ * failures (unknown role, a role without permissions there, already assigned) arrive in the result.
  */
 export const useRoleAssignmentsAddMutation = (
   options?: IMutationCallbacks<
@@ -135,7 +137,7 @@ export const useRoleAssignmentsAddMutation = (
     XhandlerAxiosError,
     IRoleAssignmentsAddVariables
   >({
-    mutationFn: ({ kind, id, roles, domain }) =>
+    mutationFn: ({ kind, id, roles, domain, contentObject }) =>
       settleBatch({
         items: roles,
         label: (role) => role,
@@ -143,12 +145,12 @@ export const useRoleAssignmentsAddMutation = (
           kind === "user"
             ? addUserRole({
                 path: { domain: DEFAULT_DOMAIN, userId: id },
-                body: { role, domain },
+                body: { role, domain, content_object: contentObject },
                 throwOnError: true,
               })
             : addGroupRole({
                 path: { domain: DEFAULT_DOMAIN, groupId: id },
-                body: { role, domain },
+                body: { role, domain, content_object: contentObject },
                 throwOnError: true,
               }),
       }),
@@ -171,10 +173,7 @@ export interface IRoleAssignmentRemoveVariables {
   assignment: RoleAssignmentView;
 }
 
-/**
- * `DELETE /users/{id}/roles/{assignmentId}` or the group's: a domain keeps one direct owner
- * (`409 last_owner`).
- */
+/** `DELETE /users/{id}/roles/{assignmentId}` or the group's. */
 export const useRoleAssignmentRemoveMutation = (
   options?: IMutationCallbacks<
     void,
@@ -190,7 +189,7 @@ export const useRoleAssignmentRemoveMutation = (
           path: {
             domain: DEFAULT_DOMAIN,
             userId: id,
-            assignmentId: assignment.id,
+            assignmentId: assignmentIdOf(assignment),
           },
           throwOnError: true,
         });
@@ -199,7 +198,7 @@ export const useRoleAssignmentRemoveMutation = (
           path: {
             domain: DEFAULT_DOMAIN,
             groupId: id,
-            assignmentId: assignment.id,
+            assignmentId: assignmentIdOf(assignment),
           },
           throwOnError: true,
         });
@@ -216,3 +215,7 @@ export const useRoleAssignmentRemoveMutation = (
     onError: options?.onError,
   });
 };
+
+/** An assignment's id, the last segment of its `xh_href` (pulp identifies objects by href). */
+export const assignmentIdOf = (assignment: RoleAssignmentView): string =>
+  assignment.xh_href.split("/").filter(Boolean).at(-1) ?? "";

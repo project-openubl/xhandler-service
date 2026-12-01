@@ -9,6 +9,7 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import {
   useDomainDeleteMutation,
   useDomainsListQuery,
+  useMyDomainsPermissionsQueries,
 } from "@app/queries/xhandler/domains";
 
 import { DomainList } from "./DomainList";
@@ -36,7 +37,10 @@ vi.mock(import("@app/hooks/usePersistentState"), async () => {
   };
 });
 vi.mock(import("@app/hooks/useGlobalPermissions"), () => ({
-  useGlobalPermissions: (() => ({ disabledProps: () => ({}) })) as never,
+  useGlobalPermissions: (() => ({
+    disabledProps: () => ({}),
+    me: { is_platform_admin: false, permissions: [] },
+  })) as never,
 }));
 vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(),
@@ -48,6 +52,7 @@ vi.mock(import("@app/queries/xhandler/domains"), () => ({
     domain.status === "deleting" || domain.status === "migrating",
   useDomainDeleteMutation: vi.fn(),
   useDomainsListQuery: vi.fn(),
+  useMyDomainsPermissionsQueries: vi.fn(),
 }));
 // The modals have tests of their own
 vi.mock(import("@app/components/DomainModal"), () => ({
@@ -82,10 +87,21 @@ const setUp = (
     mutate: vi.fn(),
     isPending: false,
   } as unknown as ReturnType<typeof useDomainDeleteMutation>);
+  // Each row's my_permissions (the list spans domains)
+  vi.mocked(useMyDomainsPermissionsQueries).mockReturnValue(
+    Object.fromEntries(
+      domains.map((domain) => [
+        domain.name,
+        domain.permissions ?? [
+          "xhandler.change_domain",
+          "xhandler.delete_domain",
+        ],
+      ]),
+    ),
+  );
   vi.mocked(useDomainsListQuery).mockReturnValue({
     data: {
-      results: domains.map((domain) => ({
-        permissions: ["xhandler.change_domain", "xhandler.delete_domain"],
+      results: domains.map(({ permissions: _permissions, ...domain }) => ({
         ...domain,
         id: domain.name,
       })),

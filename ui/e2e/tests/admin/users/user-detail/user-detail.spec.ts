@@ -47,7 +47,7 @@ test(
  * Seed: the domain auth.setup prepared
  *
  * Given my user's "Roles" tab
- * When I choose "Asignar rol", pick "En un dominio" and the domain, select "xhandler.domain_viewer"
+ * When I choose "Asignar rol", pick "Sobre los objetos de un dominio" and the domain, select "xhandler.company_viewer"
  * and press "Asignar (1)"
  * Then a success toast "Se agregó 1 rol al usuario <me> en el dominio <domain>" shows
  * And the row shows the role with a link to the domain
@@ -72,12 +72,12 @@ test(
     await page.getByRole("tab", { name: "Roles" }).click();
 
     const roles = new RoleAssignmentsTab(page);
-    const assigned = { role: "xhandler.domain_viewer", scope: domain };
+    const assigned = { role: "xhandler.company_viewer", scope: domain };
     // A rerun after a failed one starts clean
     if ((await roles.row(assigned).count()) > 0) await roles.remove(assigned);
 
     await roles.assign({
-      filter: "domain_viewer",
+      filter: "company_viewer",
       roles: [assigned.role],
       domain,
     });

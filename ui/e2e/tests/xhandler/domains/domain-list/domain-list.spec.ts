@@ -1,19 +1,17 @@
 import { readFixtures, randomDomainName } from "@support/helpers/domains";
 import { expect, test } from "@support/fixtures";
 
-test("lists the user's domains with the permissions they hold", async ({
+test("lists the domains the user may view, with their storage", async ({
   domainsPage,
 }) => {
   await domainsPage.goto();
   await domainsPage.expectLoaded();
 
-  // The setup signed the e2e user up for one: as its owner they hold some permissions there.
+  // The setup prepared one; the list is scoped by view_domain (pulp's queryset scoping)
   await expect(
-    domainsPage.table.getByRole("columnheader", { name: "Mis permisos" }),
+    domainsPage.table.getByRole("columnheader", { name: "Almacenamiento" }),
   ).toBeVisible();
-  await expect(
-    domainsPage.table.getByRole("gridcell", { name: /^[1-9]\d*$/ }).first(),
-  ).toBeVisible();
+  await expect(domainsPage.rows().first()).toBeVisible();
 });
 
 test("creates a domain with a label, finds it by name and label, edits and deletes it", async ({
@@ -52,6 +50,7 @@ test("creates a domain with a label, finds it by name and label, edits and delet
   await expect(page.getByText(`Se creó el dominio ${domain}`)).toBeVisible();
   await expect(page).toHaveURL(/\/dominios$/);
   // Found by its label (pulp_label_select)…
+  await domainsPage.chooseFilter("Nombre", "Etiqueta");
   await page
     .getByPlaceholder("clave, clave=valor, !clave…")
     .fill(`e2e=${domain}`);
@@ -62,6 +61,7 @@ test("creates a domain with a label, finds it by name and label, edits and delet
   await expect(row).toContainText("Predeterminado");
   // …and by its name
   await page.getByRole("button", { name: "Limpiar filtros" }).first().click();
+  await domainsPage.chooseFilter("Etiqueta", "Nombre");
   await page.getByPlaceholder("Filtrar por nombre").fill(domain);
   await expect(row).toContainText(`e2e=${domain}`);
 

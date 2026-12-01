@@ -24,7 +24,6 @@ import { DEFAULT_DOMAIN } from "@app/constants";
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
-import { domainRoleKeys } from "./domainRoles";
 import { roleAssignmentKeys } from "./roleAssignments";
 
 export const RolesQueryKey = "roles";
@@ -103,7 +102,6 @@ const invalidateRoleReads = (queryClient: ReturnType<typeof useQueryClient>) =>
   Promise.all([
     queryClient.invalidateQueries({ queryKey: roleKeys.all() }),
     queryClient.invalidateQueries({ queryKey: roleAssignmentKeys.all() }),
-    queryClient.invalidateQueries({ queryKey: domainRoleKeys.all() }),
   ]);
 
 /** `POST /roles` (`xhandler.add_role`): `409 name_taken`, `422 unknown_permission`. */

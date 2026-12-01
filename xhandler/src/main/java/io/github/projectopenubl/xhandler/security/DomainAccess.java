@@ -4,20 +4,17 @@ import io.github.projectopenubl.xhandler.models.MembershipProvider;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
-import java.util.Set;
 import java.util.UUID;
 
 /**
- * Opens a domain for the current transaction: checks the caller's permission, then sets {@code
- * app.domain_id} so row-level security shows only that domain's rows (DESIGN.md §6, §10.8).
+ * Opens a domain for the current transaction: sets {@code app.domain_id} so row-level security shows
+ * only that domain's rows (DESIGN.md §6, §10.8). Call it first in every {@code @Transactional} method
+ * that touches domain data.
  *
- * <p>Call it first in every {@code @Transactional} method that touches domain data. The caller's
- * permissions on a domain come from the roles assigned to them or to their groups on that domain or
- * globally, as in pulpcore's RBAC. Unknown domains and domains where the caller has no permission
- * at all are both 404, so ids don't leak; holding some permissions but not the one needed is 403.
- *
- * <p>API paths name a domain by its {@code name} (as in pulpcore); {@link #idOf} resolves it to the
- * id that row-level security and every table use.
+ * <p>Who may do what is decided before the method runs, by its viewset's access policy (pulpcore's
+ * RBAC, {@link io.github.projectopenubl.xhandler.security.policy.AccessPolicyFilter}); row-level
+ * security stays underneath as a second wall. API paths name a domain by its {@code name}, as
+ * pulpcore's; {@link #idOf} resolves it, and an unknown one is a 404 (pulp's DomainMiddleware).
  */
 @ApplicationScoped
 public class DomainAccess {
@@ -25,17 +22,19 @@ public class DomainAccess {
     private final MembershipProvider membership;
     private final CurrentActor currentActor;
     private final DomainsConfig domains;
+    private final Rbac rbac;
 
-    public DomainAccess(MembershipProvider membership, CurrentActor currentActor, DomainsConfig domains) {
+    public DomainAccess(MembershipProvider membership, CurrentActor currentActor, DomainsConfig domains, Rbac rbac) {
         this.membership = membership;
         this.currentActor = currentActor;
         this.domains = domains;
+        this.rbac = rbac;
     }
 
     /**
      * The id of the live domain named {@code name}, through the SECURITY DEFINER {@code
-     * xhandler.domain_id_by_name}: 404 if there is none. Permissions are checked by {@link #enter}.
-     * While domains are disabled only the default domain resolves, as pulpcore's.
+     * xhandler.domain_id_by_name}: 404 if there is none. While domains are disabled only the default
+     * domain resolves, as pulpcore's.
      */
     @Transactional
     public UUID idOf(String name) {
@@ -45,36 +44,18 @@ public class DomainAccess {
         return membership.getDomainIdByName(name).orElseThrow(ApiException::notFound);
     }
 
-    /** {@link #enter(UUID, Permission)} on the domain named {@code name} (a path parameter). */
+    /** {@link #enter(UUID)} on the domain named {@code name} (a path parameter). */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DomainScope enter(String name, Permission permission) {
-        return enter(idOf(name), permission);
+    public DomainScope enter(String name) {
+        return enter(idOf(name));
     }
 
+    /** Opens the domain for the caller, with the permissions they hold in it. */
     @Transactional(Transactional.TxType.MANDATORY)
-    public DomainScope enter(UUID domainId, Permission permission) {
-        DomainScope scope = open(domainId);
-        if (!scope.has(permission)) {
-            throw ApiException.forbidden();
-        }
-        return scope;
-    }
-
-    /**
-     * Opens the domain with whatever permissions the caller holds there (at least one): 404
-     * otherwise. For reads that adapt to the caller, like {@code my_permissions}.
-     */
-    @Transactional(Transactional.TxType.MANDATORY)
-    public DomainScope open(UUID domainId) {
+    public DomainScope enter(UUID domainId) {
         Actor actor = currentActor.get();
-        Set<String> permissions = actor.userId() == null
-                ? Set.of()
-                : Permission.domainOnly(membership.getDomainPermissions(domainId, actor.userId()));
-        if (permissions.isEmpty()) {
-            throw ApiException.notFound();
-        }
         setDomain(domainId);
-        return new DomainScope(domainId, actor, permissions);
+        return new DomainScope(domainId, actor, rbac.effectivePermissions(domainId));
     }
 
     /**

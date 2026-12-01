@@ -50,6 +50,11 @@ public class ApiException extends RuntimeException {
         return new ApiException(400, "invalid_" + field, message, null, field);
     }
 
+    /** A validation error about the request as a whole (400 {@code {non_field_errors: [message]}}). */
+    public static ApiException nonField(String message) {
+        return new ApiException(400, "invalid_request", message, null, null);
+    }
+
     public int status() {
         return status;
     }

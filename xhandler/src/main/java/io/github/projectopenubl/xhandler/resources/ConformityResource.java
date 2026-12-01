@@ -58,7 +58,7 @@ public class ConformityResource {
     @Transactional
     public ConformityRepresentation document(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_DOCUMENT);
+        access.enter(domainId);
         ConformityProvider.ConformityRow r = conformityProvider.getDocumentConformity(documentId).orElseThrow(ApiException::notFound);
         Map<String, Object> creditNote = null;
         if ("objected".equals(r.state())) {
@@ -75,7 +75,7 @@ public class ConformityResource {
             @Schema(description = "pending, agreed, objected o silent_agreement; sin filtro, todas.") @QueryParam("state") String state,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_DOCUMENT);
+        access.enter(domainId);
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
@@ -93,7 +93,7 @@ public class ConformityResource {
     @Transactional
     public Response export(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @QueryParam("state") String state) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.VIEW_DOCUMENT);
+        DomainScope scope = access.enter(domainId);
         companyManager.getCompany(companyId);
         StringBuilder csv = new StringBuilder("﻿serie_numero,fecha_emision,adquirente_ruc,adquirente,moneda,total,conformidad,"
                 + "aceptada_sunat,vence_plazo,resuelta\r\n");

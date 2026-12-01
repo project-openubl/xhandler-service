@@ -66,7 +66,7 @@ public class DocumentEmailResource {
     @Transactional
     public Response send(@PathParam("domain") String domainName, @PathParam("documentId") UUID documentId, @Valid EmailRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.SHARE_DOCUMENT);
+        DomainScope scope = access.enter(domainId);
         DocumentModel doc = documentProvider.getDocument(documentId).orElse(null);
         if (doc == null) {
             throw ApiException.notFound();

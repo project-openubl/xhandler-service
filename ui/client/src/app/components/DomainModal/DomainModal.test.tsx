@@ -54,7 +54,6 @@ const s3Domain: Domain = {
     has_credentials: true,
   },
   redirect_to_object_storage: true,
-  permissions: ["xhandler.change_domain"],
 };
 
 describe("DomainModal", () => {

@@ -157,13 +157,6 @@ public class JpaJobQueueProvider implements JobQueueProvider {
                 .getSingleResult();
     }
 
-    @Override
-    public java.util.Optional<UUID> getDispatchedTaskDomain(UUID id, UUID userId) {
-        @SuppressWarnings("unchecked")
-        List<Object> rows = em.createNativeQuery("SELECT xhandler.dispatched_task(:id, :user)")
-                .setParameter("id", id).setParameter("user", userId).getResultList();
-        return rows.isEmpty() || rows.get(0) == null ? java.util.Optional.empty() : java.util.Optional.of((UUID) rows.get(0));
-    }
 
     @Override
     public void notifyWakeup() {

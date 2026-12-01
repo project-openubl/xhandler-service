@@ -66,6 +66,7 @@ class DataProtectionTest {
         UUID domain = UUID.fromString(as("alice").body(Map.of("name", name)).post("/xhandler/default/api/v1/domains").then().statusCode(201)
                 .extract().path("id"));
         Api.named(domain, name);
+        Api.assignRoles("alice", domain, Api.INSIDE_OWNER);
         return domain;
     }
 

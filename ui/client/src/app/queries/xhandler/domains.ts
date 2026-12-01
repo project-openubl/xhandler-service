@@ -3,6 +3,7 @@ import {
   keepPreviousData,
   queryOptions,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
   useSuspenseQuery,
@@ -15,6 +16,7 @@ import {
   deleteDomain,
   type Domain,
   getDomain,
+  getMyDomainPermissions,
   listDomains,
   type ListDomainsData,
   migrateDomainStorage,
@@ -61,6 +63,8 @@ export const domainKeys = {
   listQuery: (params: IDomainListParams) =>
     [...domainKeys.lists(), params] as const,
   detail: (domain: string) => [...domainKeys.all(), "detail", domain] as const,
+  myPermissions: (domain: string) =>
+    [...domainKeys.detail(domain), "my_permissions"] as const,
 };
 
 type DomainListOptions = Omit<
@@ -124,6 +128,51 @@ export const useDomainDetailQuery = ({ domain }: { domain: string }) =>
 
 export const useSuspenseDomainDetailQuery = ({ domain }: { domain: string }) =>
   useSuspenseQuery(domainDetailQueryOptions({ domain }));
+
+/**
+ * `GET /domains/{name}/my_permissions`: the caller's permissions in the domain (global ones, those
+ * on the objects inside it and those on the Domain object; ADR 0004).
+ */
+export const myDomainPermissionsQueryOptions = ({
+  domain,
+}: {
+  domain: string;
+}) =>
+  queryOptions<string[], XhandlerAxiosError>({
+    queryKey: domainKeys.myPermissions(domain),
+    queryFn: async () =>
+      (
+        await getMyDomainPermissions({
+          path: { domain: DEFAULT_DOMAIN, name: domain },
+          throwOnError: true,
+        })
+      ).data.permissions,
+  });
+
+export const useMyDomainPermissionsQuery = ({ domain }: { domain: string }) =>
+  useQuery({
+    ...myDomainPermissionsQueryOptions({ domain }),
+    enabled: !!domain,
+  });
+
+/** The caller's permissions in each of `domains` (a list page's rows), by domain name. */
+export const useMyDomainsPermissionsQueries = ({
+  domains,
+  enabled = true,
+}: {
+  domains: string[];
+  enabled?: boolean;
+}): Record<string, string[] | undefined> => {
+  const results = useQueries({
+    queries: domains.map((domain) => ({
+      ...myDomainPermissionsQueryOptions({ domain }),
+      enabled,
+    })),
+  });
+  return Object.fromEntries(
+    domains.map((domain, i) => [domain, results[i]?.data]),
+  );
+};
 
 /** Thrown when a domain task ends other than `completed`: its error, as the task returned it. */
 export class DomainJobError extends Error {

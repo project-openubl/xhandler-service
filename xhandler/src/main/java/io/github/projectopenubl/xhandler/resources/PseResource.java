@@ -72,7 +72,7 @@ public class PseResource {
     @Transactional
     public List<AuthorizationRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_COMPANY);
+        access.enter(domainId);
         companyManager.getCompany(companyId);
         return pseProvider.getAuthorizations(companyId).stream().map(r -> new AuthorizationRepresentation(r.id(), r.authorizedAt(), r.evidence(),
                 r.registeredBy(), r.approvedAt(), r.revokedAt())).toList();
@@ -86,7 +86,7 @@ public class PseResource {
     public AuthorizationRepresentation authorize(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid AuthorizationRequestRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.MANAGE_PSE);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (company.getRucVerifiedAt() == null) {
             throw ApiException.conflict("ruc_not_verified", "Verifique el RUC de la empresa antes de registrar la autorización de PSE.");
@@ -128,7 +128,7 @@ public class PseResource {
     @Transactional
     public RevokedRepresentation revoke(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.MANAGE_PSE);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         long pending = pseProvider.countPendingPseDocuments(companyId);
         if (pending > 0) {
@@ -155,7 +155,7 @@ public class PseResource {
     public CompanyRepresentation mode(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid EmissionModeRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.MANAGE_PSE);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if ("pse".equals(request.emissionMode())) {
             if (!pseProvider.hasApprovedAuthorization(companyId)) {

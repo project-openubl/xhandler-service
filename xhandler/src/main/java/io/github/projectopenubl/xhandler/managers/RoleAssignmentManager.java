@@ -1,273 +1,243 @@
 package io.github.projectopenubl.xhandler.managers;
 
-import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.GroupModel;
 import io.github.projectopenubl.xhandler.models.GroupProvider;
 import io.github.projectopenubl.xhandler.models.MembershipProvider;
 import io.github.projectopenubl.xhandler.models.RoleAssignmentModel;
 import io.github.projectopenubl.xhandler.models.RoleAssignmentProvider;
-import io.github.projectopenubl.xhandler.models.RoleAssignmentProvider.DomainAssignment;
 import io.github.projectopenubl.xhandler.models.RoleAssignmentProvider.Principal;
 import io.github.projectopenubl.xhandler.models.RoleModel;
 import io.github.projectopenubl.xhandler.models.RoleProvider;
-import io.github.projectopenubl.xhandler.models.UserModel;
 import io.github.projectopenubl.xhandler.models.UserProvider;
-import io.github.projectopenubl.xhandler.representations.idm.DomainRoleRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.DomainRoleRequestRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.GroupRefRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.GroupUserRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.PrincipalsRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.RoleAssignmentRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.UserRefRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.RoleAssignmentRequestRepresentation;
+import io.github.projectopenubl.xhandler.resources.ApiPaths;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
-import io.github.projectopenubl.xhandler.security.Actor;
 import io.github.projectopenubl.xhandler.security.CurrentActor;
-import io.github.projectopenubl.xhandler.security.DomainAccess;
-import io.github.projectopenubl.xhandler.security.DomainScope;
-import io.github.projectopenubl.xhandler.security.IamAccess;
-import io.github.projectopenubl.xhandler.security.LockedRole;
+import io.github.projectopenubl.xhandler.security.DomainsConfig;
 import io.github.projectopenubl.xhandler.security.Permission;
+import io.github.projectopenubl.xhandler.security.Permission.Model;
+import io.github.projectopenubl.xhandler.security.Rbac;
 import io.github.projectopenubl.xhandler.utils.Ids;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.transaction.Transactional;
-import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * Role assignments to users and groups, on one domain or globally (pulpcore's UserRole and
- * GroupRole, DESIGN.md §6), with the guards:
- *
- * <ul>
- *   <li>who may assign: the global {@code manage_roles_user}/{@code manage_roles_group} (or a
- *       platform administrator), or {@code manage_roles_domain} on the assignment's domain;
- *   <li>no escalation: the caller must hold every permission of the role where it is assigned (on
- *       the domain, or globally), platform administrators aside;
- *   <li>a domain keeps at least one user assigned {@code xhandler.domain_owner} directly: changes
- *       of a domain's assignments lock its row, so two owners removing each other can't both succeed.
- * </ul>
- *
- * Assignment changes on a domain go to its audit log ({@code role.assigned}, {@code role.removed}).
- * Every method joins the caller's transaction.
+ * Role assignments to users and groups (pulpcore's UserRole/GroupRole, role_util.assign_role): a
+ * role given globally, on a domain (its permissions on the objects inside it) or on one object.
+ * pulp's validation applies: an object and a domain are mutually exclusive, a role on an object must
+ * carry a permission on that object's model, a role on a domain a permission on a model whose
+ * objects live in domains, and an assignment exists once. The endpoints are superuser-only (their
+ * access policy), as pulp's.
  */
 @ApplicationScoped
 @Transactional(Transactional.TxType.MANDATORY)
 public class RoleAssignmentManager {
 
+    private static final Pattern PRN = Pattern.compile("prn:xhandler\\.(\\w+):([0-9a-fA-F-]{36})");
+    private static final Pattern DOMAIN_HREF = Pattern.compile(".*/api/v1/domains/([-a-zA-Z0-9_]+)/?");
+    private static final Pattern OBJECT_HREF = Pattern.compile(".*/api/v1/(companies|tasks|groups)/([0-9a-fA-F-]{36})/?");
+
     private final RoleAssignmentProvider assignments;
     private final RoleProvider roles;
-    private final RoleManager roleManager;
     private final UserProvider users;
-    private final UserManager userManager;
     private final GroupProvider groups;
     private final MembershipProvider membership;
-    private final DomainProvider domainProvider;
-    private final DomainAccess access;
-    private final IamAccess iam;
     private final CurrentActor currentActor;
-    private final AuditManager auditor;
+    private final Rbac rbac;
     private final IamAudit iamAudit;
 
-    public RoleAssignmentManager(RoleAssignmentProvider assignments, RoleProvider roles, RoleManager roleManager, UserProvider users,
-            UserManager userManager, GroupProvider groups, MembershipProvider membership, DomainProvider domainProvider,
-            DomainAccess access, IamAccess iam, CurrentActor currentActor, AuditManager auditor, IamAudit iamAudit) {
+    public RoleAssignmentManager(RoleAssignmentProvider assignments, RoleProvider roles, UserProvider users, GroupProvider groups,
+            MembershipProvider membership, CurrentActor currentActor, Rbac rbac, IamAudit iamAudit) {
         this.assignments = assignments;
         this.roles = roles;
-        this.roleManager = roleManager;
         this.users = users;
-        this.userManager = userManager;
         this.groups = groups;
         this.membership = membership;
-        this.domainProvider = domainProvider;
-        this.access = access;
-        this.iam = iam;
         this.currentActor = currentActor;
-        this.auditor = auditor;
+        this.rbac = rbac;
         this.iamAudit = iamAudit;
     }
 
-    // Assignments of one user or group (/users/{id}/roles, /groups/{id}/roles)
+    /** pulp's role assignment filters: role lookups, content_object and domain (an href, or {@code "null"}). */
+    public record Filter(String role, List<String> roleIn, String roleContains, String roleIcontains, String roleStartswith,
+            String contentObject, String domain, String ordering) {}
 
-    /** How many assignments {@link #list} pages over (after its checks). */
-    public long count(Principal principal, UUID principalId, String role, String domain) {
-        return assignments.countAssignments(principal, principalId, role, domain);
-    }
-
-    public List<RoleAssignmentRepresentation> list(Principal principal, UUID principalId, String role, String domain, int offset, int limit) {
-        iam.require(managePermission(principal));
+    public List<RoleAssignmentRepresentation> list(Principal principal, UUID principalId, Filter filter) {
         requirePrincipal(principal, principalId);
-        return toRepresentations(assignments.getAssignments(principal, principalId, role, domain, offset, limit));
-    }
-
-    public RoleAssignmentRepresentation assign(Principal principal, UUID principalId, String roleName, String domainName) {
-        requirePrincipal(principal, principalId);
-        RoleModel role = roleManager.getRoleByName(roleName);
-        UUID domainId = domainName == null ? null : access.idOf(domainName);
-        Change change = authorize(principal, domainId);
-        guardEscalation(change, role);
-        UUID id = Ids.newId();
-        if (!assignments.addAssignment(principal, id, principalId, role.id(), domainId)) {
-            throw ApiException.conflict("role_assigned", "El rol ya está asignado.");
+        Predicate<RoleAssignmentModel> keep = a -> true;
+        if (filter.role() != null) {
+            keep = keep.and(a -> a.roleName().equals(filter.role()));
         }
-        audit(change, "role.assigned", principal, principalId, role);
-        return toRepresentations(List.of(assignments.getAssignment(principal, principalId, id).orElseThrow())).getFirst();
+        if (filter.roleIn() != null && !filter.roleIn().isEmpty()) {
+            keep = keep.and(a -> filter.roleIn().contains(a.roleName()));
+        }
+        if (filter.roleContains() != null) {
+            keep = keep.and(a -> a.roleName().contains(filter.roleContains()));
+        }
+        if (filter.roleIcontains() != null) {
+            String fragment = filter.roleIcontains().toLowerCase(java.util.Locale.ROOT);
+            keep = keep.and(a -> a.roleName().toLowerCase(java.util.Locale.ROOT).contains(fragment));
+        }
+        if (filter.roleStartswith() != null) {
+            keep = keep.and(a -> a.roleName().startsWith(filter.roleStartswith()));
+        }
+        if (filter.contentObject() != null) {
+            if ("null".equals(filter.contentObject())) {
+                keep = keep.and(a -> a.objectId() == null);
+            } else {
+                ObjectRef object = resolveObject(filter.contentObject(), null);
+                keep = keep.and(a -> object.model().label().equals(a.contentType()) && object.id().toString().equals(a.objectId()));
+            }
+        }
+        if (filter.domain() != null) {
+            if ("null".equals(filter.domain())) {
+                keep = keep.and(a -> a.domainId() == null);
+            } else {
+                UUID domainId = resolveDomain(filter.domain());
+                keep = keep.and(a -> domainId.equals(a.domainId()));
+            }
+        }
+        Comparator<RoleAssignmentModel> order = switch (filter.ordering() == null ? "" : filter.ordering()) {
+            case "role" -> Comparator.comparing(RoleAssignmentModel::roleName);
+            case "-role" -> Comparator.comparing(RoleAssignmentModel::roleName).reversed();
+            case "description" -> Comparator.comparing(a -> a.roleDescription() == null ? "" : a.roleDescription());
+            case "-description" -> Comparator.<RoleAssignmentModel, String>comparing(a -> a.roleDescription() == null ? "" : a.roleDescription()).reversed();
+            case "" -> Comparator.comparing(RoleAssignmentModel::createdAt).reversed();
+            default -> throw ApiException.field("ordering", "Orden desconocido: " + filter.ordering() + ".");
+        };
+        return toRepresentations(principal, assignments.getAssignments(principal, principalId).stream().filter(keep).sorted(order).toList());
+    }
+
+    public RoleAssignmentRepresentation get(Principal principal, UUID principalId, UUID assignmentId) {
+        requirePrincipal(principal, principalId);
+        return toRepresentations(principal, List.of(assignments.getAssignment(principal, principalId, assignmentId)
+                .orElseThrow(ApiException::notFound))).getFirst();
+    }
+
+    public RoleAssignmentRepresentation assign(Principal principal, UUID principalId, RoleAssignmentRequestRepresentation request) {
+        requirePrincipal(principal, principalId);
+        RoleModel role = roles.getRoleByName(request.role())
+                .orElseThrow(() -> ApiException.field("role", "No existe el rol " + request.role() + "."));
+        String objectRef = request.contentObject() != null ? request.contentObject() : request.contentObjectPrn();
+        if (objectRef != null && request.domain() != null) {
+            throw ApiException.nonField("El dominio y el objeto son excluyentes.");
+        }
+        ObjectRef object = objectRef == null ? null : resolveObject(objectRef, request.contentObject() != null ? "content_object" : "content_object_prn");
+        UUID domainId = request.domain() == null ? null : resolveDomain(request.domain());
+        List<Permission> permissions = role.permissions().stream().map(Permission::byCodename).flatMap(Optional::stream).toList();
+        if (object != null && permissions.stream().noneMatch(p -> p.model() == object.model())) {
+            throw ApiException.nonField("El rol " + role.name() + " no tiene ningún permiso sobre ese tipo de objeto.");
+        }
+        if (domainId != null && permissions.stream().noneMatch(p -> p.model().domainScoped())) {
+            throw ApiException.nonField("El rol " + role.name() + " no tiene ningún permiso sobre objetos que vivan en un dominio.");
+        }
+        UUID id = Ids.newId();
+        if (!assignments.addAssignment(principal, id, principalId, role.id(), domainId,
+                object == null ? null : object.model().label(), object == null ? null : object.id().toString())) {
+            throw ApiException.nonField(principal == Principal.USER ? "El rol ya está asignado a este usuario." : "El rol ya está asignado a este grupo.");
+        }
+        rbac.forget();
+        iamAudit.record("role.assigned", principal == Principal.USER ? "user" : "group", principalId, Map.of("role", role.name()));
+        return get(principal, principalId, id);
     }
 
     public void unassign(Principal principal, UUID principalId, UUID assignmentId) {
         requirePrincipal(principal, principalId);
-        RoleAssignmentModel assignment = assignments.getAssignment(principal, principalId, assignmentId).orElse(null);
-        if (assignment == null) {
-            // Callers without the global permission don't learn which assignments exist
-            iam.require(managePermission(principal));
-            throw ApiException.notFound();
-        }
-        Change change = authorize(principal, assignment.domainId());
-        RoleModel role = roleManager.getRole(assignment.roleId());
-        guardEscalation(change, role);
-        keepAnOwner(change, principal, role);
+        RoleAssignmentModel assignment = assignments.getAssignment(principal, principalId, assignmentId).orElseThrow(ApiException::notFound);
         assignments.deleteAssignment(principal, assignmentId);
-        audit(change, "role.removed", principal, principalId, role);
+        rbac.forget();
+        iamAudit.record("role.removed", principal == Principal.USER ? "user" : "group", principalId, Map.of("role", assignment.roleName()));
     }
 
-    // Roles on one domain (pulpcore's RolesMixin: list_roles, add_role, remove_role)
+    // Creation hooks (pulp's add_roles_for_object_creator / users / groups)
 
-    public List<DomainRoleRepresentation> listDomainRoles(DomainScope scope) {
-        Map<String, DomainRoleRepresentation> byRole = new LinkedHashMap<>();
-        for (DomainAssignment a : assignments.getDomainAssignments(scope.domainId())) {
-            DomainRoleRepresentation entry = byRole.computeIfAbsent(a.roleName(),
-                    name -> new DomainRoleRepresentation(name, a.roleDescription(), new ArrayList<>(), new ArrayList<>()));
-            if (a.principal() == Principal.USER) {
-                entry.users().add(new UserRefRepresentation(a.principalId(), a.principalName()));
-            } else {
-                entry.groups().add(new GroupRefRepresentation(a.principalId(), a.principalName()));
+    public void assignToCaller(String roleName, Model model, Object objectId) {
+        UUID userId = currentActor.isAuthenticated() ? currentActor.get().userId() : null;
+        if (userId != null) {
+            hook(Principal.USER, userId, roleName, model, objectId);
+        }
+    }
+
+    public void assignToUser(String username, String roleName, Model model, Object objectId) {
+        users.getUserByUsername(username).ifPresent(u -> hook(Principal.USER, u.id(), roleName, model, objectId));
+    }
+
+    public void assignToGroup(String groupName, String roleName, Model model, Object objectId) {
+        groups.getGroupByName(groupName).map(GroupModel::id).ifPresent(g -> hook(Principal.GROUP, g, roleName, model, objectId));
+    }
+
+    private void hook(Principal principal, UUID principalId, String roleName, Model model, Object objectId) {
+        RoleModel role = roles.getRoleByName(roleName).orElseThrow(() -> new IllegalStateException("no role " + roleName));
+        assignments.addAssignment(principal, Ids.newId(), principalId, role.id(), null, model.label(), objectId.toString());
+        rbac.forget();
+    }
+
+    // Objects and domains named by href or PRN
+
+    record ObjectRef(Model model, UUID id) {}
+
+    private ObjectRef resolveObject(String ref, String field) {
+        String name = field == null ? "content_object" : field;
+        Matcher prn = PRN.matcher(ref);
+        ObjectRef object = null;
+        if (prn.matches()) {
+            object = Model.byLabel(prn.group(1)).map(m -> new ObjectRef(m, UUID.fromString(prn.group(2)))).orElse(null);
+        } else {
+            Matcher domain = DOMAIN_HREF.matcher(ref);
+            Matcher href = OBJECT_HREF.matcher(ref);
+            if (domain.matches()) {
+                object = membership.getDomainIdByName(domain.group(1)).map(id -> new ObjectRef(Model.DOMAIN, id)).orElse(null);
+            } else if (href.matches()) {
+                Model model = switch (href.group(1)) {
+                    case "companies" -> Model.COMPANY;
+                    case "tasks" -> Model.TASK;
+                    default -> Model.GROUP;
+                };
+                object = new ObjectRef(model, UUID.fromString(href.group(2)));
             }
         }
-        return List.copyOf(byRole.values());
+        if (object == null || !exists(object)) {
+            throw ApiException.field(name, "No existe el objeto " + ref + ".");
+        }
+        return object;
     }
 
-    /** Gives the role on the domain to the users and groups named; those that have it already are left as they are. */
-    public DomainRoleRepresentation addDomainRole(DomainScope scope, DomainRoleRequestRepresentation request) {
-        RoleModel role = roleManager.getRoleByName(request.role());
-        Change change = lock(scope);
-        guardEscalation(change, role);
-        for (UserModel user : namedUsers(request)) {
-            if (assignments.addAssignment(Principal.USER, Ids.newId(), user.id(), role.id(), scope.domainId())) {
-                audit(change, "role.assigned", Principal.USER, user.id(), role);
+    private boolean exists(ObjectRef object) {
+        return switch (object.model()) {
+            case GROUP -> groups.getGroup(object.id()).isPresent();
+            case USER -> users.getUser(object.id()).isPresent();
+            case ROLE -> roles.getRole(object.id()).isPresent();
+            default -> assignments.getObjectDomainName(object.model().label(), object.id()).isPresent();
+        };
+    }
+
+    private UUID resolveDomain(String ref) {
+        Matcher prn = PRN.matcher(ref);
+        if (prn.matches() && "domain".equals(prn.group(1))) {
+            UUID id = UUID.fromString(prn.group(2));
+            if (assignments.getObjectDomainName("domain", id).isPresent()) {
+                return id;
+            }
+        } else {
+            Matcher href = DOMAIN_HREF.matcher(ref);
+            if (href.matches()) {
+                Optional<UUID> id = membership.getDomainIdByName(href.group(1));
+                if (id.isPresent()) {
+                    return id.get();
+                }
             }
         }
-        for (GroupModel group : namedGroups(request)) {
-            if (assignments.addAssignment(Principal.GROUP, Ids.newId(), group.id(), role.id(), scope.domainId())) {
-                audit(change, "role.assigned", Principal.GROUP, group.id(), role);
-            }
-        }
-        return domainRole(scope, role);
-    }
-
-    /** Takes the role on the domain from the users and groups named; those without it are left as they are. */
-    public DomainRoleRepresentation removeDomainRole(DomainScope scope, DomainRoleRequestRepresentation request) {
-        RoleModel role = roleManager.getRoleByName(request.role());
-        Change change = lock(scope);
-        guardEscalation(change, role);
-        for (UserModel user : namedUsers(request)) {
-            RoleAssignmentModel assignment = assignments.findAssignment(Principal.USER, user.id(), role.id(), scope.domainId()).orElse(null);
-            if (assignment != null) {
-                keepAnOwner(change, Principal.USER, role);
-                assignments.deleteAssignment(Principal.USER, assignment.id());
-                audit(change, "role.removed", Principal.USER, user.id(), role);
-            }
-        }
-        for (GroupModel group : namedGroups(request)) {
-            RoleAssignmentModel assignment = assignments.findAssignment(Principal.GROUP, group.id(), role.id(), scope.domainId()).orElse(null);
-            if (assignment != null) {
-                assignments.deleteAssignment(Principal.GROUP, assignment.id());
-                audit(change, "role.removed", Principal.GROUP, group.id(), role);
-            }
-        }
-        return domainRole(scope, role);
-    }
-
-    /**
-     * Users (by username or email) and groups (by name) matching {@code q} exactly, so that domain
-     * administrators find whom to give a role without browsing the platform's users.
-     */
-    public PrincipalsRepresentation findPrincipals(String q) {
-        String query = q == null ? "" : q.strip();
-        if (query.isEmpty()) {
-            return new PrincipalsRepresentation(List.of(), List.of());
-        }
-        return new PrincipalsRepresentation(
-                users.getUsersExact(query).stream()
-                        .map(u -> new GroupUserRepresentation(u.id(), u.username(), u.email())).toList(),
-                groups.getGroupByName(query).stream().map(g -> new GroupRefRepresentation(g.id(), g.name())).toList());
-    }
-
-    /** The user's creator assignment of a new domain (pulpcore's creation hook): they become its owner. */
-    public void assignOwner(DomainScope scope, UUID userId) {
-        RoleModel owner = roles.getRoleByName(LockedRole.DOMAIN_OWNER.roleName()).orElseThrow();
-        assignments.addAssignment(Principal.USER, Ids.newId(), userId, owner.id(), scope.domainId());
-        auditor.record(scope, "role.assigned", "user", userId, Map.of("role", owner.name()));
-    }
-
-    // Guards
-
-    /** Who changes what: the domain (null when global), the caller and their permissions there. */
-    private record Change(UUID domainId, Actor actor, Set<String> permissions, boolean exempt) {}
-
-    private Change authorize(Principal principal, UUID domainId) {
-        Actor actor = currentActor.get();
-        boolean exempt = iam.isPlatformAdmin();
-        if (domainId == null) {
-            iam.require(managePermission(principal));
-            return new Change(null, actor, iam.globalPermissions(), exempt);
-        }
-        if (!iam.has(managePermission(principal))) {
-            access.enter(domainId, Permission.MANAGE_ROLES_DOMAIN);
-        }
-        return lock(new DomainScope(domainId, actor, Set.of()), exempt);
-    }
-
-    private Change lock(DomainScope scope) {
-        return lock(scope, iam.isPlatformAdmin());
-    }
-
-    /** Locks the domain row: a domain's assignment changes run one at a time (the owner count stays true). */
-    private Change lock(DomainScope scope, boolean exempt) {
-        access.setDomain(scope.domainId());
-        domainProvider.getDomainForUpdate(scope.domainId()).orElseThrow(ApiException::notFound);
-        Actor actor = scope.actor();
-        Set<String> permissions = actor.userId() == null ? Set.of() : Set.copyOf(membership.getDomainPermissions(scope.domainId(), actor.userId()));
-        return new Change(scope.domainId(), actor, permissions, exempt);
-    }
-
-    private static void guardEscalation(Change change, RoleModel role) {
-        if (!change.exempt() && !change.permissions().containsAll(role.permissions())) {
-            throw new ApiException(403, "permission_escalation",
-                    "No puede asignar ni quitar un rol con permisos que usted no tiene" + (change.domainId() == null ? "." : " en el dominio."));
-        }
-    }
-
-    private void keepAnOwner(Change change, Principal principal, RoleModel role) {
-        if (change.domainId() != null && principal == Principal.USER && LockedRole.DOMAIN_OWNER.roleName().equals(role.name())
-                && assignments.countUserAssignments(role.id(), change.domainId()) <= 1) {
-            throw ApiException.conflict("last_owner", "El dominio debe conservar al menos un propietario.");
-        }
-    }
-
-    private void audit(Change change, String action, Principal principal, UUID principalId, RoleModel role) {
-        if (change.domainId() == null) {
-            iamAudit.record(action, principal == Principal.USER ? "user" : "group", principalId, Map.of("role", role.name()));
-            return;
-        }
-        auditor.record(new DomainScope(change.domainId(), change.actor(), Set.of()), action,
-                principal == Principal.USER ? "user" : "group", principalId, Map.of("role", role.name()));
-    }
-
-    private static Permission managePermission(Principal principal) {
-        return principal == Principal.USER ? Permission.MANAGE_ROLES_USER : Permission.MANAGE_ROLES_GROUP;
+        throw ApiException.field("domain", "No existe el dominio " + ref + ".");
     }
 
     private void requirePrincipal(Principal principal, UUID principalId) {
@@ -277,29 +247,39 @@ public class RoleAssignmentManager {
         }
     }
 
-    private List<UserModel> namedUsers(DomainRoleRequestRepresentation request) {
-        return request.users() == null ? List.of() : request.users().stream().map(userManager::getUserByUsername).toList();
-    }
-
-    private List<GroupModel> namedGroups(DomainRoleRequestRepresentation request) {
-        if (request.groups() == null) {
-            return List.of();
-        }
-        return request.groups().stream()
-                .map(name -> groups.getGroupByName(name == null ? "" : name.strip())
-                        .orElseThrow(() -> ApiException.invalid("unknown_group", "No existe el grupo " + name + ".", null)))
-                .toList();
-    }
-
-    private DomainRoleRepresentation domainRole(DomainScope scope, RoleModel role) {
-        return listDomainRoles(scope).stream().filter(r -> r.role().equals(role.name())).findFirst()
-                .orElse(new DomainRoleRepresentation(role.name(), role.description(), List.of(), List.of()));
-    }
-
-    private List<RoleAssignmentRepresentation> toRepresentations(List<RoleAssignmentModel> page) {
+    private List<RoleAssignmentRepresentation> toRepresentations(Principal principal, List<RoleAssignmentModel> page) {
         Map<UUID, List<String>> permissions = new HashMap<>();
-        return page.stream().map(a -> new RoleAssignmentRepresentation(a.id(), a.roleName(), a.roleDescription(),
-                permissions.computeIfAbsent(a.roleId(), id -> roles.getRole(id).map(RoleModel::permissions).orElse(List.of())),
-                a.domainName(), a.createdAt())).toList();
+        return page.stream().map(a -> {
+            String objectHref = null;
+            String objectPrn = null;
+            if (a.objectId() != null) {
+                Model model = Model.byLabel(a.contentType()).orElse(null);
+                objectPrn = "prn:xhandler." + a.contentType() + ":" + a.objectId();
+                if (model != null) {
+                    objectHref = href(model, UUID.fromString(a.objectId()));
+                }
+            }
+            String owner = principal == Principal.USER ? "users" : "groups";
+            return new RoleAssignmentRepresentation(
+                    ApiPaths.domainApi(DomainsConfig.DEFAULT) + owner + "/" + a.principalId() + "/roles/" + a.id() + "/",
+                    "prn:xhandler." + (principal == Principal.USER ? "userrole" : "grouprole") + ":" + a.id(),
+                    a.createdAt(), a.roleName(), objectHref, objectPrn,
+                    a.domainName() == null ? null : ApiPaths.domainHref(a.domainName()),
+                    a.roleDescription(),
+                    permissions.computeIfAbsent(a.roleId(), id -> roles.getRole(id).map(RoleModel::permissions).orElse(List.of())));
+        }).toList();
+    }
+
+    /** An object's href; the domain-scoped ones under their domain's path. */
+    private String href(Model model, UUID id) {
+        return switch (model) {
+            case DOMAIN -> assignments.getObjectDomainName("domain", id).map(ApiPaths::domainHref).orElse(null);
+            case GROUP -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "groups/" + id + "/";
+            case USER -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "users/" + id + "/";
+            case ROLE -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "roles/" + id + "/";
+            case COMPANY -> assignments.getObjectDomainName("company", id).map(d -> ApiPaths.domainApi(d) + "companies/" + id + "/").orElse(null);
+            case TASK -> assignments.getObjectDomainName("task", id).map(d -> ApiPaths.taskHref(d, id)).orElse(null);
+            default -> null;
+        };
     }
 }

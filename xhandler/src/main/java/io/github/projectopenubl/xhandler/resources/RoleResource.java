@@ -6,8 +6,6 @@ import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.RoleRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.RoleRequestRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.RoleUpdateRepresentation;
-import io.github.projectopenubl.xhandler.security.IamAccess;
-import io.github.projectopenubl.xhandler.security.Permission;
 import jakarta.transaction.Transactional;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.DELETE;
@@ -31,12 +29,10 @@ public class RoleResource {
 
     private final RoleManager roleManager;
     private final RoleProvider roles;
-    private final IamAccess iam;
 
-    public RoleResource(RoleManager roleManager, RoleProvider roles, IamAccess iam) {
+    public RoleResource(RoleManager roleManager, RoleProvider roles) {
         this.roleManager = roleManager;
         this.roles = roles;
-        this.iam = iam;
     }
 
     @Operation(operationId = "listRoles", summary = "Lista los roles (permiso xhandler.view_role)")
@@ -46,7 +42,6 @@ public class RoleResource {
             @Parameter(description = "Parte del nombre (sin distinguir mayúsculas).") @QueryParam("name") String name,
             @QueryParam("locked") Boolean locked,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
-        iam.require(Permission.VIEW_ROLE);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         return PageRepresentation.of(roles.getRoles(name, locked, from, size).stream().map(RoleManager::toRepresentation).toList(),
@@ -63,7 +58,6 @@ public class RoleResource {
     @POST
     @Transactional
     public Response create(@Valid RoleRequestRepresentation request) {
-        iam.require(Permission.ADD_ROLE);
         return Response.status(201).entity(RoleManager.toRepresentation(roleManager.create(request))).build();
     }
 
@@ -72,7 +66,6 @@ public class RoleResource {
     @Path("/{roleId}")
     @Transactional
     public RoleRepresentation get(@PathParam("roleId") UUID roleId) {
-        iam.require(Permission.VIEW_ROLE);
         return RoleManager.toRepresentation(roleManager.getRole(roleId));
     }
 
@@ -89,7 +82,6 @@ public class RoleResource {
     @Path("/{roleId}")
     @Transactional
     public RoleRepresentation update(@PathParam("roleId") UUID roleId, @Valid RoleUpdateRepresentation request) {
-        iam.require(Permission.CHANGE_ROLE);
         return RoleManager.toRepresentation(roleManager.update(roleId, request));
     }
 
@@ -101,7 +93,6 @@ public class RoleResource {
     @Path("/{roleId}")
     @Transactional
     public Response delete(@PathParam("roleId") UUID roleId) {
-        iam.require(Permission.DELETE_ROLE);
         roleManager.delete(roleId);
         return Response.noContent().build();
     }
