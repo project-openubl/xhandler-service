@@ -1,5 +1,7 @@
 import { boolean, type InferType, mixed, object, string } from "yup";
 
+import { STORAGE_CLASSES, type StorageClass } from "./storageBackends";
+
 /** The API's domain name: a path segment, case-sensitive (`CreateDomain.name`'s pattern). */
 export const DOMAIN_NAME_PATTERN = /^[-a-zA-Z0-9_]+$/;
 
@@ -29,16 +31,6 @@ export const labelError = ({
   return null;
 };
 
-/** `storage_class`: the installation's storage or the domain's own S3 bucket (pulpcore's). */
-export const STORAGE_CLASSES = ["default", "s3"] as const;
-export type StorageClass = (typeof STORAGE_CLASSES)[number];
-
-export const isStorageClass = (value: string): value is StorageClass =>
-  (STORAGE_CLASSES as readonly string[]).includes(value);
-
-/** A bucket name as the API accepts it (S3's rules). */
-const BUCKET_PATTERN = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
-
 const nameField = string()
   .trim()
   .required("Ingresa el nombre del dominio")
@@ -56,79 +48,31 @@ const nameField = string()
       ),
   );
 
-/** An S3 bucket's settings (pulpcore's AmazonS3SettingsSerializer); the keys are write-only. */
-const s3Settings = ({ isRequired }: { isRequired: boolean }) => {
-  const endpoint = string()
-    .trim()
-    .url("Ingresa una URL, p. ej. https://s3.us-east-1.amazonaws.com");
-  const bucket = string()
-    .trim()
-    .test(
-      "bucket",
-      "Minúsculas, números, puntos y guiones; de 3 a 63 caracteres",
-      (value) => !value || BUCKET_PATTERN.test(value),
-    );
-  return object({
-    endpoint: (isRequired
-      ? endpoint.required("Ingresa la URL del servicio S3")
-      : endpoint
-    ).default(""),
-    bucket: (isRequired
-      ? bucket.required("Ingresa el bucket")
-      : bucket
-    ).default(""),
-    region: string().trim().max(100, "Como máximo 100 caracteres").default(""),
-    access_key: string()
-      .trim()
-      .max(500, "Como máximo 500 caracteres")
-      .default(""),
-    secret_key: string()
-      .trim()
-      .max(500, "Como máximo 500 caracteres")
-      .default("")
-      .test(
-        "pair",
-        "Escribe la clave de acceso y la clave secreta, o ninguna",
-        (value, context) =>
-          !(context.parent as { access_key?: string }).access_key === !value,
-      ),
-  });
-};
-
-/** Required only with an S3 storage class. */
-export const storageSettingsSchema = s3Settings({ isRequired: false }).when(
-  "storage_class",
-  ([storageClass]: unknown[]) =>
-    s3Settings({ isRequired: storageClass === "s3" }),
-);
-
-export type IStorageSettingsValues = InferType<typeof storageSettingsSchema>;
-
-/** The domain's create and edit form, as pulp-ui-2's DomainModal. */
+/** The domain's create and edit form, as pulp-ui-2's DomainModal; settings are checked per backend on submit. */
 export const domainFormSchema = object({
   name: nameField,
   description: string()
     .trim()
     .max(200, "Como máximo 200 caracteres")
     .default(""),
-  labels: mixed<Record<string, string>>().default(() => ({})),
+  xh_labels: mixed<Record<string, string>>().default(() => ({})),
   storage_class: string<StorageClass>()
     .oneOf(STORAGE_CLASSES, "Elige un almacenamiento")
     .required("Elige un almacenamiento")
-    .default("default"),
-  storage_settings: storageSettingsSchema,
+    .default("xhandler.storage.FileSystem"),
+  storage_settings: mixed<Record<string, string>>().default(() => ({})),
   redirect_to_object_storage: boolean().default(true),
 });
 
 export type IDomainFormValues = InferType<typeof domainFormSchema>;
 
-/** `POST …/migrate`: where to move the domain's files (pulpcore's migrator). */
+/** `POST …/domains/migrate`: where to move the domain's files (pulpcore's migrator). */
 export const migrateSchema = object({
   storage_class: string<StorageClass>()
     .oneOf(STORAGE_CLASSES, "Elige un almacenamiento")
     .required("Elige un almacenamiento")
-    .default("s3"),
-  storage_settings: storageSettingsSchema,
+    .default("xhandler.storage.S3"),
+  storage_settings: mixed<Record<string, string>>().default(() => ({})),
 });
 
 export type IMigrateValues = InferType<typeof migrateSchema>;

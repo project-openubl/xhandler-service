@@ -23,18 +23,14 @@ import { ControlledTextField } from "@app/components/ControlledTextField";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { LabelsEditor } from "@app/components/LabelsEditor";
 import { StorageSettingsFields } from "@app/components/StorageSettingsFields";
+import { DOMAIN_NAME_HELPER } from "@app/utils/domainSchema";
 import {
-  DOMAIN_NAME_HELPER,
+  hiddenFieldsSet,
   isStorageClass,
-  type StorageClass,
-} from "@app/utils/domainSchema";
+  STORAGE_BACKENDS,
+} from "@app/utils/storageBackends";
 
 import { useDomainForm } from "./useDomainForm";
-
-const STORAGE_CLASS_LABELS: Record<StorageClass, string> = {
-  default: "El almacenamiento de la instalación",
-  s3: "Un bucket S3 propio",
-};
 
 interface IDomainModalProps {
   isOpen: boolean;
@@ -93,7 +89,7 @@ const DomainForm: React.FC<IDomainFormProps> = ({
   );
   const { control, watch } = form;
   const storageClass = watch("storage_class");
-  const labels = useController({ control, name: "labels" });
+  const labels = useController({ control, name: "xh_labels" });
   const storage = useController({ control, name: "storage_class" });
   const redirect = useController({
     control,
@@ -145,19 +141,17 @@ const DomainForm: React.FC<IDomainFormProps> = ({
               value={storage.field.value}
               onChange={(_event, value) => {
                 if (!isStorageClass(value)) return;
-                // Typed S3 settings stay; they only go with an S3 storage
+                // Typed settings stay; only the selected backend's go
                 storage.field.onChange(value);
               }}
             >
-              {(Object.keys(STORAGE_CLASS_LABELS) as StorageClass[]).map(
-                (value) => (
-                  <FormSelectOption
-                    key={value}
-                    value={value}
-                    label={STORAGE_CLASS_LABELS[value]}
-                  />
-                ),
-              )}
+              {STORAGE_BACKENDS.map((backend) => (
+                <FormSelectOption
+                  key={backend.value}
+                  value={backend.value}
+                  label={backend.label}
+                />
+              ))}
             </FormSelect>
             <FormHelperText>
               <HelperText>
@@ -169,20 +163,22 @@ const DomainForm: React.FC<IDomainFormProps> = ({
               </HelperText>
             </FormHelperText>
           </FormGroup>
-          {storageClass === "s3" ? (
-            <StorageSettingsFields
-              control={control}
-              keysHelper={
-                isCreate
-                  ? "Opcional: sin claves, el bucket debe permitir el acceso anónimo."
-                  : "Solo escritura: si cambias el almacenamiento, vuelve a escribir las claves (se reemplazan); vacías, el bucket queda sin credenciales."
-              }
-            />
-          ) : null}
+          <StorageSettingsFields
+            control={control}
+            storageClass={storageClass}
+            secretsSet={
+              !isCreate && storageClass === domain?.storage_class
+                ? hiddenFieldsSet(
+                    domain?.storage_settings as
+                      Record<string, unknown> | undefined,
+                  )
+                : undefined
+            }
+          />
           <Checkbox
             id={`${formId}-redirect`}
-            label="Descargar directamente del bucket"
-            description="Con un bucket propio, las descargas redirigen a un enlace temporal del bucket en vez de pasar por la plataforma."
+            label="Descargar directamente del almacenamiento de objetos"
+            description="Con S3 o Azure, las descargas redirigen a un enlace temporal en vez de pasar por la plataforma."
             isChecked={redirect.field.value}
             onChange={(_event, checked) => redirect.field.onChange(checked)}
           />

@@ -23,7 +23,6 @@ public class DomainEntity extends PanacheEntityBase {
 
     private String name;
     private String description;
-    private String status = "active";
     private String createdBy;
     /** Holds SUNAT attempts for all its documents (DESIGN.md §24.1) */
     private boolean sendingPaused;
@@ -42,7 +41,6 @@ public class DomainEntity extends PanacheEntityBase {
     @UpdateTimestamp
     private Instant updatedAt;
 
-    private Instant deletedAt;
 
     public UUID getId() {
         return id;
@@ -68,13 +66,7 @@ public class DomainEntity extends PanacheEntityBase {
         this.description = description;
     }
 
-    public String getStatus() {
-        return status;
-    }
 
-    public void setStatus(String status) {
-        this.status = status;
-    }
 
     public String getCreatedBy() {
         return createdBy;
@@ -116,13 +108,7 @@ public class DomainEntity extends PanacheEntityBase {
         this.updatedAt = updatedAt;
     }
 
-    public Instant getDeletedAt() {
-        return deletedAt;
-    }
 
-    public void setDeletedAt(Instant deletedAt) {
-        this.deletedAt = deletedAt;
-    }
 
     public Map<String, String> getLabels() {
         return labels;

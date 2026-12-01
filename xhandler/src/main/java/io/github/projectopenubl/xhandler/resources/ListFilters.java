@@ -23,6 +23,8 @@ import org.jboss.resteasy.reactive.server.ServerRequestFilter;
  */
 public class ListFilters {
 
+    private static final Set<String> ALWAYS = Set.of("fields", "exclude_fields", "limit", "offset");
+
     private final Map<Method, Set<String>> declared = new ConcurrentHashMap<>();
 
     @ServerRequestFilter
@@ -32,7 +34,9 @@ public class ListFilters {
             return;
         }
         Set<String> allowed = declared.computeIfAbsent(method, ListFilters::queryParams);
-        List<String> unknown = context.getUriInfo().getQueryParameters().keySet().stream().filter(p -> !allowed.contains(p)).sorted().toList();
+        // pulp's BaseFilterSet always allows these (drf_queryfields and pagination)
+        List<String> unknown = context.getUriInfo().getQueryParameters().keySet().stream()
+                .filter(p -> !allowed.contains(p) && !ALWAYS.contains(p)).sorted().toList();
         if (!unknown.isEmpty()) {
             throw new WebApplicationException(Response.status(400).type(MediaType.APPLICATION_JSON_TYPE)
                     .entity(Map.of("errors", unknown.stream().map(p -> "Invalid Filter: '" + p + "'").toList())).build());

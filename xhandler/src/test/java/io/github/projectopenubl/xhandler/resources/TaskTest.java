@@ -57,7 +57,7 @@ class TaskTest {
                 .body("name", equalTo("report.generate"))
                 .body("state", equalTo("completed"))
                 .body("worker", nullValue())
-                .body("xh_domain", endsWith("/domains/" + name + "/"))
+                .body("xh_domain", equalTo(io.github.projectopenubl.xhandler.Api.domainHref(domain)))
                 .body("created_by", containsString("/users/"))
                 .body("created_resources[0]", containsString("/reports/"))
                 .body("created_resource_prns[0]", startsWith("prn:xhandler.report:"))
@@ -147,7 +147,7 @@ class TaskTest {
     @Test
     void an_update_that_changes_nothing_answers_the_domain_without_a_task() {
         UUID domain = domainOf("alice");
-        String self = "/xhandler/default/api/v1/domains/" + nameOf(domain);
+        String self = io.github.projectopenubl.xhandler.Api.domainHref(domain);
         String description = as("alice").get(self).then().extract().path("description");
         as("alice").body(description == null ? Map.of("name", nameOf(domain)) : Map.of("description", description)).patch(self).then().statusCode(200)
                 .body("name", equalTo(nameOf(domain)));

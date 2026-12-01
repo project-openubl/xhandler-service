@@ -1,42 +1,36 @@
 package io.github.projectopenubl.xhandler.models;
 
 import io.github.projectopenubl.xhandler.keys.SecretBox;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 /**
- * A domain's own storage (pulpcore's storage_class/storage_settings, DESIGN.md §6): a {@code
- * current} slot (absent: the installation's storage) and, while a migrate job runs, a {@code
- * target} one. Every method joins the caller's transaction; all but {@link #getRouting} work on the
- * domain the transaction entered.
+ * A domain's storage (pulpcore's storage_class/storage_settings, DESIGN.md §6): absent, the
+ * installation's storage (pulp's default domain uses STORAGES). Settings hold what isn't secret;
+ * the secret settings are sealed with the SecretBox. Every method joins the caller's transaction;
+ * all but {@link #getRouting} work on the domain the transaction entered.
  */
 public interface DomainStorageProvider {
 
-    String CURRENT = "current";
-    String TARGET = "target";
-
-    /** One slot: {@code storageClass} is {@code s3} or (a target only) {@code default}; the secret is sealed. */
-    record Slot(String slot, String storageClass, Map<String, String> settings, Optional<SecretBox.Sealed> secret) {}
+    /** A domain's storage: its class ({@code xhandler.storage.FileSystem|S3|Azure}), settings and sealed secrets. */
+    record Stored(String storageClass, Map<String, Object> settings, Optional<SecretBox.Sealed> secret) {}
 
     /** What the file router needs about any domain (SECURITY DEFINER, outside its context). */
-    record Routing(Optional<Slot> current, Optional<Slot> target, boolean redirectToObjectStorage, boolean exists) {}
+    record Routing(Optional<Stored> storage, boolean redirectToObjectStorage, boolean exists) {}
 
     Routing getRouting(UUID domainId);
 
-    Optional<Slot> getSlot(String slot);
+    Optional<Stored> get();
 
-    /** Inserts or replaces a slot of the open domain. */
-    void putSlot(UUID domainId, Slot slot);
+    /** Inserts or replaces the open domain's storage. */
+    void put(UUID domainId, Stored stored);
 
-    void deleteSlot(String slot);
+    /** The open domain goes back to the installation's storage. */
+    void delete();
 
-    /** The migration's end: the target becomes current (or, a {@code default} target, the current goes). */
-    void promoteTarget();
+    /** The open domain's storage when a master key other than {@code current} wraps its secret, locked. */
+    Optional<Stored> getToRewrapForUpdate(String currentMasterKeyId);
 
-    /** Slots whose secret a master key other than {@code current} wraps, locked. */
-    List<Slot> getSlotsToRewrapForUpdate(String currentMasterKeyId);
-
-    void setSlotSecret(String slot, SecretBox.Sealed sealed);
+    void setSecret(SecretBox.Sealed sealed);
 }

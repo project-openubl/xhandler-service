@@ -23,7 +23,8 @@ a different role in each. Like Pulp's domains, a domain has a unique **name** (l
 - [ ] **Dominios** lists the user's domains (name, description, how many permissions they hold
       there); picking one opens its companies, the domain's landing page.
 - [ ] Domains can be disabled, as Pulp's (`/status` `domain_enabled: false`): then every domain
-      page is the default domain's (`/dominios/default/…`), there is no selector and no
+      page is the default domain's (`/dominios/default/…`) while the API calls carry no domain
+      segment (pulp's `find_api_root`), there is no selector and no
       **Dominios** item in the sidebar, and **Dominios** itself says domains are disabled and links
       to the default domain's companies. The rules below are for domains enabled.
 - [ ] Every domain page shows a typeahead selector of the user's domains, even when there is

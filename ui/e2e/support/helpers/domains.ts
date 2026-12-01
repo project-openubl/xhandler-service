@@ -6,6 +6,10 @@ import { randomRuc } from "../pom/domainAdminPages";
 import { E2E_USERNAME } from "./auth";
 
 /** Where `auth.setup.ts` leaves what it prepared (ids, the domain's name), for the specs to read. */
+/** Where e2e domains keep their files (pulp's FileSystem backend), on the stack's machine. */
+export const E2E_DOMAIN_LOCATION =
+  process.env.E2E_DOMAIN_LOCATION ?? "/tmp/xhandler-e2e-domains";
+
 export const FIXTURES_PATH = ".auth/fixtures.json";
 
 /** What `auth.setup.ts` prepared through the API (see `ensureFixtures`). */
@@ -101,10 +105,11 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
 
   // The domain: a random name, since names are unique and the stack outlives the run. The
   // oldest one is reused, so every run lands on the same domain.
+  // The default domain is every installation's (the superuser sees it too): not the e2e domain
   const myDomains = async () =>
     (
       await get<{ results: { name: string }[] }>(
-        "/default/api/v1/domains?ordering=created_at&limit=1",
+        `/default/api/v1/domains?ordering=xh_created&limit=1&q=${encodeURIComponent("NOT name=default")}`,
       )
     ).results;
   if ((await myDomains()).length === 0) {
@@ -113,6 +118,9 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
       data: {
         name: randomDomainName(),
         description: `E2E ${E2E_USERNAME}`,
+        // pulp's storage_class is required: a directory the stack's backend can write
+        storage_class: "xhandler.storage.FileSystem",
+        storage_settings: { location: E2E_DOMAIN_LOCATION },
       },
     });
     if (!created.ok() && !SIGN_UP_REFUSALS.has(created.status())) {

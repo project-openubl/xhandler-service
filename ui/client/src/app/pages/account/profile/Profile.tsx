@@ -131,7 +131,7 @@ export const Profile: React.FC = () => {
                     ) : (domains.data?.results ?? []).length > 0 ? (
                       <LabelGroup aria-label="Dominios" numLabels={5}>
                         {(domains.data?.results ?? []).map((domain) => (
-                          <Label key={domain.id} isCompact>
+                          <Label key={domain.xh_href} isCompact>
                             {domain.name}
                           </Label>
                         ))}

@@ -34,7 +34,7 @@ export const EditDomainLabelsModal: React.FC<IEditDomainLabelsModalProps> = ({
   onClose,
 }) => {
   const formId = useId();
-  const before = domain.labels ?? {};
+  const before = domain.xh_labels ?? {};
   const [draft, setDraft] = useState<Record<string, string>>({ ...before });
   const { addNotification } = useNotifications();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
@@ -57,7 +57,7 @@ export const EditDomainLabelsModal: React.FC<IEditDomainLabelsModalProps> = ({
   const onSave = () => {
     clearSubmitError();
     save.mutate(
-      { domain: domain.name ?? "", ...changes },
+      { domain, ...changes },
       {
         onSuccess: (result) => {
           if (result.failed.length === 0) {

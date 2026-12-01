@@ -4,7 +4,10 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
 §12; the conventions are in the root `AGENTS.md`.
 
 - **Paths** are pulpcore's: `/xhandler/{domain}/api/v1/…`; the UI calls them as
-  `/api/xhandler/{domain}/api/v1/…`. Global resources take `default` as the domain.
+  `/api/xhandler/{domain}/api/v1/…`. Global resources take `default` as the domain. With domains
+  disabled (`/status` `domain_enabled: false`) the API has no domain segment, as pulp's
+  `find_api_root`: an axios interceptor (`setDomainsEnabled`, `withoutDomainSegment` in
+  `apiInit.ts`) strips it from every generated path.
 - **JSON is snake_case** everywhere, including bodies the UI sends. The spec documents the
   snake_case names, so the generated types match the wire ([api-clients.md](api-clients.md)).
 - **Errors** are pulpcore's (DRF): `{ detail }`, or a 400 with messages per field and
@@ -12,20 +15,26 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
   ([ADR 0006](../../adr/0006-api-error-display.md)).
 - **Domains.** Every domain route is `/{domain}/api/v1/…`, where `{domain}` is the domain's
   unique, case-sensitive name (`^[-a-zA-Z0-9_]+$`, up to 50 characters); a foreign and an
-  unknown domain are both `404`. `GET /domains` pages the domains where the user holds a role, as
-  pulpcore's (filters `name`, `name__icontains`, `pulp_label_select`, …; `ordering`); each domain,
-  there and in `GET /domains/{domain}`, carries `permissions` (the `xhandler.*` codenames the user
-  holds there), which the UI uses to gate actions (`useDomainPermissions`, from the detail).
-  `POST /domains` needs `xhandler.add_domain` and answers `409 name_taken` for a used name and
-  `422 invalid_request` for an invalid or reserved one (`api`, `content`); `PUT`/`PATCH
-  /domains/{domain}` answer `202` with a job (same errors, synchronously), and once it runs the
-  old name stops resolving (`useDomainUpdateMutation` waits for it, looking the job up under both
-  names). A domain's `storage_settings` never carry its keys (only `has_credentials`): an edit
-  sends the storage only when it changed, keys included, since the API replaces it. Labels change
-  through `set_label` / `unset_label`, one per label; `POST …/migrate` answers `202` with a job and
-  the domain reads `status: migrating` until it ends (the list polls while any domain is
-  `deleting` or `migrating`). The generator drops a `$ref` field that has a `description` beside
-  it from the writable request types: describe the referenced schema instead.
+  unknown domain are both `404`. The domains resource itself is pulpcore's DomainViewSet: listed
+  from any prefix (the UI uses `default`) and addressed by pk (`/default/api/v1/domains/{pk}/`,
+  `idOf(domain.xh_href)`). `GET /domains` pages the domains the user may view, with pulp's filters
+  (`name` and its lookups, `xh_label_select`, `xh_id__in`, `xh_href__in`, `prn__in`, `q`;
+  `ordering`, newest first by default) and `fields`/`exclude_fields`. A domain has no status nor
+  permissions: the UI reads them from `…/domains/{pk}/my_permissions` (`useDomainPermissions`)
+  and shows in-flight operations from the domain's waiting or running tasks (pulp-ui-2's
+  ResourceTaskStatus). `POST /domains` needs `xhandler.add_domain`; `PUT`/`PATCH` answer `202`
+  with a task, or `200` with the domain when nothing changes, and once the task runs the old name
+  stops resolving. Errors are DRF 400s per field (`name`, `storage_settings`, …); unknown body
+  fields are a 400. `storage_class` is `xhandler.storage.FileSystem | S3 | Azure` with pulp's
+  `storage_settings` names; write-only settings never come back, only
+  `storage_settings.hidden_fields` (`[{name, is_set}]`). With the same class an update merges over
+  what is stored, so an edit sends only the fields the user typed (`storageBackends.ts`). Labels
+  are `xh_labels`, changed through `set_label` / `unset_label`, one per label.
+  `POST /{domain}/api/v1/domains/migrate` acts on the domain in the path and answers `202` with a
+  task. `DELETE` always answers `202` with a task, which fails (`error_code` `XH0029`) while the
+  domain has companies. `GET /{domain}/api/v1/status` is public. The generator drops a `$ref`
+  field that has a `description` beside it from the writable request types: describe the
+  referenced schema instead.
 - **Pages** are pulpcore's `{ count, next, previous, results }` (`limit` default 100); unknown
   query parameters are a 400.
 - **Tasks** (`/{d}/api/v1/tasks/`) are pulpcore's: `state` in `waiting | skipped | running |
@@ -57,7 +66,7 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
     recreated leaves its old row renamed `username~xxxxxxxx`, inactive and without email. `/roles` CRUD, filters `name`, `locked`; a locked role answers
     `403 role_locked`.
   - `/users/{id}/roles` and `/groups/{id}/roles` (pulp's UserRole/GroupRole, superuser only):
-    list (filters `role` lookups, `content_object` and `domain` hrefs or `null`), add
+    list (filters `role` lookups, `content_object` and `domain` hrefs or `null`; a domain's href is by pk, so the UI looks a typed name up first and names listed domains through `xh_href__in`), add
     `{role, domain | content_object}` (hrefs; 400 for an unknown role or object, both at once, a
     role without permissions there, or already assigned), remove by the id in `xh_href`. Adds are
     one role per call: the UI settles a batch one by one (`settleBatch`) and toasts what passed

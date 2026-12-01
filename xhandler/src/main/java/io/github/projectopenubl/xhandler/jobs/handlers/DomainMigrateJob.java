@@ -5,7 +5,7 @@ import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
 import io.github.projectopenubl.xhandler.managers.AuditManager;
-import io.github.projectopenubl.xhandler.models.DomainStorageProvider;
+import io.github.projectopenubl.xhandler.managers.DomainStorageManager;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import io.quarkus.narayana.jta.QuarkusTransaction;
@@ -16,23 +16,24 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Moves a domain's files to the storage {@code POST /domains/{domain}/migrate} recorded as its
- * target, as pulpcore's domain migration task (DESIGN.md §6): it waits until every pod routes new
- * files to the target (the route cache's lifetime), copies every object under the domain's prefix
- * that the target lacks, and switches the domain to it. Files are content-addressed, so a copy is
- * the same key with the same bytes. The old files stay where they were. It doesn't stop on a
- * cancel: new files already went to the target, so stopping halfway would hide them.
+ * pulpcore's migrate_backend task (tasks/migrate.py, DESIGN.md §6): copies every file under the
+ * domain's prefix that the new storage lacks, again until a pass finds nothing new, then switches
+ * the domain to it. The task holds the domain exclusively, so the domain's other tasks wait. Files
+ * are content-addressed: a copy is the same key with the same bytes. After the switch, once other
+ * pods' cached routes expire, one more pass copies what they still wrote to the old storage. The old
+ * files stay (as pulp's).
  */
 @ApplicationScoped
 public class DomainMigrateJob implements JobHandler {
+
     public static final String NAME = "domains.migrate";
 
     private final DomainStores stores;
-    private final DomainStorageProvider storage;
+    private final DomainStorageManager storage;
     private final DomainAccess access;
     private final AuditManager auditor;
 
-    public DomainMigrateJob(DomainStores stores, DomainStorageProvider storage, DomainAccess access, AuditManager auditor) {
+    public DomainMigrateJob(DomainStores stores, DomainStorageManager storage, DomainAccess access, AuditManager auditor) {
         this.stores = stores;
         this.storage = storage;
         this.access = access;
@@ -46,18 +47,32 @@ public class DomainMigrateJob implements JobHandler {
 
     @Override
     public Map<String, Object> run(JobContext context) throws InterruptedException {
-        // The domain the task works on (a task runs in the request's domain, often the default one)
-        UUID domainId = context.args().hasNonNull("domain_id") ? context.uuidArg("domain_id") : context.domainId();
+        UUID domainId = context.uuidArg("domain_id");
+        DomainStorageManager.Spec spec = QuarkusTransaction.requiringNew().call(() -> storage.fromArgs(domainId, context.args().get("storage")));
         stores.invalidate(domainId);
-        // Another pod may route by a cached (pre-migration) entry until it expires: let those writes land first
-        Thread.sleep(stores.cacheTtl().toMillis() + 1000);
         DomainStores.Route route = stores.route(domainId);
-        if (!route.migrating()) {
-            return Map.of("copied", 0, "skipped", "no migration pending");
-        }
-        FileStore source = route.current() == null ? stores.installation() : route.current();
-        FileStore target = route.target() == null ? stores.installation() : route.target();
+        FileStore source = route.store() == null ? stores.installation() : route.store();
+        FileStore target = stores.build(spec.storageClass(), spec.settings(), spec.secrets());
         String prefix = FileStore.keyOf(domainId, "");
+        int copied = 0;
+        int pass;
+        do {
+            pass = copy(source, target, domainId, prefix);
+            copied += pass;
+        } while (pass > 0);
+        int total = copied;
+        QuarkusTransaction.requiringNew().run(() -> {
+            DomainScope scope = access.enterAsPlatform(domainId);
+            storage.apply(domainId, spec);
+            auditor.record(scope, "domain.migrated", "domain", domainId, Map.of("copied", total, "storage_class", spec.storageClass()));
+        });
+        // Another pod may route by a cached (pre-switch) entry until it expires: copy what it wrote meanwhile
+        Thread.sleep(stores.cacheTtl().toMillis() + 1000);
+        copied += copy(source, target, domainId, prefix);
+        return Map.of("copied", copied);
+    }
+
+    private static int copy(FileStore source, FileStore target, UUID domainId, String prefix) {
         Set<String> present = new HashSet<>(target.list(prefix));
         int copied = 0;
         for (String key : source.list(prefix)) {
@@ -70,13 +85,6 @@ public class DomainMigrateJob implements JobHandler {
             }
             copied++;
         }
-        int total = copied;
-        QuarkusTransaction.requiringNew().run(() -> {
-            DomainScope scope = access.enterAsPlatform(domainId);
-            storage.promoteTarget();
-            auditor.record(scope, "domain.migrated", "domain", domainId, Map.of("copied", total));
-        });
-        stores.invalidate(domainId);
-        return Map.of("copied", copied);
+        return copied;
     }
 }

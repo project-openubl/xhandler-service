@@ -9,10 +9,7 @@ import { DROPDOWN_PAGE_SIZE } from "@app/constants";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
 import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
-import {
-  isDomainDeleting,
-  useDomainsListQuery,
-} from "@app/queries/xhandler/domains";
+import { useDomainsListQuery } from "@app/queries/xhandler/domains";
 
 import { TypeaheadSelect } from "./TypeaheadSelect";
 
@@ -47,8 +44,7 @@ export const DomainContextSelector: React.FC = () => {
   }
 
   const options = (data?.results ?? [])
-    // A deleting domain's pages are gone
-    .filter((item) => !!item.name && !isDomainDeleting(item))
+    .filter((item) => !!item.name)
     .map((item) => ({
       value: item.name ?? "",
       label: item.name ?? "",

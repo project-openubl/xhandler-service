@@ -16,7 +16,9 @@ test("adds a sender domain and shows the TXT record to publish", async ({
   // Sender domains list by name and the stack outlives the run: newer runs sort first.
   const senderDomain = `0e2e-${9_999_999_999_999 - Date.now()}.example.pe`;
   await page.getByRole("button", { name: "Nuevo dominio de correo" }).click();
-  await page.getByRole("textbox", { name: "Dominio de correo" }).fill(senderDomain);
+  await page
+    .getByRole("textbox", { name: "Dominio de correo" })
+    .fill(senderDomain);
   await page.getByRole("button", { name: "Agregar" }).click();
 
   const row = email.table.getByRole("row").filter({ hasText: senderDomain });

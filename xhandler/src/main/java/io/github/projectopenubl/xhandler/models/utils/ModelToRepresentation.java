@@ -58,15 +58,16 @@ public class ModelToRepresentation {
 
     public DomainRepresentation toRepresentation(DomainModel domain,
             io.github.projectopenubl.xhandler.managers.DomainStorageManager.View storage) {
-        return new DomainRepresentation(domain.getId(), domainPrn(domain.getId()), domainHref(domain.getName()), domain.getName(),
-                domain.getDescription(), domain.getLabels(), domainStatus(domain.getStatus(), storage), storage.storageClass(),
-                storage.settings(), storage.redirectToObjectStorage(), domain.getCreatedAt(), domain.getUpdatedAt());
+        return new DomainRepresentation(domainHref(domain.getId()), domainPrn(domain.getId()), domain.getCreatedAt(), domain.getUpdatedAt(),
+                domain.getName(), domain.getDescription(), domain.getLabels(), storage.storageClass(), storage.settings(),
+                storage.redirectToObjectStorage());
     }
 
-    /** {@code migrating} while a migrate job moves an active domain's files (a view, not a stored status). */
-    public static String domainStatus(String status,
+    public DomainRepresentation toRepresentation(io.github.projectopenubl.xhandler.models.MembershipProvider.VisibleDomain domain,
             io.github.projectopenubl.xhandler.managers.DomainStorageManager.View storage) {
-        return "active".equals(status) && storage.migrating() ? "migrating" : status;
+        return new DomainRepresentation(domainHref(domain.id()), domainPrn(domain.id()), domain.createdAt(), domain.updatedAt(),
+                domain.name(), domain.description(), domain.labels(), storage.storageClass(), storage.settings(),
+                storage.redirectToObjectStorage());
     }
 
     /** The domain's PRN, {@code prn:xhandler.domain:<uuid>} (pulpcore's get_prn). */
@@ -74,9 +75,9 @@ public class ModelToRepresentation {
         return io.github.projectopenubl.xhandler.utils.Prn.domain(id);
     }
 
-    /** The domain's path in the API (pulpcore's pulp_href). */
-    public static String domainHref(String name) {
-        return io.github.projectopenubl.xhandler.resources.ApiPaths.domainHref(name);
+    /** The domain's path in the API (pulpcore's pulp_href: by pk, under the default domain). */
+    public static String domainHref(UUID id) {
+        return io.github.projectopenubl.xhandler.resources.ApiPaths.domainHref(id);
     }
 
     /** A task in {@code domain} (its domain's name), with the ids of the tasks it dispatched. */
@@ -88,7 +89,7 @@ public class ModelToRepresentation {
                 taskError(j.getError()), null, j.getParentTaskId() == null ? null : ApiPaths.taskHref(domain, j.getParentTaskId()),
                 children.stream().map(c -> ApiPaths.taskHref(domain, c)).toList(),
                 created.stream().map(c -> c.get("href")).toList(), created.stream().map(c -> c.get("prn")).toList(),
-                List.of(j.getReservedResources()), j.getResult(), ApiPaths.domainHref(domain));
+                List.of(j.getReservedResources()), j.getResult(), ApiPaths.domainHref(j.getDomainId()));
     }
 
     /** The task's error as pulpcore shows it; rows written before tasks carried {@code {kind, message}}. */

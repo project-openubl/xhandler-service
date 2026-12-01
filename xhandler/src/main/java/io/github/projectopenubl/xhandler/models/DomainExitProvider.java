@@ -57,11 +57,7 @@ public interface DomainExitProvider {
     /** Deletions to enqueue again ({@code pending_deletions}), across domains. */
     List<PendingDeletion> getPendingDeletions();
 
-    /** Domains with a storage migration whose job is gone ({@code pending_migrations}), across domains. */
-    List<UUID> getPendingMigrations();
 
-    /** The domain is to be deleted: status deleting (a job deletes it). */
-    void markForDeletion(UUID domainId);
 
 
 
@@ -74,4 +70,7 @@ public interface DomainExitProvider {
 
     /** Deletes every row of a deleting domain, the domain row included; returns the counts as JSON text. */
     String purgeDomain(UUID domainId);
+
+    /** Whether the domain still has companies (they keep it, as pulp's PROTECT foreign keys). */
+    boolean hasCompanies(UUID domainId);
 }

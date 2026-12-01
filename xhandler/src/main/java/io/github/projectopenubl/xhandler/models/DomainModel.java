@@ -14,9 +14,7 @@ public interface DomainModel extends Model {
 
     void setDescription(String description);
 
-    String getStatus();
 
-    void setStatus(String status);
 
     String getCreatedBy();
 
@@ -40,9 +38,7 @@ public interface DomainModel extends Model {
 
     void setUpdatedAt(Instant updatedAt);
 
-    Instant getDeletedAt();
 
-    void setDeletedAt(Instant deletedAt);
 
     /** pulpcore's redirect_to_object_storage: downloads of a domain's own bucket go straight to it. */
     boolean isRedirectToObjectStorage();

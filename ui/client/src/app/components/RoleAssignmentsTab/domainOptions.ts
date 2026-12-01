@@ -20,10 +20,9 @@ export const domainOptions = ({ names, term }: IDomainOptionsOptions) => {
     : matching;
 };
 
-/** A domain's href in the API, as pulp's role assignments name it (`domain`, `content_object`). */
-export const domainHref = (name: string) =>
-  `/xhandler/${DEFAULT_DOMAIN}/api/v1/domains/${name}/`;
+/** An href no domain has: filters by a domain that doesn't exist find nothing. */
+export const NO_DOMAIN_HREF = `/xhandler/${DEFAULT_DOMAIN}/api/v1/domains/00000000-0000-0000-0000-000000000000/`;
 
-/** The last segment of an href: a domain's name in its href. */
+/** The last segment of an href: a domain's pk in its href, shown while its name loads. */
 export const hrefName = (href: string) =>
   href.split("/").filter(Boolean).at(-1) ?? href;

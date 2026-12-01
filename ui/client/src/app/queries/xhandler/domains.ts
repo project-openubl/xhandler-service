@@ -11,19 +11,20 @@ import {
 
 import {
   type AsyncOperationResponse,
+  type CreateDomain,
   createDomain,
-  type CreateDomainWritable,
   deleteDomain,
   type Domain,
   getDomain,
   getMyDomainPermissions,
   listDomains,
   type ListDomainsData,
+  listTasks,
+  type MigrateDomainStorage,
   migrateDomainStorage,
-  type MigrateDomainStorageWritable,
   type PageDomain,
   partialUpdateDomain,
-  type PatchDomainWritable,
+  type PatchDomain,
   setDomainLabel,
   type Task,
   unsetDomainLabel,
@@ -41,17 +42,36 @@ export const DomainsQueryKey = "domains";
 
 export type IDomainListParams = ListParams<ListDomainsData>;
 
-/** A domain a job is deleting (`DELETE /domains/{domain}` answered `202`): listed, but its pages are gone. */
-export const isDomainDeleting = (domain: { status?: string }) =>
-  domain.status === "deleting";
+/** A domain's pk: the last segment of its `xh_href` (pulpcore's pulp_href, `…/domains/<uuid>/`). */
+export const domainPk = (domain: { xh_href?: string }): string =>
+  (domain.xh_href ?? "").replace(/\/+$/, "").split("/").pop() ?? "";
 
-/** A domain whose files a job is moving (`POST …/migrate`); it keeps working meanwhile. */
-export const isDomainMigrating = (domain: { status?: string }) =>
-  domain.status === "migrating";
+/** A domain's PRN (`prn:xhandler.domain:<uuid>`), as its tasks reserve it. */
+export const domainPrn = (domain: { prn?: string; xh_href?: string }): string =>
+  domain.prn ?? `prn:xhandler.domain:${domainPk(domain)}`;
 
-/** A domain with an operation in flight, as pulp-ui-2's resource tasks: the list polls it. */
-export const isDomainInFlight = (domain: { status?: string }) =>
-  isDomainDeleting(domain) || isDomainMigrating(domain);
+/** Thrown when no domain the caller may view has that name (the API's 404 for a foreign domain too). */
+export class DomainNotFoundError extends Error {
+  constructor(readonly name: string) {
+    super(`No existe el dominio ${name}.`);
+  }
+}
+
+/** The domain named `name`: the UI's addresses name domains, the API addresses them by pk. */
+export const findDomainByName = async (name: string): Promise<Domain> => {
+  const page = (
+    await listDomains({
+      path: { domain: DEFAULT_DOMAIN },
+      query: { name, limit: 1 },
+      throwOnError: true,
+    })
+  ).data;
+  const found = page.results?.[0];
+  if (!found) {
+    throw new DomainNotFoundError(name);
+  }
+  return found;
+};
 
 /**
  * Query-key factory mirroring the REST paths; a prefix invalidates every variant. Keys carry the
@@ -73,8 +93,8 @@ type DomainListOptions = Omit<
 >;
 
 /**
- * `GET /api/v1/domains`: a page of the caller's domains (one per domain where they hold a role,
- * with their permissions there), filtered by name and labels as pulpcore's DomainFilter.
+ * `GET /api/v1/domains`: a page of the domains the caller may view (pulpcore's DomainViewSet,
+ * listed from any prefix), filtered by name and labels as pulpcore's DomainFilter.
  */
 export const domainsListQueryOptions = ({
   params,
@@ -85,11 +105,6 @@ export const domainsListQueryOptions = ({
 }) =>
   queryOptions<PageDomain, XhandlerAxiosError>({
     placeholderData: keepPreviousData,
-    // Server-derived state (ADR 0007): poll while a job is deleting or migrating one of them.
-    refetchInterval: (query) =>
-      query.state.data?.results?.some(isDomainInFlight)
-        ? DEFAULT_REFETCH_INTERVAL
-        : false,
     ...options,
     queryKey: domainKeys.listQuery(params),
     queryFn: async () =>
@@ -111,17 +126,40 @@ export const useDomainsListQuery = ({
   options?: DomainListOptions;
 }) => useQuery(domainsListQueryOptions({ params, options }));
 
+/** The domain named `domain` (the name in the UI's address), found through the list's `name` filter. */
 export const domainDetailQueryOptions = ({ domain }: { domain: string }) =>
-  queryOptions<Domain, XhandlerAxiosError>({
+  queryOptions<Domain, XhandlerAxiosError | DomainNotFoundError>({
     queryKey: domainKeys.detail(domain),
-    queryFn: async () =>
-      (
-        await getDomain({
-          path: { domain: DEFAULT_DOMAIN, name: domain },
-          throwOnError: true,
-        })
-      ).data,
+    queryFn: () => findDomainByName(domain),
   });
+
+/**
+ * The names of the domains `hrefs` name (role assignments name a domain by its pk href, as
+ * pulpcore's), through the list's `xh_href__in`; a domain the caller can't view stays unnamed.
+ */
+export const useDomainNamesQuery = ({ hrefs }: { hrefs: string[] }) => {
+  const unique = [...new Set(hrefs)].sort();
+  const { data } = useQuery(
+    queryOptions({
+      queryKey: [...domainKeys.lists(), "names", unique] as const,
+      queryFn: async () =>
+        (
+          await listDomains({
+            path: { domain: DEFAULT_DOMAIN },
+            query: { xh_href__in: unique.join(","), limit: unique.length },
+            throwOnError: true,
+          })
+        ).data,
+      enabled: unique.length > 0,
+      placeholderData: keepPreviousData,
+    }),
+  );
+  const names: Record<string, string> = {};
+  for (const domain of data?.results ?? []) {
+    if (domain.xh_href && domain.name) names[domain.xh_href] = domain.name;
+  }
+  return names;
+};
 
 export const useDomainDetailQuery = ({ domain }: { domain: string }) =>
   useQuery({ ...domainDetailQueryOptions({ domain }), enabled: !!domain });
@@ -130,23 +168,25 @@ export const useSuspenseDomainDetailQuery = ({ domain }: { domain: string }) =>
   useSuspenseQuery(domainDetailQueryOptions({ domain }));
 
 /**
- * `GET /domains/{name}/my_permissions`: the caller's permissions in the domain (global ones, those
- * on the objects inside it and those on the Domain object; ADR 0004).
+ * `GET /domains/{pk}/my_permissions`: the caller's permissions in the domain named `domain` (global
+ * ones, those on the objects inside it and those on the Domain object; ADR 0004).
  */
 export const myDomainPermissionsQueryOptions = ({
   domain,
 }: {
   domain: string;
 }) =>
-  queryOptions<string[], XhandlerAxiosError>({
+  queryOptions<string[], XhandlerAxiosError | DomainNotFoundError>({
     queryKey: domainKeys.myPermissions(domain),
-    queryFn: async () =>
-      (
+    queryFn: async () => {
+      const found = await findDomainByName(domain);
+      return (
         await getMyDomainPermissions({
-          path: { domain: DEFAULT_DOMAIN, name: domain },
+          path: { domain: DEFAULT_DOMAIN, pk: domainPk(found) },
           throwOnError: true,
         })
-      ).data.permissions,
+      ).data.permissions;
+    },
   });
 
 export const useMyDomainPermissionsQuery = ({ domain }: { domain: string }) =>
@@ -160,18 +200,72 @@ export const useMyDomainsPermissionsQueries = ({
   domains,
   enabled = true,
 }: {
-  domains: string[];
+  domains: Domain[];
   enabled?: boolean;
 }): Record<string, string[] | undefined> => {
   const results = useQueries({
-    queries: domains.map((domain) => ({
-      ...myDomainPermissionsQueryOptions({ domain }),
-      enabled,
-    })),
+    queries: domains.map((domain) =>
+      queryOptions<string[], XhandlerAxiosError>({
+        queryKey: domainKeys.myPermissions(domain.name ?? ""),
+        queryFn: async () =>
+          (
+            await getMyDomainPermissions({
+              path: { domain: DEFAULT_DOMAIN, pk: domainPk(domain) },
+              throwOnError: true,
+            })
+          ).data.permissions,
+        enabled,
+      }),
+    ),
   });
   return Object.fromEntries(
-    domains.map((domain, i) => [domain, results[i]?.data]),
+    domains.map((domain, i) => [domain.name ?? "", results[i]?.data]),
   );
+};
+
+/**
+ * The tasks in flight on each of `domains` (pulp-ui-2's ResourceTaskStatus): waiting or running
+ * tasks reserving the domain's PRN, read from the default domain (where domain operations run);
+ * polled while there are any.
+ */
+export const useDomainsTasksQuery = ({
+  domains,
+  enabled = true,
+}: {
+  domains: Domain[];
+  enabled?: boolean;
+}): Record<string, Task[]> => {
+  const prns = domains.map(domainPrn);
+  const { data } = useQuery(
+    queryOptions({
+      queryKey: [...taskKeys.list(DEFAULT_DOMAIN), "reserving", prns],
+      queryFn: async () =>
+        (
+          await listTasks({
+            path: { domain: DEFAULT_DOMAIN },
+            query: {
+              reserved_resources__in: prns.join(","),
+              state__in: "waiting,running,canceling",
+              limit: 100,
+            },
+            throwOnError: true,
+          })
+        ).data,
+      enabled: enabled && prns.length > 0,
+      refetchInterval: (query) =>
+        (query.state.data?.count ?? 0) > 0 ? DEFAULT_REFETCH_INTERVAL : false,
+    }),
+  );
+  const byPrn: Record<string, Task[]> = {};
+  for (const task of data?.results ?? []) {
+    for (const resource of task.reserved_resources_record ?? []) {
+      const prn = resource.replace(/^shared:/, "");
+      if (prns.includes(prn) && !resource.startsWith("shared:")) {
+        (byPrn[prn] ??= []).push(task);
+      }
+    }
+  }
+  return byPrn;
 };
 
 /** Thrown when a domain task ends other than `completed`: its error, as the task returned it. */
@@ -185,9 +279,9 @@ export class DomainJobError extends Error {
 }
 
 export interface IDomainUpdateVariables {
-  /** The domain's current name (its path). */
-  domain: string;
-  body: PatchDomainWritable;
+  /** The domain as it is (its pk addresses it; its name keys the cache). */
+  domain: Domain;
+  body: PatchDomain;
 }
 
 /**
@@ -210,15 +304,15 @@ export const useDomainUpdateMutation = (
     IDomainUpdateVariables
   >({
     mutationFn: async ({ domain, body }) => {
+      const pk = domainPk(domain);
       const answer = await partialUpdateDomain({
-        path: { domain: DEFAULT_DOMAIN, name: domain },
+        path: { domain: DEFAULT_DOMAIN, pk },
         body,
         throwOnError: true,
       });
       if (answer.status === 200) {
         return answer.data as Domain;
       }
-      const name = body.name ?? domain;
       const ended = await waitForTask(
         (answer.data as AsyncOperationResponse).task ?? "",
       );
@@ -227,18 +321,17 @@ export const useDomainUpdateMutation = (
       }
       return (
         await getDomain({
-          path: { domain: DEFAULT_DOMAIN, name: name },
+          path: { domain: DEFAULT_DOMAIN, pk },
           throwOnError: true,
         })
       ).data;
     },
     onSuccess: async (data, variables) => {
-      const name = data.name ?? variables.domain;
-      if (name !== variables.domain) {
+      const before = variables.domain.name ?? "";
+      const name = data.name ?? before;
+      if (name !== before) {
         // Every cached read under the old name is now a 404
-        queryClient.removeQueries({
-          queryKey: domainKeys.detail(variables.domain),
-        });
+        queryClient.removeQueries({ queryKey: domainKeys.detail(before) });
       }
       queryClient.setQueryData(domainKeys.detail(name), data);
       await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
@@ -255,14 +348,10 @@ export const useDomainUpdateMutation = (
  * `409 name_taken` if the name is used, `422 invalid_storage` if its bucket can't be used.
  */
 export const useCreateDomainMutation = (
-  options?: IMutationCallbacks<
-    Domain,
-    CreateDomainWritable,
-    XhandlerAxiosError
-  >,
+  options?: IMutationCallbacks<Domain, CreateDomain, XhandlerAxiosError>,
 ) => {
   const queryClient = useQueryClient();
-  return useMutation<Domain, XhandlerAxiosError, CreateDomainWritable>({
+  return useMutation<Domain, XhandlerAxiosError, CreateDomain>({
     mutationFn: async (body) =>
       (
         await createDomain({
@@ -283,7 +372,7 @@ export const useCreateDomainMutation = (
 };
 
 export interface IDomainLabelsVariables {
-  domain: string;
+  domain: Domain;
   /** Labels to add or change. */
   set: Record<string, string>;
   /** Keys to remove. */
@@ -313,12 +402,12 @@ export const useDomainLabelsMutation = (
         request: (item) =>
           item.value === undefined
             ? unsetDomainLabel({
-                path: { domain: DEFAULT_DOMAIN, name: domain },
+                path: { domain: DEFAULT_DOMAIN, pk: domainPk(domain) },
                 body: { key: item.key },
                 throwOnError: true,
               })
             : setDomainLabel({
-                path: { domain: DEFAULT_DOMAIN, name: domain },
+                path: { domain: DEFAULT_DOMAIN, pk: domainPk(domain) },
                 body: { key: item.key, value: item.value },
                 throwOnError: true,
               }),
@@ -326,7 +415,7 @@ export const useDomainLabelsMutation = (
     onSuccess: async (data, variables) => {
       await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
       await queryClient.invalidateQueries({
-        queryKey: domainKeys.detail(variables.domain),
+        queryKey: domainKeys.detail(variables.domain.name ?? ""),
       });
       await options?.onSuccess?.(data, variables);
     },
@@ -335,13 +424,15 @@ export const useDomainLabelsMutation = (
 };
 
 export interface IDomainMigrateVariables {
+  /** The domain whose files move: pulp's migrate acts on the domain the path names. */
   domain: string;
-  body: MigrateDomainStorageWritable;
+  body: MigrateDomainStorage;
 }
 
 /**
- * `POST /domains/{domain}/migrate` (`change_domain`), pulpcore's storage migration: `202` with
- * the task that copies the domain's files and switches it; the domain shows `migrating` meanwhile.
+ * `POST /{domain}/api/v1/domains/migrate` (`change_domain`), pulpcore's storage migration on the
+ * request's domain: `202` with the task that copies the domain's files and switches it (the
+ * domain's other tasks wait meanwhile).
  */
 export const useDomainMigrateMutation = (
   options?: IMutationCallbacks<
@@ -359,7 +450,7 @@ export const useDomainMigrateMutation = (
     mutationFn: async ({ domain, body }) =>
       (
         await migrateDomainStorage({
-          path: { domain: DEFAULT_DOMAIN, name: domain },
+          path: { domain },
           body,
           throwOnError: true,
         })
@@ -371,40 +462,50 @@ export const useDomainMigrateMutation = (
       });
       await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
       await options?.onSuccess?.(data, variables);
+      // The task runs in the domain itself, out of the list's task read: refresh once it ends
+      void waitForTask(data.task ?? "").then(async () => {
+        await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
+        await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
+      });
     },
     onError: options?.onError,
   });
 };
 
 /**
- * `DELETE /domains/{domain}` (`delete_domain`, owners): asynchronous, as pulpcore's. `202` with
- * the task that removes it (the domain shows `deleting` meanwhile); `409` while it still has companies.
+ * `DELETE /domains/{pk}` (`delete_domain`, owners): always a task, as pulpcore's AsyncRemoveMixin;
+ * the task fails (`XH0029`) while the domain still has companies.
  */
 export const useDomainDeleteMutation = (
   options?: IMutationCallbacks<
     AsyncOperationResponse,
     Domain,
     XhandlerAxiosError
-  >,
+  > & {
+    /** Called once the delete task ends (in the background), whatever its state. */
+    onTaskEnded?: (task: Task, deleted: Domain) => void;
+  },
 ) => {
   const queryClient = useQueryClient();
   return useMutation<AsyncOperationResponse, XhandlerAxiosError, Domain>({
     mutationFn: async (deleted) =>
       (
         await deleteDomain({
-          path: { domain: DEFAULT_DOMAIN, name: deleted.name ?? "" },
+          path: { domain: DEFAULT_DOMAIN, pk: domainPk(deleted) },
           throwOnError: true,
         })
       ).data,
     onSuccess: async (data, deleted) => {
-      // Its pages are 404s from now on; the list shows it deleting until the task is done
-      queryClient.removeQueries({
-        predicate: (query) =>
-          query.queryKey[1] === "detail" &&
-          query.queryKey.includes(deleted.name),
-      });
+      // The list shows the task in flight on its row (pulp-ui-2's resource task status)
       await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
+      await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
       await options?.onSuccess?.(data, deleted);
+      // The task may end before the list's next read: refresh the list once it does
+      void waitForTask(data.task ?? "").then(async (ended) => {
+        await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
+        await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
+        options?.onTaskEnded?.(ended, deleted);
+      });
     },
     onError: options?.onError,
   });

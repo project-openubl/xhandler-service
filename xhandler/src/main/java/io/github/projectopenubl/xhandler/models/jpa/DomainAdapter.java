@@ -53,15 +53,7 @@ public class DomainAdapter implements DomainModel, JpaModel<DomainEntity> {
         entity.setDescription(description);
     }
 
-    @Override
-    public String getStatus() {
-        return entity.getStatus();
-    }
 
-    @Override
-    public void setStatus(String status) {
-        entity.setStatus(status);
-    }
 
     @Override
     public String getCreatedBy() {
@@ -113,15 +105,7 @@ public class DomainAdapter implements DomainModel, JpaModel<DomainEntity> {
         entity.setUpdatedAt(updatedAt);
     }
 
-    @Override
-    public Instant getDeletedAt() {
-        return entity.getDeletedAt();
-    }
 
-    @Override
-    public void setDeletedAt(Instant deletedAt) {
-        entity.setDeletedAt(deletedAt);
-    }
 
     @Override
     public java.util.Map<String, String> getLabels() {

@@ -19,32 +19,31 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The stores files live in (DESIGN.md §6, §13): the installation's (S3 or, in development, a
- * directory) and each domain's own S3 bucket, as pulpcore's per-domain storage. A domain's store is
- * built from its settings (secrets opened with the SecretBox) and cached for {@code
- * xhandler.storage.domain-cache-ttl}, like pulp's {@code storages} cache: another pod's change shows
- * here within that time; this pod's own changes drop the entry at once ({@link #invalidate}).
- * Tenant buckets are reached through the egress client (DESIGN.md §16).
+ * directory: pulp's default domain on STORAGES) and each domain's own (pulpcore's per-domain
+ * storage: FileSystem, S3 or Azure). A domain's store is built from its settings (secrets opened
+ * with the SecretBox) and cached for {@code xhandler.storage.domain-cache-ttl}, like pulp's
+ * {@code storages} cache: another pod's change shows here within that time; this pod's own changes
+ * drop the entry at once ({@link #invalidate}). Remote stores are reached through the egress client
+ * (DESIGN.md §16).
  */
 @ApplicationScoped
 public class DomainStores {
 
     private static final JsonMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
-    /**
-     * How files of a domain are stored now: {@code current} null is the installation's store; while
-     * migrating, new files go to {@code target} (null: the installation's) and reads fall back to
-     * {@code current}.
-     */
-    public record Route(S3FileStore current, boolean migrating, FileStore target, boolean redirectToObjectStorage) {}
+    /** How a domain's files are stored now: {@code store} null is the installation's. */
+    public record Route(FileStore store, boolean redirectToObjectStorage) {}
 
     private record Cached(Route route, long expiresAt) {}
 
     private final FileStore installation;
+    private final String kind;
+    private final String dir;
+    private final S3Config s3;
     private final DomainStorageProvider storage;
     private final SecretBox box;
     private final Egress egress;
     private final Duration ttl;
-    private final Duration timeout;
     private final Map<UUID, Cached> cache = new ConcurrentHashMap<>();
 
     public DomainStores(
@@ -65,19 +64,37 @@ public class DomainStores {
             case "s3" -> new S3FileStore(s3);
             default -> throw new IllegalStateException("unknown xhandler.storage.kind: " + kind);
         };
+        this.kind = kind;
+        this.dir = dir;
+        this.s3 = s3;
         this.storage = storage;
         this.box = box;
         this.egress = egress;
         this.ttl = ttl;
-        this.timeout = s3.timeout();
     }
 
-    /** The installation's store: domains without their own storage, platform files, /status health. */
+    /** The installation's store: the default domain, domains without their own storage, platform files, /status health. */
     public FileStore installation() {
         return installation;
     }
 
-    /** How long a domain's route may be stale on another pod (the migrate job waits it out). */
+    /** The installation's storage as pulp shows the default domain's: its class and settings (no secrets). */
+    public InstallationStorage installationStorage() {
+        if ("filesystem".equals(kind)) {
+            return new InstallationStorage(StorageBackends.FILE_SYSTEM, Map.of("location", Path.of(dir).toAbsolutePath().toString()), Map.of());
+        }
+        Map<String, Object> settings = new java.util.LinkedHashMap<>();
+        settings.put("bucket_name", s3.bucket());
+        settings.put("region_name", s3.region());
+        settings.put("endpoint_url", s3.endpoint());
+        return new InstallationStorage(StorageBackends.S3, settings,
+                Map.of("access_key", s3.accessKey().isPresent(), "secret_key", s3.secretKey().isPresent()));
+    }
+
+    /** The installation's storage class, settings and which secrets it has. */
+    public record InstallationStorage(String storageClass, Map<String, Object> settings, Map<String, Boolean> secretsSet) {}
+
+    /** How long a domain's route may be stale on another pod (the migrate task waits it out). */
     public Duration cacheTtl() {
         return ttl;
     }
@@ -88,10 +105,7 @@ public class DomainStores {
             return cached.route();
         }
         DomainStorageProvider.Routing routing = QuarkusTransaction.requiringNew().call(() -> storage.getRouting(domainId));
-        Route route = new Route(
-                routing.current().map(slot -> s3(domainId, slot)).orElse(null),
-                routing.target().isPresent(),
-                routing.target().filter(slot -> "s3".equals(slot.storageClass())).map(slot -> (FileStore) s3(domainId, slot)).orElse(null),
+        Route route = new Route(routing.storage().map(s -> build(s.storageClass(), s.settings(), secrets(domainId, s))).orElse(null),
                 routing.redirectToObjectStorage());
         cache.put(domainId, new Cached(route, System.nanoTime() + ttl.toNanos()));
         return route;
@@ -102,23 +116,57 @@ public class DomainStores {
         cache.remove(domainId);
     }
 
-    /** A store on S3 settings a domain gave (tenant input: through the egress client). */
-    public S3FileStore tenantStore(S3Settings settings) {
-        return new S3FileStore(settings, egress.client());
-    }
-
-    /** The context a domain's storage secret is sealed under: it opens only for that domain. */
+    /** The context a domain's storage secrets are sealed under: they open only for that domain. */
     public static String secretContext(UUID domainId) {
         return "domain-storage:" + domainId;
     }
 
-    private S3FileStore s3(UUID domainId, DomainStorageProvider.Slot slot) {
-        Map<String, String> secret = slot.secret()
+    /** A domain's secret settings, opened. */
+    public Map<String, String> secrets(UUID domainId, DomainStorageProvider.Stored stored) {
+        return stored.secret()
                 .map(sealed -> JSON.readValue(new String(box.open(sealed, secretContext(domainId)), StandardCharsets.UTF_8),
                         new TypeReference<Map<String, String>>() {}))
                 .orElse(Map.of());
-        return tenantStore(new S3Settings(slot.settings().get("endpoint"), slot.settings().get("bucket"),
-                slot.settings().getOrDefault("region", "us-east-1"), Optional.ofNullable(secret.get("access_key")),
-                Optional.ofNullable(secret.get("secret_key")), timeout));
+    }
+
+    /**
+     * A store for a class and its settings (pulp's {@code create_storage}): a directory, an S3
+     * bucket or an Azure container. Remote ones go through the egress client.
+     */
+    public FileStore build(String storageClass, Map<String, Object> settings, Map<String, String> secrets) {
+        Duration timeout = s3.timeout();
+        return switch (storageClass) {
+            case StorageBackends.FILE_SYSTEM -> new FilesystemFileStore(Path.of(string(settings, "location", "")),
+                    integer(settings, "file_permissions_mode"), integer(settings, "directory_permissions_mode"));
+            case StorageBackends.S3 -> {
+                String region = Optional.ofNullable(string(settings, "region_name", null)).orElse("us-east-1");
+                String endpoint = Optional.ofNullable(string(settings, "endpoint_url", null)).orElse("https://s3." + region + ".amazonaws.com");
+                Integer expire = integer(settings, "querystring_expire");
+                yield new S3FileStore(new S3Settings(endpoint, string(settings, "bucket_name", ""), region,
+                        Optional.ofNullable(secrets.get("access_key")), Optional.ofNullable(secrets.get("secret_key")), timeout,
+                        Duration.ofSeconds(expire == null ? 3600 : expire)), egress.client());
+            }
+            case StorageBackends.AZURE -> {
+                Object ssl = settings.get("azure_ssl");
+                String endpoint = AzureFileStore.endpoint(secrets.get("account_name"), ssl == null || Boolean.TRUE.equals(ssl),
+                        Optional.ofNullable(string(settings, "endpoint_suffix", null)).orElse("core.windows.net"), secrets.get("connection_string"));
+                Integer expiration = integer(settings, "expiration_secs");
+                Integer seconds = integer(settings, "timeout");
+                yield new AzureFileStore(new AzureFileStore.Settings(endpoint, secrets.get("account_name"), secrets.get("account_key"),
+                        string(settings, "azure_container", ""), Duration.ofSeconds(expiration == null ? 3600 : expiration),
+                        seconds == null ? timeout : Duration.ofSeconds(seconds)), egress.client());
+            }
+            default -> throw new IllegalStateException("unknown storage class: " + storageClass);
+        };
+    }
+
+    private static String string(Map<String, Object> settings, String name, String fallback) {
+        Object value = settings.get(name);
+        return value == null ? fallback : value.toString();
+    }
+
+    private static Integer integer(Map<String, Object> settings, String name) {
+        Object value = settings.get(name);
+        return value instanceof Number n ? n.intValue() : value == null ? null : Integer.valueOf(value.toString());
     }
 }

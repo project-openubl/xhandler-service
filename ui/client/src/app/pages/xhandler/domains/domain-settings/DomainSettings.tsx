@@ -42,7 +42,6 @@ import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
 import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
-  isDomainMigrating,
   useDomainDeleteMutation,
   useDomainDetailQuery,
 } from "@app/queries/xhandler/domains";
@@ -50,9 +49,9 @@ import {
   useNotificationSettingsMutation,
   useNotificationSettingsQuery,
 } from "@app/queries/xhandler/notifications";
+import { taskErrorText } from "@app/queries/xhandler/tasks";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { getMutationErrorMessage } from "@app/utils/apiError";
-import { domainStatusLabel } from "@app/utils/domainPresentation";
 
 import { notificationEmailSchema } from "./notificationEmailSchema";
 
@@ -88,7 +87,7 @@ export const DomainSettings: React.FC = () => {
         </Alert>
       );
     }
-    const labels = Object.entries(domain.labels ?? {});
+    const labels = Object.entries(domain.xh_labels ?? {});
     return (
       <Stack hasGutter>
         <StackItem>
@@ -106,12 +105,6 @@ export const DomainSettings: React.FC = () => {
               <DescriptionListTerm>Descripción</DescriptionListTerm>
               <DescriptionListDescription>
                 {domain.description || "-"}
-              </DescriptionListDescription>
-            </DescriptionListGroup>
-            <DescriptionListGroup>
-              <DescriptionListTerm>Estado</DescriptionListTerm>
-              <DescriptionListDescription>
-                {domainStatusLabel(domain.status)}
               </DescriptionListDescription>
             </DescriptionListGroup>
             <DescriptionListGroup>
@@ -153,15 +146,7 @@ export const DomainSettings: React.FC = () => {
                       "El dominio predeterminado no se puede modificar ni eliminar.",
                   },
                 }
-              : isDomainMigrating(domain)
-                ? {
-                    isAriaDisabled: true,
-                    tooltipProps: {
-                      content:
-                        "El dominio está migrando su almacenamiento: espera a que termine.",
-                    },
-                  }
-                : disabledProps("xhandler.change_domain"))}
+              : disabledProps("xhandler.change_domain"))}
           >
             Editar dominio
           </GatedButton>
@@ -336,6 +321,15 @@ const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
       }
       return navigate({ to: "/dominios", replace: true });
     },
+    onTaskEnded: (task, deleted) => {
+      if (task.state !== "completed") {
+        addNotification({
+          variant: "danger",
+          title: `No se pudo eliminar el dominio ${deleted.name ?? ""}`.trim(),
+          description: taskErrorText(task),
+        });
+      }
+    },
     onError: (error, deleted) =>
       addNotification({
         variant: "danger",
@@ -354,10 +348,9 @@ const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
         <Stack hasGutter>
           <StackItem>
             <Content component={ContentVariants.p}>
-              Elimina el dominio para siempre, con sus datos, accesos y
-              archivos. Solo se puede eliminar un dominio sin empresas:
-              elimínelas primero. Si necesitas conservar sus comprobantes,
-              descarga antes una{" "}
+              Una tarea elimina el dominio para siempre, con sus datos, accesos
+              y archivos; falla si aún tiene empresas: elimínelas primero. Si
+              necesitas conservar sus comprobantes, descarga antes una{" "}
               <Link
                 to="/dominios/$domain/exportaciones"
                 params={{ domain: name }}

@@ -100,18 +100,7 @@ public class JpaDomainExitProvider implements DomainExitProvider {
         return rows.stream().map(r -> new PendingDeletion((UUID) r[0], (UUID) r[1])).toList();
     }
 
-    @Override
-    @SuppressWarnings("unchecked")
-    public List<UUID> getPendingMigrations() {
-        return em.createNativeQuery("SELECT domain_id FROM xhandler.pending_migrations()").getResultList();
-    }
 
-    @Override
-    public void markForDeletion(UUID domainId) {
-        em.createNativeStatement("""
-                        UPDATE xhandler.domain SET status = 'deleting', updated_at = now()
-                        WHERE id = :id""").setParameter("id", domainId).execute();
-    }
 
     @Override
     public List<ExportDocumentRow> getExportDocuments(Instant afterCreated, UUID afterId, int limit) {
@@ -140,6 +129,12 @@ public class JpaDomainExitProvider implements DomainExitProvider {
                 .getResultList();
         return rows.stream().map(r -> new ExportReceptionRow((UUID) r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], (String) r[8],
                 (String) r[9], (String) r[10])).toList();
+    }
+
+    @Override
+    public boolean hasCompanies(UUID domainId) {
+        return (Boolean) em.createNativeQuery("SELECT EXISTS (SELECT 1 FROM xhandler.company WHERE domain_id = :d AND deleted_at IS NULL)")
+                .setParameter("d", domainId).getSingleResult();
     }
 
     @Override

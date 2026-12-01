@@ -14,6 +14,12 @@ vi.mock(import("@app/queries/xhandler/domains"), () => ({
   useDomainLabelsMutation: vi.fn(),
 }));
 
+const bodega = {
+  name: "bodega",
+  xh_href: "/xhandler/default/api/v1/domains/01a2-d1/",
+  xh_labels: { env: "prod" },
+};
+
 describe("labelChanges", () => {
   it("sets new and changed labels and unsets removed ones", () => {
     expect(
@@ -36,10 +42,7 @@ describe("EditDomainLabelsModal", () => {
       isPending: false,
     } as unknown as ReturnType<typeof useDomainLabelsMutation>);
     const screen = await render(
-      <EditDomainLabelsModal
-        domain={{ name: "bodega", labels: { env: "prod" } }}
-        onClose={vi.fn()}
-      />,
+      <EditDomainLabelsModal domain={bodega} onClose={vi.fn()} />,
     );
 
     await screen
@@ -53,7 +56,7 @@ describe("EditDomainLabelsModal", () => {
 
     await expect.poll(() => save.mock.calls.length).toBe(1);
     expect(save.mock.calls[0][0]).toEqual({
-      domain: "bodega",
+      domain: bodega,
       set: { zona: "norte" },
       unset: ["env"],
     });
@@ -68,7 +71,10 @@ describe("EditDomainLabelsModal", () => {
       isPending: false,
     } as unknown as ReturnType<typeof useDomainLabelsMutation>);
     const screen = await render(
-      <EditDomainLabelsModal domain={{ name: "bodega" }} onClose={vi.fn()} />,
+      <EditDomainLabelsModal
+        domain={{ name: "bodega", xh_href: bodega.xh_href }}
+        onClose={vi.fn()}
+      />,
     );
 
     await screen.getByRole("textbox", { name: "Nueva etiqueta" }).fill("a/b=1");

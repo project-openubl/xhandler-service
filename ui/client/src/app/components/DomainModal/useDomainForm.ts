@@ -2,12 +2,7 @@ import { useForm, type UseFormReturn } from "react-hook-form";
 
 import { yupResolver } from "@hookform/resolvers/yup";
 
-import type {
-  CreateDomainWritable,
-  Domain,
-  PatchDomainWritable,
-  StorageSettingsWritable,
-} from "@app/client/xhandler";
+import type { CreateDomain, Domain, PatchDomain } from "@app/client/xhandler";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
 import {
@@ -22,47 +17,39 @@ import {
 import {
   domainFormSchema,
   type IDomainFormValues,
-  type IStorageSettingsValues,
 } from "@app/utils/domainSchema";
+import {
+  hiddenFieldsSet,
+  isStorageClass,
+  missingSettings,
+  toSettingsBody,
+  toSettingsValues,
+} from "@app/utils/storageBackends";
 
-/** The form's values for a domain (its keys are write-only: they start empty). */
+/** The form's values for a domain (its secrets are write-only: they start empty). */
 export const toDomainFormValues = (domain?: Domain): IDomainFormValues => ({
   name: domain?.name ?? "",
   description: domain?.description ?? "",
-  labels: { ...domain?.labels },
-  storage_class: domain?.storage_class === "s3" ? "s3" : "default",
-  storage_settings: {
-    endpoint: domain?.storage_settings?.endpoint ?? "",
-    bucket: domain?.storage_settings?.bucket ?? "",
-    region: domain?.storage_settings?.region ?? "",
-    access_key: "",
-    secret_key: "",
-  },
+  xh_labels: { ...domain?.xh_labels },
+  storage_class:
+    domain?.storage_class && isStorageClass(domain.storage_class)
+      ? domain.storage_class
+      : "xhandler.storage.FileSystem",
+  storage_settings: toSettingsValues(
+    domain?.storage_settings as Record<string, unknown> | undefined,
+  ),
   redirect_to_object_storage: domain?.redirect_to_object_storage ?? true,
 });
 
-/** The S3 settings to send: what was typed, the keys only when given. */
-export const toStorageSettings = (
-  settings: IStorageSettingsValues,
-): StorageSettingsWritable => ({
-  endpoint: settings.endpoint.trim(),
-  bucket: settings.bucket.trim(),
-  region: settings.region.trim() || undefined,
-  access_key: settings.access_key.trim() || undefined,
-  secret_key: settings.secret_key.trim() || undefined,
-});
-
-export const toCreateBody = (
-  values: IDomainFormValues,
-): CreateDomainWritable => ({
+export const toCreateBody = (values: IDomainFormValues): CreateDomain => ({
   name: values.name.trim(),
   description: values.description.trim() || undefined,
-  labels: values.labels,
+  xh_labels: values.xh_labels,
   storage_class: values.storage_class,
-  storage_settings:
-    values.storage_class === "s3"
-      ? toStorageSettings(values.storage_settings)
-      : undefined,
+  storage_settings: toSettingsBody(
+    values.storage_class,
+    values.storage_settings,
+  ),
   redirect_to_object_storage: values.redirect_to_object_storage,
 });
 
@@ -71,8 +58,9 @@ const sameLabels = (a: Record<string, string>, b: Record<string, string>) =>
   Object.entries(a).every(([key, value]) => b[key] === value);
 
 /**
- * The PATCH body: only what changed. Storage goes only when its fields changed, and then whole
- * (the API replaces it, keys included), as pulpcore's update replaces storage_settings.
+ * The PATCH body: only what changed. A new storage class goes with all its settings; the same
+ * class sends only the settings that changed (pulpcore merges them over the stored ones, so an
+ * empty secret keeps the stored one).
  */
 export const toPatchBody = ({
   values,
@@ -80,28 +68,29 @@ export const toPatchBody = ({
 }: {
   values: IDomainFormValues;
   initial: IDomainFormValues;
-}): PatchDomainWritable => {
-  const body: PatchDomainWritable = {};
+}): PatchDomain => {
+  const body: PatchDomain = {};
   const name = values.name.trim();
   if (name !== initial.name) body.name = name;
   const description = values.description.trim();
   if (description !== initial.description) body.description = description;
-  if (!sameLabels(values.labels, initial.labels)) body.labels = values.labels;
-  const storageChanged =
-    values.storage_class !== initial.storage_class ||
-    (values.storage_class === "s3" &&
-      (
-        Object.keys(values.storage_settings) as (keyof IStorageSettingsValues)[]
-      ).some(
-        (field) =>
-          values.storage_settings[field].trim() !==
-          initial.storage_settings[field],
-      ));
-  if (storageChanged) {
+  if (!sameLabels(values.xh_labels, initial.xh_labels))
+    body.xh_labels = values.xh_labels;
+  if (values.storage_class !== initial.storage_class) {
     body.storage_class = values.storage_class;
-    if (values.storage_class === "s3") {
-      body.storage_settings = toStorageSettings(values.storage_settings);
-    }
+    body.storage_settings = toSettingsBody(
+      values.storage_class,
+      values.storage_settings,
+    );
+  } else {
+    const all = toSettingsBody(values.storage_class, values.storage_settings);
+    const changed = Object.fromEntries(
+      Object.entries(all).filter(
+        ([key, value]) =>
+          String(value) !== (initial.storage_settings[key] ?? ""),
+      ),
+    );
+    if (Object.keys(changed).length > 0) body.storage_settings = changed;
   }
   if (
     values.redirect_to_object_storage !== initial.redirect_to_object_storage
@@ -147,9 +136,9 @@ export const useDomainForm = ({
     const message = getMutationErrorMessage({ error, fallback });
     // A taken name is the name field's problem: show it there
     // A field error (pulpcore's 400 `{name: [...]}`, e.g. a taken name) shows on its field
-    const nameErrors = getApiFieldErrors(error).name;
-    if (nameErrors) {
-      form.setError("name", { message: nameErrors.join(" ") });
+    const fieldErrors = getApiFieldErrors(error);
+    if (fieldErrors.name) {
+      form.setError("name", { message: fieldErrors.name.join(" ") });
       return;
     }
     setSubmitError(message);
@@ -168,7 +157,7 @@ export const useDomainForm = ({
       addNotification({
         variant: "success",
         title:
-          data.name && data.name !== previous
+          data.name && data.name !== previous.name
             ? `El dominio ahora se llama ${data.name}`
             : `Se guardaron los cambios del dominio ${data.name ?? ""}`.trim(),
       }),
@@ -177,6 +166,26 @@ export const useDomainForm = ({
 
   const onSubmit = form.handleSubmit((values) => {
     clearSubmitError();
+    // The backend's required settings (a secret already stored counts as given on an edit)
+    const set =
+      !isCreate && values.storage_class === initial.storage_class
+        ? hiddenFieldsSet(
+            domain?.storage_settings as Record<string, unknown> | undefined,
+          )
+        : new Set<string>();
+    const missing = missingSettings({
+      storageClass: values.storage_class,
+      values: values.storage_settings,
+      set,
+    });
+    if (missing.length > 0) {
+      missing.forEach((field) =>
+        form.setError(`storage_settings.${field.key}` as never, {
+          message: `Ingresa ${field.label.toLowerCase()}`,
+        }),
+      );
+      return;
+    }
     if (isCreate) {
       create.mutate(toCreateBody(values), { onSuccess: onSaved });
       return;
@@ -186,7 +195,7 @@ export const useDomainForm = ({
       onSaved(domain);
       return;
     }
-    update.mutate({ domain: domain.name ?? "", body }, { onSuccess: onSaved });
+    update.mutate({ domain, body }, { onSuccess: onSaved });
   });
 
   return {

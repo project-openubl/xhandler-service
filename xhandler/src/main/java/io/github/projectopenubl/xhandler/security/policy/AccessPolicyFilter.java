@@ -97,9 +97,24 @@ public class AccessPolicyFilter {
             }
             String value = params.getFirst(binding.objectParam());
             if (value == null) {
+                // A domain action on the list route (migrate) acts on the request's domain
+                objectId = binding.model() == Model.DOMAIN ? domainId : null;
                 return;
             }
-            objectId = binding.model() == Model.DOMAIN ? access.idOf(value) : value;
+            if (binding.model() == Model.DOMAIN) {
+                // The domains resource names its object by pk; others name the request's domain by name
+                if ("domain".equals(binding.objectParam())) {
+                    objectId = access.idOf(value);
+                } else {
+                    try {
+                        objectId = java.util.UUID.fromString(value);
+                    } catch (IllegalArgumentException e) {
+                        throw io.github.projectopenubl.xhandler.resources.exceptions.ApiException.notFound();
+                    }
+                }
+            } else {
+                objectId = value;
+            }
         }
     }
 

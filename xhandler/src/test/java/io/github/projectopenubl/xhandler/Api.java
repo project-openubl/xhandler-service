@@ -41,11 +41,13 @@ public final class Api {
 
     /** The user's first domain, created on first use. */
     public static UUID domainOf(String user) {
-        List<Map<String, String>> domains = as(user).queryParam("ordering", "created_at").get("/xhandler/default/api/v1/domains")
+        List<Map<String, Object>> domains = as(user).queryParam("ordering", "xh_created").get("/xhandler/default/api/v1/domains")
                 .then().statusCode(200).extract().path("results");
-        domains.forEach(d -> NAMES.put(UUID.fromString(d.get("id")), d.get("name")));
+        // The default domain is every installation's, not the user's own
+        domains = domains.stream().filter(d -> !"default".equals(d.get("name"))).toList();
+        domains.forEach(d -> NAMES.put(idOfHref((String) d.get("xh_href")), (String) d.get("name")));
         if (!domains.isEmpty()) {
-            UUID first = UUID.fromString(domains.get(0).get("id"));
+            UUID first = idOfHref((String) domains.get(0).get("xh_href"));
             // A domain the user created with a plain POST holds only pulp's creation-hook role
             // (domain_owner on the Domain object): give the domain-level roles once per run
             if (WORKING.add(user + "@" + first)) {
@@ -60,9 +62,11 @@ public final class Api {
     public static UUID createDomain(String user, String description) {
         canCreateDomains(user);
         String name = randomDomainName();
-        String id = as(user).body(Map.of("name", name, "description", description)).post("/xhandler/default/api/v1/domains")
-                .then().statusCode(201).extract().path("id");
-        UUID domainId = UUID.fromString(id);
+        String href = as(user).body(Map.of("name", name, "description", description, "storage_class", "xhandler.storage.FileSystem",
+                        "storage_settings", Map.of("location", fileSystemLocation())))
+                .post("/xhandler/default/api/v1/domains")
+                .then().statusCode(201).extract().path("xh_href");
+        UUID domainId = idOfHref(href);
         NAMES.put(domainId, name);
         // pulp's creation hook makes the creator domain_owner of the Domain object only; working inside
         // it takes domain-level roles, which an administrator gives (as before, an owner works there)
@@ -71,6 +75,22 @@ public final class Api {
     }
 
     private static final java.util.Set<String> WORKING = ConcurrentHashMap.newKeySet();
+
+    /** Where test domains keep their files (pulp's FileSystem backend): the tests' storage directory. */
+    public static String fileSystemLocation() {
+        return java.nio.file.Path.of("target/test-files").toAbsolutePath().toString();
+    }
+
+    /** The id an href ends with ({@code …/domains/<uuid>/}). */
+    public static UUID idOfHref(String href) {
+        String path = href.endsWith("/") ? href.substring(0, href.length() - 1) : href;
+        return UUID.fromString(path.substring(path.lastIndexOf('/') + 1));
+    }
+
+    /** A domain's href, by pk under the default domain (pulp's pulp_href). */
+    public static String domainHref(UUID domainId) {
+        return "/xhandler/default/api/v1/domains/" + domainId + "/";
+    }
 
     /** What the old domain-wide roles became (pulp's per-model roles on the domain, V10__pulp_rbac.sql). */
     public static final List<String> INSIDE_OWNER = List.of("company_creator", "company_owner", "document_owner", "draft_owner", "report_owner",
@@ -87,13 +107,13 @@ public final class Api {
     public static void assignRoles(String user, UUID domainId, List<String> roles) {
         String id = userId(user);
         for (String role : roles) {
-            assign(id, Map.of("role", "xhandler." + role, "domain", "/xhandler/default/api/v1/domains/" + nameOf(domainId) + "/"));
+            assign(id, Map.of("role", "xhandler." + role, "domain", domainHref(domainId)));
         }
     }
 
     /** olga gives {@code role} to {@code user} on the Domain object itself (object-level). */
     public static void assignOnDomain(String user, UUID domainId, String role) {
-        assign(userId(user), Map.of("role", role, "content_object", "/xhandler/default/api/v1/domains/" + nameOf(domainId) + "/"));
+        assign(userId(user), Map.of("role", role, "content_object", domainHref(domainId)));
     }
 
     private static void assign(String userId, Map<String, String> body) {
@@ -224,7 +244,10 @@ public final class Api {
     /** A domain's own endpoint ({@code /xhandler/default/api/v1/domains/<name>}) from its API base ({@code /xhandler/<name>/api/v1}). */
     public static String self(String base) {
         String name = base.substring("/xhandler/".length(), base.length() - "/api/v1".length());
-        return "/xhandler/default/api/v1/domains/" + name;
+        UUID id = NAMES.entrySet().stream().filter(e -> e.getValue().equals(name)).map(Map.Entry::getKey).findFirst()
+                .orElseThrow(() -> new IllegalStateException("unknown domain " + name + ": create it through Api"));
+        // pulp's pulp_href: by pk, under the default domain
+        return domainHref(id);
     }
 
     /** {@code /xhandler/<name>/api/v1}: a domain's API base. */

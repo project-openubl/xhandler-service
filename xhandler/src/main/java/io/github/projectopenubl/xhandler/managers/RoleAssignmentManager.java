@@ -44,7 +44,7 @@ import java.util.regex.Pattern;
 public class RoleAssignmentManager {
 
     private static final Pattern PRN = Pattern.compile("prn:xhandler\\.(\\w+):([0-9a-fA-F-]{36})");
-    private static final Pattern DOMAIN_HREF = Pattern.compile(".*/api/v1/domains/([-a-zA-Z0-9_]+)/?");
+    private static final Pattern DOMAIN_HREF = Pattern.compile(".*/api/v1/domains/([0-9a-fA-F-]{36})/?");
     private static final Pattern OBJECT_HREF = Pattern.compile(".*/api/v1/(companies|tasks|groups)/([0-9a-fA-F-]{36})/?");
 
     private final RoleAssignmentProvider assignments;
@@ -196,7 +196,8 @@ public class RoleAssignmentManager {
             Matcher domain = DOMAIN_HREF.matcher(ref);
             Matcher href = OBJECT_HREF.matcher(ref);
             if (domain.matches()) {
-                object = membership.getDomainIdByName(domain.group(1)).map(id -> new ObjectRef(Model.DOMAIN, id)).orElse(null);
+                UUID domainId = UUID.fromString(domain.group(1));
+                object = membership.getDomainName(domainId).map(n -> new ObjectRef(Model.DOMAIN, domainId)).orElse(null);
             } else if (href.matches()) {
                 Model model = switch (href.group(1)) {
                     case "companies" -> Model.COMPANY;
@@ -231,9 +232,9 @@ public class RoleAssignmentManager {
         } else {
             Matcher href = DOMAIN_HREF.matcher(ref);
             if (href.matches()) {
-                Optional<UUID> id = membership.getDomainIdByName(href.group(1));
-                if (id.isPresent()) {
-                    return id.get();
+                UUID id = UUID.fromString(href.group(1));
+                if (membership.getDomainName(id).isPresent()) {
+                    return id;
                 }
             }
         }
@@ -264,7 +265,7 @@ public class RoleAssignmentManager {
                     ApiPaths.domainApi(DomainsConfig.DEFAULT) + owner + "/" + a.principalId() + "/roles/" + a.id() + "/",
                     "prn:xhandler." + (principal == Principal.USER ? "userrole" : "grouprole") + ":" + a.id(),
                     a.createdAt(), a.roleName(), objectHref, objectPrn,
-                    a.domainName() == null ? null : ApiPaths.domainHref(a.domainName()),
+                    a.domainId() == null ? null : ApiPaths.domainHref(a.domainId()),
                     a.roleDescription(),
                     permissions.computeIfAbsent(a.roleId(), id -> roles.getRole(id).map(RoleModel::permissions).orElse(List.of())));
         }).toList();
@@ -273,7 +274,7 @@ public class RoleAssignmentManager {
     /** An object's href; the domain-scoped ones under their domain's path. */
     private String href(Model model, UUID id) {
         return switch (model) {
-            case DOMAIN -> assignments.getObjectDomainName("domain", id).map(ApiPaths::domainHref).orElse(null);
+            case DOMAIN -> assignments.getObjectDomainName("domain", id).map(n -> ApiPaths.domainHref(id)).orElse(null);
             case GROUP -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "groups/" + id + "/";
             case USER -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "users/" + id + "/";
             case ROLE -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "roles/" + id + "/";
