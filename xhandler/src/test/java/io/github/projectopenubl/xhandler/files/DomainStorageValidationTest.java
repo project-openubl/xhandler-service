@@ -22,17 +22,17 @@ class DomainStorageValidationTest {
 
     @Test
     void only_s3_or_the_installations_storage() {
-        assertEquals("invalid_storage", refused("filesystem", null).kind());
+        assertEquals("storage_settings", refused("filesystem", null).field());
         assertEquals("default", manager.prepare(UUID.randomUUID(), "default", null).storageClass());
         assertEquals("default", manager.prepare(UUID.randomUUID(), null, null).storageClass());
     }
 
     @Test
     void s3_needs_an_endpoint_a_valid_bucket_and_both_keys_or_none() {
-        assertEquals("invalid_storage", refused("s3", null).kind());
-        assertEquals("invalid_storage", refused("s3", new StorageSettingsRepresentation("https://s3.example.pe", null, null, null, null)).kind());
-        assertEquals("invalid_storage", refused("s3", new StorageSettingsRepresentation("https://s3.example.pe", "Bad_Bucket", null, null, null)).kind());
-        assertEquals("invalid_storage", refused("s3", new StorageSettingsRepresentation("https://s3.example.pe", "bucket", null, "AK", null)).kind());
+        assertEquals("storage_settings", refused("s3", null).field());
+        assertEquals("storage_settings", refused("s3", new StorageSettingsRepresentation("https://s3.example.pe", null, null, null, null)).field());
+        assertEquals("storage_settings", refused("s3", new StorageSettingsRepresentation("https://s3.example.pe", "Bad_Bucket", null, null, null)).field());
+        assertEquals("storage_settings", refused("s3", new StorageSettingsRepresentation("https://s3.example.pe", "bucket", null, "AK", null)).field());
     }
 
     @Test
