@@ -92,7 +92,7 @@ const RoleListContent: React.FC = () => {
   const { data, isLoading, error } = useRolesListQuery({
     params: {
       ...toPageParams(pagination),
-      name: debouncedNombre || undefined,
+      name__icontains: debouncedNombre || undefined,
       locked: bloqueado ? bloqueado === "si" : undefined,
     },
   });

@@ -70,6 +70,8 @@ export const GLOBAL_PERMISSION_ACTIONS = {
   "xhandler.change_group": "cambiar grupos",
   "xhandler.delete_group": "eliminar grupos",
   "xhandler.manage_roles_group": "gestionar los roles de un grupo",
+  "xhandler.view_accesspolicy": "ver las políticas de acceso",
+  "xhandler.change_accesspolicy": "cambiar las políticas de acceso",
 } as const satisfies Record<string, string>;
 
 export type GlobalPermission = keyof typeof GLOBAL_PERMISSION_ACTIONS;
@@ -79,6 +81,8 @@ export type GlobalPermission = keyof typeof GLOBAL_PERMISSION_ACTIONS;
  * so only the superuser (`platform-admin`) may use them.
  */
 export const SUPERUSER_ONLY: ReadonlySet<GlobalPermission> = new Set([
+  "xhandler.view_accesspolicy",
+  "xhandler.change_accesspolicy",
   "xhandler.view_user",
   "xhandler.change_user",
   "xhandler.view_role",

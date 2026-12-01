@@ -56,6 +56,54 @@ class BaseFiltersTest {
     }
 
     @Test
+    void users_groups_and_roles_take_pulps_lookups() {
+        Api.userId("alice");
+        String users = "/xhandler/default/api/v1/users";
+        // username is exact, as pulp's UserFilter; lookups for the rest
+        as("olga").queryParam("username", "alic").get(users).then().statusCode(200).body("count", equalTo(0));
+        as("olga").queryParam("username", "alice").get(users).then().body("count", equalTo(1));
+        as("olga").queryParam("username__icontains", "ALIC").get(users).then().body("results.username", org.hamcrest.Matchers.hasItem("alice"));
+        as("olga").queryParam("username__in", "alice,nadie").get(users).then().body("count", equalTo(1));
+
+        String roles = "/xhandler/default/api/v1/roles";
+        as("olga").queryParam("name__icontains", "DOMAIN_OWNER").get(roles).then().body("results.name", org.hamcrest.Matchers.hasItem("xhandler.domain_owner"));
+        // pulp's RoleFilter: roles all of whose permissions are on domains, roles holding a permission
+        as("olga").queryParam("for_object_type", "/xhandler/default/api/v1/domains/").get(roles).then().statusCode(200)
+                .body("results.name", org.hamcrest.Matchers.hasItems("xhandler.domain_owner", "xhandler.domain_viewer"))
+                .body("results.name", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("xhandler.company_owner")));
+        as("olga").queryParam("contains_permission", "xhandler.delete_domain").get(roles).then()
+                .body("results.name", org.hamcrest.Matchers.hasItem("xhandler.domain_owner"))
+                .body("results.name", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem("xhandler.domain_viewer")));
+
+        String group = Api.randomName("lk");
+        String id = as("olga").body(Map.of("name", group)).post("/xhandler/default/api/v1/groups").then().statusCode(201).extract().path("id");
+        as("olga").queryParam("name", group.substring(0, 6)).get("/xhandler/default/api/v1/groups").then().body("count", equalTo(0));
+        as("olga").queryParam("name__icontains", group.substring(0, 6).toUpperCase()).queryParam("xh_id__in", id)
+                .get("/xhandler/default/api/v1/groups").then().body("count", equalTo(1));
+        as("olga").body(Map.of("username", "alice")).post("/xhandler/default/api/v1/groups/" + id + "/users").then().statusCode(201);
+        as("olga").queryParam("q", "username=alice").get("/xhandler/default/api/v1/groups/" + id + "/users").then().statusCode(200)
+                .body("count", equalTo(1));
+        as("olga").queryParam("q", "username=nadie").get("/xhandler/default/api/v1/groups/" + id + "/users").then().body("count", equalTo(0));
+    }
+
+    @Test
+    void tasks_take_q_href_and_pulps_deprecated_worker_filter() {
+        UUID domain = domainOf("alice");
+        String tasks = "/xhandler/" + nameOf(domain) + "/api/v1/tasks";
+        UUID company = companies.verified(domain, "fake");
+        String period = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMM"));
+        String href = as("alice").body(Map.of("register", "sales", "format", "csv", "period", period))
+                .post("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/reports").then().statusCode(202).extract().path("task");
+        Api.awaitTask("alice", href);
+        as("alice").queryParam("xh_href__in", href).get(tasks).then().body("count", equalTo(1));
+        as("alice").queryParam("q", "xh_href__in=\"" + href + "\" AND NOT state=waiting").get(tasks).then().statusCode(200);
+        as("alice").queryParam("worker", "any").get(tasks).then().statusCode(200).body("count", equalTo(0));
+        as("alice").queryParam("parent_task", href).get(tasks).then().statusCode(200);
+        // Always allowed, as pulp's filters.py
+        as("alice").queryParam("minimal", "true").queryParam("format", "json").get(tasks).then().statusCode(200);
+    }
+
+    @Test
     void companies_filter_by_ruc_razon_social_and_q() {
         UUID domain = domainOf("alice");
         String ruc = randomRuc();

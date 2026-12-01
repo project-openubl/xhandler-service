@@ -65,7 +65,7 @@ const AddUserGroupModalInner: React.FC<IAddUserGroupModalInnerProps> = ({
   const { data, isLoading, error } = useGroupsListQuery({
     params: {
       ...toPageParams(pagination),
-      name: debouncedNombre || undefined,
+      name__icontains: debouncedNombre || undefined,
     },
   });
   const groups = data?.results ?? [];

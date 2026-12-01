@@ -1,5 +1,10 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.managers.ObjectRolesManager;
+import io.github.projectopenubl.xhandler.representations.idm.NestedRoleRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.ObjectRolesRepresentation;
+import io.github.projectopenubl.xhandler.security.Permission.Model;
+import io.github.projectopenubl.xhandler.representations.idm.MyPermissionsRepresentation;
 import io.github.projectopenubl.xhandler.jobs.JobStore;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.security.Rbac;
@@ -33,6 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -51,8 +57,11 @@ public class TaskResource {
     private final JobProvider jobProvider;
     private final ModelToRepresentation modelToRepresentation;
     private final Rbac rbac;
+    private final ObjectRolesManager objectRoles;
 
-    public TaskResource(DomainAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation, Rbac rbac) {
+    public TaskResource(DomainAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation, Rbac rbac,
+            ObjectRolesManager objectRoles) {
+        this.objectRoles = objectRoles;
         this.rbac = rbac;
         this.access = access;
         this.jobs = jobs;
@@ -99,6 +108,11 @@ public class TaskResource {
             @QueryParam("shared_resources") String shared,
             @QueryParam("shared_resources__in") String sharedIn,
             @QueryParam("created_resources") String createdResource,
+            @QueryParam("xh_href__in") String hrefIn,
+            @QueryParam("parent_task") String parentTask,
+            @QueryParam("child_tasks") String childTask,
+            @Parameter(description = "Obsoleto, como en pulpcore: siempre una lista vacía.") @QueryParam("worker") String worker,
+            @QueryParam("q") String q,
             @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
@@ -106,6 +120,13 @@ public class TaskResource {
         List<UUID> ids = new ArrayList<>(uuids("xh_id__in", idIn));
         for (String prn : csv(prnIn)) {
             ids.add(taskIdOfPrn(prn));
+        }
+        for (String href : csv(hrefIn)) {
+            ids.add(taskIdOfHref("xh_href__in", href));
+        }
+        if (worker != null) {
+            // pulp's deprecated worker filter answers nothing
+            return PageRepresentation.of(List.of(), 0, PageRepresentation.limit(limit), PageRepresentation.offset(offset));
         }
         // pulp's queryset scoping: every task with view_task on the model or the domain, else those
         // with it on the object
@@ -123,7 +144,10 @@ public class TaskResource {
         bound(bounds, "unblocked_at", "unblocked_at", unblockedLt, unblockedLte, unblockedGt, unblockedGte);
         TaskFilter filter = new TaskFilter(ids, join(state, stateIn), csv(stateNe), join(name, nameIn), nameContains, csv(nameNe), loggingCid,
                 loggingCidContains, bounds, join(reserved, reservedIn), join(exclusive, exclusiveIn), join(shared, sharedIn), createdResource,
-                csv(ordering).stream().map(TaskResource::orderingColumn).toList());
+                csv(ordering).stream().map(TaskResource::orderingColumn).toList(),
+                parentTask == null ? null : taskIdOfHref("parent_task", parentTask),
+                childTask == null ? null : taskIdOfHref("child_tasks", childTask),
+                q == null || q.isBlank() ? null : io.github.projectopenubl.xhandler.resources.BaseFilters.of(null, null, null, q, null));
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         List<JobModel> page = jobProvider.searchTasks(filter, from, size);
@@ -188,7 +212,11 @@ public class TaskResource {
         return Response.noContent().build();
     }
 
-    /** pulpcore's task purge: a task deletes the domain's finished tasks older than {@code finished_before}. */
+    /**
+     * pulpcore's task purge: a task deletes the domain's finished tasks older than {@code
+     * finished_before} that the caller may delete ({@code delete_task}: global, in the domain or on
+     * the task itself).
+     */
     @APIResponse(responseCode = "202", description = "Purga despachada.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = AsyncOperationResponse.class)))
     @Operation(operationId = "purgeTasks")
@@ -206,8 +234,15 @@ public class TaskResource {
                 throw ApiException.field("states", "Solo se purgan tareas terminadas: " + String.join(", ", FINAL_STATES) + ".");
             }
         }
-        JobModel task = jobs.dispatch(scope, TaskPurge.NAME, 4, Map.of("finished_before", before.toString(), "states", states), List.of(),
-                List.of(), null);
+        // As pulp's purge, the task deletes only what its dispatcher may delete (delete_task)
+        Map<String, Object> args = new java.util.HashMap<>();
+        args.put("finished_before", before.toString());
+        args.put("states", states);
+        if (scope.actor().userId() != null) {
+            args.put("user_id", scope.actor().userId().toString());
+        }
+        args.put("superuser", rbac.isSuperuser());
+        JobModel task = jobs.dispatch(scope, TaskPurge.NAME, 4, args, List.of(), List.of(), null);
         return accepted(domain, task);
     }
 
@@ -225,6 +260,57 @@ public class TaskResource {
                 jobProvider.getChildTasks(List.of(task.getId())).getOrDefault(task.getId(), List.of()));
     }
 
+    // pulpcore's RolesMixin: who holds which role on this object
+
+    @Operation(operationId = "taskListRoles")
+    @GET
+    @Path("/{taskId}/list_roles")
+    @Transactional
+    public ObjectRolesRepresentation listObjectRoles(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId) {
+        access.enter(domain);
+        task(taskId);
+        return objectRoles.list(Model.TASK, taskId);
+    }
+
+    @APIResponse(responseCode = "201", description = "Rol asignado sobre el objeto (el cuerpo recibido).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = NestedRoleRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido, rol sin permisos sobre este tipo, o ya asignado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "taskAddRole")
+    @POST
+    @Path("/{taskId}/add_role")
+    @Transactional
+    public Response addObjectRole(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId, NestedRoleRepresentation request) {
+        access.enter(domain);
+        task(taskId);
+        return Response.status(201).entity(objectRoles.add(Model.TASK, taskId, request)).build();
+    }
+
+    @APIResponse(responseCode = "201", description = "Rol quitado del objeto (el cuerpo recibido).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = NestedRoleRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido, o no asignado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "taskRemoveRole")
+    @POST
+    @Path("/{taskId}/remove_role")
+    @Transactional
+    public Response removeObjectRole(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId, NestedRoleRepresentation request) {
+        access.enter(domain);
+        task(taskId);
+        return Response.status(201).entity(objectRoles.remove(Model.TASK, taskId, request)).build();
+    }
+
+    /** pulp's {@code my_permissions}: the caller's object-level permissions on the task. */
+    @Operation(operationId = "getMyTaskPermissions")
+    @GET
+    @Path("/{taskId}/my_permissions")
+    @Transactional
+    public MyPermissionsRepresentation myPermissions(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId) {
+        access.enter(domain);
+        task(taskId);
+        return new MyPermissionsRepresentation(List.copyOf(rbac.objectPermissions(Model.TASK, taskId)));
+    }
+
     private JobModel task(UUID id) {
         return jobProvider.getJob(id).orElseThrow(ApiException::notFound);
     }
@@ -238,6 +324,15 @@ public class TaskResource {
             default -> field;
         };
         return (desc ? "-" : "") + column;
+    }
+
+    /** A task's href (or PRN): the id is its last path segment. */
+    private static UUID taskIdOfHref(String field, String href) {
+        if (href.startsWith("prn:")) {
+            return taskIdOfPrn(href);
+        }
+        String path = href.endsWith("/") ? href.substring(0, href.length() - 1) : href;
+        return uuid(field, path.substring(path.lastIndexOf('/') + 1));
     }
 
     private static UUID taskIdOfPrn(String prn) {

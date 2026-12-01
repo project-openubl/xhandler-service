@@ -9,6 +9,77 @@
           }
         }
       },
+      "AccessPolicy" : {
+        "type" : "object",
+        "required" : [ "xh_href", "prn", "xh_created", "viewset_name", "statements", "creation_hooks", "customized" ],
+        "properties" : {
+          "xh_href" : {
+            "type" : "string"
+          },
+          "prn" : {
+            "type" : "string"
+          },
+          "xh_created" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "xh_last_updated" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "viewset_name" : {
+            "type" : "string",
+            "description" : "El viewset (endpoint) que esta política autoriza."
+          },
+          "statements" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            },
+            "description" : "Sentencias allow/deny evaluadas en cada pedido (drf-access-policy)."
+          },
+          "creation_hooks" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            },
+            "description" : "Roles que se asignan al crear un objeto de este viewset."
+          },
+          "queryset_scoping" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "Cómo se limitan las listas a lo que el usuario puede ver; vacío lo apaga."
+          },
+          "customized" : {
+            "type" : "boolean",
+            "description" : "Si un administrador la cambió respecto de su valor por defecto."
+          }
+        }
+      },
+      "AccessPolicyUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "statements" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            }
+          },
+          "creation_hooks" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            }
+          },
+          "queryset_scoping" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          }
+        }
+      },
       "AdapterTokenView" : {
         "type" : "object",
         "properties" : {
@@ -269,8 +340,7 @@
             "description" : "Nombre del dominio en las rutas de la API: letras, números, guiones y guiones bajos; hasta 50 caracteres; no puede ser `api` ni `content`."
           },
           "description" : {
-            "type" : "string",
-            "maxLength" : 200
+            "type" : "string"
           },
           "xh_labels" : {
             "type" : "object",
@@ -1193,6 +1263,27 @@
           }
         }
       },
+      "NestedRole" : {
+        "type" : "object",
+        "required" : [ "role" ],
+        "properties" : {
+          "role" : {
+            "type" : "string"
+          },
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "NotificationSettings" : {
         "type" : "object",
         "properties" : {
@@ -1246,6 +1337,39 @@
         "additionalProperties" : true,
         "description" : "Objeto JSON libre"
       },
+      "ObjectRole" : {
+        "type" : "object",
+        "required" : [ "role", "users", "groups" ],
+        "properties" : {
+          "role" : {
+            "type" : "string"
+          },
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "groups" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ObjectRoles" : {
+        "type" : "object",
+        "required" : [ "roles" ],
+        "properties" : {
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ObjectRole"
+            }
+          }
+        }
+      },
       "OrphansCleanup" : {
         "type" : "object",
         "properties" : {
@@ -1273,8 +1397,7 @@
             "pattern" : "^[-a-zA-Z0-9_]+$"
           },
           "description" : {
-            "type" : "string",
-            "maxLength" : 200
+            "type" : "string"
           },
           "xh_labels" : {
             "type" : "object",
@@ -2397,8 +2520,7 @@
             "pattern" : "^[-a-zA-Z0-9_]+$"
           },
           "description" : {
-            "type" : "string",
-            "maxLength" : 200
+            "type" : "string"
           },
           "xh_labels" : {
             "type" : "object",
@@ -2589,6 +2711,33 @@
               "type" : "string"
             }
           } ]
+        }
+      },
+      "PageAccessPolicy" : {
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
+        "type" : "object",
+        "required" : [ "count", "results" ],
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AccessPolicy"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          }
         }
       },
       "PageCompanyView" : {
@@ -3408,6 +3557,444 @@
         "tags" : [ "Status Resource" ]
       }
     },
+    "/xhandler/{domain}/api/v1/access_policies" : {
+      "get" : {
+        "summary" : "Las políticas de acceso (solo superusuario)",
+        "operationId" : "listAccessPolicies",
+        "parameters" : [ {
+          "name" : "customized",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__iregex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__istartswith",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__regex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__startswith",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageAccessPolicy"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/access_policies/{policyId}" : {
+      "put" : {
+        "summary" : "Reemplaza una política de acceso (solo superusuario)",
+        "operationId" : "updateAccessPolicy",
+        "parameters" : [ {
+          "name" : "policyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccessPolicyUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "La política, personalizada.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccessPolicy"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Sentencias, funciones de creación o alcance no válidos.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "patch" : {
+        "summary" : "Cambia partes de una política de acceso (solo superusuario)",
+        "operationId" : "partialUpdateAccessPolicy",
+        "parameters" : [ {
+          "name" : "policyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccessPolicyUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "La política, personalizada.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccessPolicy"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Sentencias, funciones de creación o alcance no válidos.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Una política de acceso (solo superusuario)",
+        "operationId" : "getAccessPolicy",
+        "parameters" : [ {
+          "name" : "policyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccessPolicy"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/access_policies/{policyId}/reset" : {
+      "post" : {
+        "summary" : "Devuelve una política a su valor por defecto (solo superusuario)",
+        "operationId" : "resetAccessPolicy",
+        "parameters" : [ {
+          "name" : "policyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccessPolicy"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/xhandler/{domain}/api/v1/companies" : {
       "get" : {
         "operationId" : "listCompanies",
@@ -3476,6 +4063,12 @@
           }
         }, {
           "name" : "sunat_env",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -8894,6 +9487,59 @@
         } ]
       }
     },
+    "/xhandler/{domain}/api/v1/domains/my_permissions" : {
+      "get" : {
+        "operationId" : "getRequestDomainPermissions",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyPermissions"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Request Domain Permissions",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/xhandler/{domain}/api/v1/domains/{pk}" : {
       "put" : {
         "operationId" : "updateDomain",
@@ -9199,6 +9845,148 @@
         } ]
       }
     },
+    "/xhandler/{domain}/api/v1/domains/{pk}/add_role" : {
+      "post" : {
+        "operationId" : "domainAddRole",
+        "parameters" : [ {
+          "name" : "pk",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NestedRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol asignado sobre el objeto (el cuerpo recibido).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NestedRole"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Rol, usuario o grupo desconocido, rol sin permisos sobre este tipo, o ya asignado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Add Object Role",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/domains/{pk}/list_roles" : {
+      "get" : {
+        "operationId" : "domainListRoles",
+        "parameters" : [ {
+          "name" : "pk",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectRoles"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List Object Roles",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/xhandler/{domain}/api/v1/domains/{pk}/my_permissions" : {
       "get" : {
         "operationId" : "getMyDomainPermissions",
@@ -9254,6 +10042,87 @@
           }
         },
         "summary" : "My Permissions",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/domains/{pk}/remove_role" : {
+      "post" : {
+        "operationId" : "domainRemoveRole",
+        "parameters" : [ {
+          "name" : "pk",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NestedRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol quitado del objeto (el cuerpo recibido).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NestedRole"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Rol, usuario o grupo desconocido, o no asignado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Remove Object Role",
         "tags" : [ "Domain Resource" ],
         "security" : [ {
           "bearer" : [ ]
@@ -10594,6 +11463,30 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -10907,8 +11800,31 @@
             "format" : "int32"
           }
         }, {
-          "description" : "Parte del nombre (sin distinguir mayúsculas).",
           "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -11023,8 +11939,8 @@
               }
             }
           },
-          "409" : {
-            "description" : "Ya existe un grupo con ese nombre (name_taken).",
+          "400" : {
+            "description" : "Nombre inválido o ya usado por otro grupo (error en el campo name).",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11032,9 +11948,6 @@
                 }
               }
             }
-          },
-          "400" : {
-            "description" : "Bad Request"
           },
           "401" : {
             "description" : "Sin token o con un token inválido (sin cuerpo)."
@@ -11116,8 +12029,87 @@
               }
             }
           },
-          "409" : {
-            "description" : "Ya existe un grupo con ese nombre (name_taken).",
+          "400" : {
+            "description" : "Nombre inválido o ya usado por otro grupo (error en el campo name).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "put" : {
+        "summary" : "Reemplaza un grupo (permiso xhandler.change_group)",
+        "operationId" : "replaceGroup",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GroupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "Grupo reemplazado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GroupView"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Nombre inválido o ya usado por otro grupo (error en el campo name).",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -11261,6 +12253,290 @@
             }
           }
         },
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/groups/{groupId}/add_role" : {
+      "post" : {
+        "operationId" : "groupAddRole",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NestedRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol asignado sobre el objeto (el cuerpo recibido).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NestedRole"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Rol, usuario o grupo desconocido, rol sin permisos sobre este tipo, o ya asignado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Add Object Role",
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/groups/{groupId}/list_roles" : {
+      "get" : {
+        "operationId" : "groupListRoles",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectRoles"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List Object Roles",
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/groups/{groupId}/my_permissions" : {
+      "get" : {
+        "operationId" : "getMyGroupPermissions",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyPermissions"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "My Permissions",
+        "tags" : [ "Group Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/groups/{groupId}/remove_role" : {
+      "post" : {
+        "operationId" : "groupRemoveRole",
+        "parameters" : [ {
+          "name" : "groupId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NestedRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol quitado del objeto (el cuerpo recibido).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NestedRole"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Rol, usuario o grupo desconocido, o no asignado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Remove Object Role",
         "tags" : [ "Group Resource" ],
         "security" : [ {
           "bearer" : [ ]
@@ -11628,6 +12904,48 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "domain",
@@ -13259,9 +14577,50 @@
     },
     "/xhandler/{domain}/api/v1/roles" : {
       "get" : {
-        "summary" : "Lista los roles (permiso xhandler.view_role)",
+        "summary" : "Lista los roles (solo superusuario)",
         "operationId" : "listRoles",
         "parameters" : [ {
+          "description" : "Roles con alguno de estos permisos (se repite).",
+          "name" : "contains_permission",
+          "in" : "query",
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }, {
+          "name" : "description",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "description__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "description__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "description__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Roles cuyos permisos son todos sobre ese tipo de objeto (href de su lista o de un objeto, o el tipo).",
+          "name" : "for_object_type",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "limit",
           "in" : "query",
           "schema" : {
@@ -13275,8 +14634,55 @@
             "type" : "boolean"
           }
         }, {
-          "description" : "Parte del nombre (sin distinguir mayúsculas).",
           "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__iregex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__istartswith",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__regex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__startswith",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -13368,7 +14774,7 @@
         } ]
       },
       "post" : {
-        "summary" : "Crea un rol (permiso xhandler.add_role)",
+        "summary" : "Crea un rol (solo superusuario)",
         "operationId" : "createRole",
         "requestBody" : {
           "content" : {
@@ -13391,18 +14797,8 @@
               }
             }
           },
-          "409" : {
-            "description" : "Ya existe un rol con ese nombre (name_taken).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "400" : {
-            "description" : "Permiso desconocido (unknown_permission) o nombre inválido.",
+            "description" : "Permiso desconocido, nombre inválido o ya usado por otro rol (errores por campo).",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -13452,7 +14848,7 @@
     },
     "/xhandler/{domain}/api/v1/roles/{roleId}" : {
       "patch" : {
-        "summary" : "Cambia un rol no bloqueado (permiso xhandler.change_role)",
+        "summary" : "Cambia un rol no bloqueado (solo superusuario)",
         "operationId" : "updateRole",
         "parameters" : [ {
           "name" : "roleId",
@@ -13492,17 +14888,7 @@
             }
           },
           "403" : {
-            "description" : "Sin permiso, o el rol está bloqueado (role_locked).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "Ya existe un rol con ese nombre (name_taken).",
+            "description" : "No es superusuario, o el rol está bloqueado.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -13512,7 +14898,7 @@
             }
           },
           "400" : {
-            "description" : "Permiso desconocido (unknown_permission) o nombre inválido.",
+            "description" : "Permiso desconocido, nombre inválido o ya usado por otro rol (errores por campo).",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -13551,7 +14937,7 @@
         } ]
       },
       "get" : {
-        "summary" : "Un rol (permiso xhandler.view_role)",
+        "summary" : "Un rol (solo superusuario)",
         "operationId" : "getRole",
         "parameters" : [ {
           "name" : "roleId",
@@ -13610,7 +14996,7 @@
         } ]
       },
       "delete" : {
-        "summary" : "Elimina un rol no bloqueado (permiso xhandler.delete_role)",
+        "summary" : "Elimina un rol no bloqueado (solo superusuario)",
         "operationId" : "deleteRole",
         "parameters" : [ {
           "name" : "roleId",
@@ -13633,7 +15019,7 @@
             "description" : "Rol eliminado, con sus asignaciones."
           },
           "403" : {
-            "description" : "Sin permiso, o el rol está bloqueado (role_locked).",
+            "description" : "No es superusuario, o el rol está bloqueado.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -14641,6 +16027,12 @@
             "type" : "string"
           }
         }, {
+          "name" : "child_tasks",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "created_resources",
           "in" : "query",
           "schema" : {
@@ -14739,7 +16131,19 @@
             "type" : "string"
           }
         }, {
+          "name" : "parent_task",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -14835,6 +16239,13 @@
             "type" : "string"
           }
         }, {
+          "description" : "Obsoleto, como en pulpcore: siempre una lista vacía.",
+          "name" : "worker",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "xh_created__gt",
           "in" : "query",
           "schema" : {
@@ -14854,6 +16265,12 @@
           }
         }, {
           "name" : "xh_created__lte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -15165,13 +16582,346 @@
         } ]
       }
     },
+    "/xhandler/{domain}/api/v1/tasks/{taskId}/add_role" : {
+      "post" : {
+        "operationId" : "taskAddRole",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NestedRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol asignado sobre el objeto (el cuerpo recibido).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NestedRole"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Rol, usuario o grupo desconocido, rol sin permisos sobre este tipo, o ya asignado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Add Object Role",
+        "tags" : [ "Task Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/tasks/{taskId}/list_roles" : {
+      "get" : {
+        "operationId" : "taskListRoles",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ObjectRoles"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List Object Roles",
+        "tags" : [ "Task Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/tasks/{taskId}/my_permissions" : {
+      "get" : {
+        "operationId" : "getMyTaskPermissions",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyPermissions"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "My Permissions",
+        "tags" : [ "Task Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/tasks/{taskId}/remove_role" : {
+      "post" : {
+        "operationId" : "taskRemoveRole",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NestedRole"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Rol quitado del objeto (el cuerpo recibido).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NestedRole"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Rol, usuario o grupo desconocido, o no asignado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Remove Object Role",
+        "tags" : [ "Task Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
     "/xhandler/{domain}/api/v1/users" : {
       "get" : {
-        "summary" : "Lista los usuarios (permiso xhandler.view_user)",
+        "summary" : "Lista los usuarios (solo superusuario)",
         "operationId" : "listUsers",
         "parameters" : [ {
-          "description" : "Correo exacto.",
           "name" : "email",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "email__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "email__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "email__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "email__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "first_name__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -15181,6 +16931,36 @@
           "in" : "query",
           "schema" : {
             "type" : "boolean"
+          }
+        }, {
+          "name" : "last_name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "last_name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "last_name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "last_name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "last_name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "name" : "limit",
@@ -15215,8 +16995,31 @@
             "type" : "string"
           }
         }, {
-          "description" : "Parte del nombre de usuario (sin distinguir mayúsculas).",
           "name" : "username",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "username__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -15285,7 +17088,7 @@
     },
     "/xhandler/{domain}/api/v1/users/{userId}" : {
       "patch" : {
-        "summary" : "Activa o desactiva un usuario (permiso xhandler.change_user)",
+        "summary" : "Activa o desactiva un usuario (solo superusuario)",
         "operationId" : "updateUser",
         "parameters" : [ {
           "name" : "userId",
@@ -15364,7 +17167,7 @@
         } ]
       },
       "get" : {
-        "summary" : "Un usuario con sus grupos (permiso xhandler.view_user)",
+        "summary" : "Un usuario con sus grupos (solo superusuario)",
         "operationId" : "getUser",
         "parameters" : [ {
           "name" : "userId",

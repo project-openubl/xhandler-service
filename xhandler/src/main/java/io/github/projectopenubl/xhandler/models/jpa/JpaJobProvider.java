@@ -212,11 +212,53 @@ public class JpaJobProvider implements JobProvider {
             clauses.add("reserved_resources && CAST(:shared AS text[])");
             params.put("shared", f.sharedAny().stream().map(r -> "shared:" + r).toArray(String[]::new));
         }
+        if (f.parentTask() != null) {
+            clauses.add("parent_task_id = :parentTask");
+            params.put("parentTask", f.parentTask());
+        }
+        if (f.childTask() != null) {
+            clauses.add("id IN (SELECT c.parent_task_id FROM xhandler.job c WHERE c.id = :childTask)");
+            params.put("childTask", f.childTask());
+        }
+        if (f.q() != null) {
+            // pulp's q expressions over the task filters; their parameters are named qN
+            io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params qParams = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+            String expression = f.q().where(qParams, (k, v) -> taskTerm(k, v, qParams));
+            // Longest names first, so :p1 doesn't rewrite part of :p10
+            List<String> names = qParams.values().keySet().stream().sorted((a, b) -> b.length() - a.length()).toList();
+            for (String name : names) {
+                expression = expression.replace(":" + name, ":q" + name);
+                params.put("q" + name, qParams.values().get(name));
+            }
+            clauses.add("(" + expression + ")");
+        }
         if (f.createdResource() != null) {
             clauses.add("created_resources @> CAST(:created AS jsonb)");
             params.put("created", "[{\"href\": " + tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(f.createdResource()) + "}]");
         }
         return String.join(" AND ", clauses);
+    }
+
+    /** pulp's TaskFilter terms inside a {@code q} expression. */
+    private static String taskTerm(String key, String value, io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params p) {
+        return switch (key) {
+            case "state" -> "state = " + p.add(value);
+            case "state__in" -> "state IN (" + p.addAll(io.github.projectopenubl.xhandler.models.jpa.filters.Filters.csv(value)) + ")";
+            case "state__ne" -> "state <> " + p.add(value);
+            case "name" -> "name = " + p.add(value);
+            case "name__contains" -> "strpos(name, " + p.add(value) + ") > 0";
+            case "name__in" -> "name IN (" + p.addAll(io.github.projectopenubl.xhandler.models.jpa.filters.Filters.csv(value)) + ")";
+            case "name__ne" -> "name <> " + p.add(value);
+            case "logging_cid" -> "correlation_id = " + p.add(value);
+            case "logging_cid__contains" -> "strpos(correlation_id, " + p.add(value) + ") > 0";
+            case "xh_id__in" -> io.github.projectopenubl.xhandler.models.jpa.filters.Filters.inIds("id",
+                    io.github.projectopenubl.xhandler.models.jpa.filters.Filters.uuids(value, key), p);
+            case "prn__in" -> io.github.projectopenubl.xhandler.models.jpa.filters.Filters.inIds("id",
+                    io.github.projectopenubl.xhandler.models.jpa.filters.Filters.prns(value, "xhandler.task", key), p);
+            case "xh_href__in" -> io.github.projectopenubl.xhandler.models.jpa.filters.Filters.inIds("id",
+                    io.github.projectopenubl.xhandler.models.jpa.filters.Filters.hrefs(value, "xhandler.task", key), p);
+            default -> throw io.github.projectopenubl.xhandler.resources.exceptions.ApiException.field("q", "El filtro '" + key + "' no existe.");
+        };
     }
 
     @Override
@@ -237,12 +279,16 @@ public class JpaJobProvider implements JobProvider {
     }
 
     @Override
-    public int purgeTasks(java.time.Instant before, List<String> states) {
-        return repository.getEntityManager()
+    public int purgeTasks(java.time.Instant before, List<String> states, List<UUID> ids) {
+        var query = repository.getEntityManager()
                 .createNativeQuery("DELETE FROM xhandler.job WHERE finished_at < :before AND state = ANY (CAST(:states AS text[]))"
+                        + (ids == null ? "" : " AND id = ANY (CAST(:ids AS uuid[]))")
                         + " AND NOT EXISTS (SELECT 1 FROM xhandler.job c WHERE c.parent_task_id = job.id AND c.state IN ('waiting', 'running', 'canceling'))")
                 .setParameter("before", before)
-                .setParameter("states", states.toArray(String[]::new))
-                .executeUpdate();
+                .setParameter("states", states.toArray(String[]::new));
+        if (ids != null) {
+            query.setParameter("ids", ids.toArray(UUID[]::new));
+        }
+        return query.executeUpdate();
     }
 }

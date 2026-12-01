@@ -35,8 +35,11 @@ public class AccessPolicyFilter {
     private final Rbac rbac;
     private final CurrentActor currentActor;
     private final DomainAccess access;
+    private final PolicyPrincipals principals;
 
-    public AccessPolicyFilter(AccessPolicyStore store, Rbac rbac, CurrentActor currentActor, DomainAccess access) {
+    public AccessPolicyFilter(AccessPolicyStore store, Rbac rbac, CurrentActor currentActor, DomainAccess access,
+            PolicyPrincipals principals) {
+        this.principals = principals;
         this.store = store;
         this.rbac = rbac;
         this.currentActor = currentActor;
@@ -121,7 +124,8 @@ public class AccessPolicyFilter {
     private boolean allowed(AccessPolicy policy, String action, Request request) {
         boolean allow = false;
         for (AccessPolicy.Statement statement : policy.statements()) {
-            if (!(statement.action().contains("*") || statement.action().contains(action)) || !principal(statement.principal())) {
+            if (!(statement.action().contains("*") || statement.action().contains(action))
+                    || statement.principal().stream().noneMatch(this::principal)) {
                 continue;
             }
             if (!statement.condition().stream().allMatch(c -> condition(c, request))) {
@@ -135,12 +139,25 @@ public class AccessPolicyFilter {
         return allow;
     }
 
+    /** drf-access-policy's principals. */
     private boolean principal(String principal) {
         return switch (principal) {
             case "*" -> true;
             case "authenticated" -> currentActor.isAuthenticated();
+            case "anonymous" -> !currentActor.isAuthenticated();
             case "admin" -> currentActor.isAuthenticated() && rbac.isSuperuser();
-            default -> false;
+            default -> {
+                if (!currentActor.isAuthenticated()) {
+                    yield false;
+                }
+                if (principal.startsWith("group:")) {
+                    yield principals.inGroup(principal.substring("group:".length()));
+                }
+                if (principal.startsWith("id:")) {
+                    yield principals.is(principal.substring("id:".length()));
+                }
+                yield false;
+            }
         };
     }
 

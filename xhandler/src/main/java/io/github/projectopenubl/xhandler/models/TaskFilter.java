@@ -23,7 +23,10 @@ public record TaskFilter(
         List<String> exclusiveAny,
         List<String> sharedAny,
         String createdResource,
-        List<String> ordering) {
+        List<String> ordering,
+        UUID parentTask,
+        UUID childTask,
+        io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery q) {
 
     /** {@code column} is one of created_at, started_at, finished_at, unblocked_at; {@code op} one of {@code < <= > >=}. */
     public record Bound(String column, String op, Instant value) {}

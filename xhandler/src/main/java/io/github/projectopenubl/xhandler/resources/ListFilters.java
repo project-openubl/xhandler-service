@@ -23,7 +23,8 @@ import org.jboss.resteasy.reactive.server.ServerRequestFilter;
  */
 public class ListFilters {
 
-    private static final Set<String> ALWAYS = Set.of("fields", "exclude_fields", "limit", "offset");
+    // pulp's filters.py: always allowed, whether the list declares them or not
+    private static final Set<String> ALWAYS = Set.of("fields", "exclude_fields", "limit", "offset", "minimal", "page_size", "ordering", "format");
 
     private final Map<Method, Set<String>> declared = new ConcurrentHashMap<>();
 

@@ -171,15 +171,18 @@ public class ExporterResource {
     @Path("/{exporterId}/exports")
     @Transactional
     public PageRepresentation<ExportRepresentation> exports(@PathParam("domain") String domain, @PathParam("exporterId") UUID exporterId,
+            @QueryParam("xh_id__in") String ids, @QueryParam("prn__in") String prns, @QueryParam("xh_href__in") String hrefs,
+            @QueryParam("q") String q,
             @QueryParam("ordering") String ordering, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domain);
         access.enter(domainId);
         exporter(exporterId);
+        io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query = BaseFilters.of(ids, prns, hrefs, q, ordering);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        List<ExportRepresentation> items = exporters.listExports(exporterId, ordering, size, from).stream()
+        List<ExportRepresentation> items = exporters.listExports(exporterId, query, size, from).stream()
                 .map(e -> view(domain, domainId, e)).toList();
-        return PageRepresentation.of(items, exporters.countExports(exporterId), size, from);
+        return PageRepresentation.of(items, exporters.countExports(exporterId, query), size, from);
     }
 
     @APIResponse(responseCode = "202", description = "Exportación solicitada; la genera una tarea (sus created_resources nombran la exportación).",

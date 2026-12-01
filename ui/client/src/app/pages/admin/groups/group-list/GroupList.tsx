@@ -80,7 +80,7 @@ const GroupListContent: React.FC = () => {
   const { data, isLoading, error } = useGroupsListQuery({
     params: {
       ...toPageParams(pagination),
-      name: debouncedNombre || undefined,
+      name__icontains: debouncedNombre || undefined,
     },
   });
   const groups = data?.results ?? [];

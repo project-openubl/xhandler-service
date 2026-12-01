@@ -33,6 +33,8 @@ import tools.jackson.databind.json.JsonMapper;
 @ApplicationScoped
 public class DomainStorageManager {
 
+    private static final org.jboss.logging.Logger LOG = org.jboss.logging.Logger.getLogger(DomainStorageManager.class);
+
     private static final JsonMapper JSON = JsonMapper.builderWithJackson2Defaults().build();
 
     /** A validated storage: its class, its settings (with defaults) and its secrets in clear (memory only). */
@@ -138,7 +140,10 @@ public class DomainStorageManager {
         } catch (ApiException e) {
             throw e;
         } catch (RuntimeException e) {
-            throw ApiException.field("storage_settings", "La configuración del almacenamiento tiene valores incorrectos: " + e.getMessage());
+            // The SDK's message can name hosts and internals: logged, not returned (AGENTS.md)
+            LOG.infof("domain %s storage refused: %s", domainId, e.getMessage());
+            throw ApiException.field("storage_settings",
+                    "La configuración del almacenamiento tiene valores incorrectos, o el almacenamiento no respondió.");
         }
     }
 
@@ -164,12 +169,30 @@ public class DomainStorageManager {
     /** The domain's storage with its secrets, or empty for the installation's (read for any domain). */
     public Optional<Spec> current(UUID domainId) {
         DomainStorageProvider.Routing routing = storage.getRouting(domainId);
-        return routing.storage().map(s -> new Spec(s.storageClass(), s.settings(), stores.secrets(domainId, s)));
+        return routing.storage().map(s -> new Spec(s.storageClass(), withoutMarker(s.settings()), stores.secrets(domainId, s)));
+    }
+
+    /**
+     * The names of the write-only fields that hold a value, kept beside the settings when they're
+     * saved, so showing {@code hidden_fields} never decrypts the secrets.
+     */
+    static final String SECRETS_SET = "_secrets_set";
+
+    private static Map<String, Object> withoutMarker(Map<String, Object> settings) {
+        if (!settings.containsKey(SECRETS_SET)) {
+            return settings;
+        }
+        Map<String, Object> copy = new LinkedHashMap<>(settings);
+        copy.remove(SECRETS_SET);
+        return copy;
     }
 
     /** Sets the open domain's storage (pulp's update: the settings, not the files). Joins the caller's transaction. */
     public void apply(UUID domainId, Spec spec) {
-        storage.put(domainId, new DomainStorageProvider.Stored(spec.storageClass(), spec.settings(), seal(domainId, spec.secrets())));
+        Map<String, Object> settings = new LinkedHashMap<>(withoutMarker(spec.settings()));
+        settings.put(SECRETS_SET, spec.secrets().entrySet().stream().filter(e -> e.getValue() != null && !e.getValue().isEmpty())
+                .map(Map.Entry::getKey).sorted().toList());
+        storage.put(domainId, new DomainStorageProvider.Stored(spec.storageClass(), settings, seal(domainId, spec.secrets())));
         stores.invalidate(domainId);
     }
 
@@ -220,13 +243,16 @@ public class DomainStorageManager {
             return new View(installation.storageClass(), shown, routing.redirectToObjectStorage());
         }
         DomainStorageProvider.Stored stored = routing.storage().get();
-        Map<String, String> secrets = stores.secrets(domainId, stored);
+        // Which secrets are set, from the marker saved beside them; older rows decrypt once
+        java.util.Set<String> present = stored.settings().get(SECRETS_SET) instanceof List<?> names
+                ? names.stream().map(String::valueOf).collect(java.util.stream.Collectors.toSet())
+                : stores.secrets(domainId, stored).entrySet().stream().filter(e -> e.getValue() != null && !e.getValue().isEmpty())
+                        .map(Map.Entry::getKey).collect(java.util.stream.Collectors.toSet());
         Map<String, Object> shown = new LinkedHashMap<>();
         Map<String, Boolean> set = new LinkedHashMap<>();
         for (StorageBackends.Field field : StorageBackends.fields(stored.storageClass())) {
             if (field.writeOnly()) {
-                String value = secrets.get(field.name());
-                set.put(field.name(), value != null && !value.isEmpty());
+                set.put(field.name(), present.contains(field.name()));
             } else {
                 shown.put(field.name(), stored.settings().containsKey(field.name()) ? stored.settings().get(field.name()) : field.defaultValue());
             }

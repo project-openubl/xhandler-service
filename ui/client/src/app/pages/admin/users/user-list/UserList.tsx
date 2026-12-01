@@ -79,7 +79,7 @@ const UserListContent: React.FC = () => {
   const { data, isLoading, error } = useUsersListQuery({
     params: {
       ...toPageParams(pagination),
-      username: debouncedUsuario || undefined,
+      username__icontains: debouncedUsuario || undefined,
       email: debouncedCorreo || undefined,
     },
   });

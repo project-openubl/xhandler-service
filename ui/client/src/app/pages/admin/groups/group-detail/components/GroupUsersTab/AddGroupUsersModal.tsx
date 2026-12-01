@@ -65,7 +65,7 @@ const AddGroupUsersModalInner: React.FC<IAddGroupUsersModalInnerProps> = ({
   const { data, isLoading, error } = useUsersListQuery({
     params: {
       ...toPageParams(pagination),
-      username: debouncedUsuario || undefined,
+      username__icontains: debouncedUsuario || undefined,
       email: debouncedCorreo || undefined,
       is_active: true,
     },

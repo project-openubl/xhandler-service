@@ -1,0 +1,1 @@
+export { DomainAccessCard } from "./DomainAccessCard";

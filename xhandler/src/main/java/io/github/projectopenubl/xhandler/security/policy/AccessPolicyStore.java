@@ -68,6 +68,21 @@ public class AccessPolicyStore {
         loadedAt = Instant.now();
     }
 
+    /** Drops the cached policies, so the next check reads the table (after an administrator changed one). */
+    public void invalidate() {
+        loadedAt = Instant.EPOCH;
+    }
+
+    /** JSON text of a policy part, as stored. */
+    public static String toJson(Object value) {
+        return write(value);
+    }
+
+    /** A stored policy part read back as {@code type}. */
+    public static <T> T fromJson(String json, TypeReference<T> type) {
+        return read(json, type);
+    }
+
     private static String write(Object value) {
         try {
             return value == null ? null : JSON.writeValueAsString(value);

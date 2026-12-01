@@ -51,10 +51,8 @@ const nameField = string()
 /** The domain's create and edit form, as pulp-ui-2's DomainModal; settings are checked per backend on submit. */
 export const domainFormSchema = object({
   name: nameField,
-  description: string()
-    .trim()
-    .max(200, "Como máximo 200 caracteres")
-    .default(""),
+  // Unbounded, as pulpcore's (a TextField)
+  description: string().trim().default(""),
   xh_labels: mixed<Record<string, string>>().default(() => ({})),
   storage_class: string<StorageClass>()
     .oneOf(STORAGE_CLASSES, "Elige un almacenamiento")

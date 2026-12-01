@@ -107,17 +107,25 @@ public class JpaGroupProvider implements GroupProvider {
     }
 
     @Override
-    public List<UserModel> getGroupUsers(UUID groupId, int offset, int limit) {
-        return JpaUserProvider.all(em.createNativeQuery("SELECT " + JpaUserProvider.COLUMNS
-                        + " FROM xhandler.app_user u JOIN xhandler.group_user gu ON gu.user_id = u.id WHERE gu.group_id = :g"
-                        + " ORDER BY u.username LIMIT :limit OFFSET :offset")
-                .setParameter("g", groupId).setParameter("limit", limit).setParameter("offset", offset).getResultList());
+    public List<UserModel> getGroupUsers(UUID groupId, ListQuery query, int offset, int limit) {
+        Sql.Params params = new Sql.Params();
+        String extra = query.where(params, (k, v) -> JpaUserProvider.userTerm(k, v, params));
+        var q = em.createNativeQuery("SELECT " + JpaUserProvider.COLUMNS
+                        + " FROM xhandler.app_user u JOIN xhandler.group_user gu ON gu.user_id = u.id WHERE gu.group_id = :g AND (" + extra + ")"
+                        + " ORDER BY " + query.orderBy(JpaUserProvider.USER_ORDERING, "username", "u.id") + " LIMIT :limit OFFSET :offset")
+                .setParameter("g", groupId).setParameter("limit", limit).setParameter("offset", offset);
+        params.values().forEach(q::setParameter);
+        return JpaUserProvider.all(q.getResultList());
     }
 
     @Override
-    public long countGroupUsers(UUID groupId) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.group_user WHERE group_id = :g")
-                .setParameter("g", groupId).getSingleResult()).longValue();
+    public long countGroupUsers(UUID groupId, ListQuery query) {
+        Sql.Params params = new Sql.Params();
+        String extra = query.where(params, (k, v) -> JpaUserProvider.userTerm(k, v, params));
+        var q = em.createNativeQuery("SELECT count(*) FROM xhandler.app_user u JOIN xhandler.group_user gu ON gu.user_id = u.id"
+                + " WHERE gu.group_id = :g AND (" + extra + ")").setParameter("g", groupId);
+        params.values().forEach(q::setParameter);
+        return ((Number) q.getSingleResult()).longValue();
     }
 
     @Override

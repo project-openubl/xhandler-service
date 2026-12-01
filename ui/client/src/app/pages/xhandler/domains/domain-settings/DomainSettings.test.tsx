@@ -46,6 +46,10 @@ vi.mock(import("@app/queries/xhandler/domains"), () => ({
   useDomainDeleteMutation: vi.fn(),
   useDomainDetailQuery: vi.fn(),
 }));
+// The access card has its own queries and tests
+vi.mock(import("./components/DomainAccessCard"), () => ({
+  DomainAccessCard: () => null,
+}));
 // The modal has tests of its own: here it only reports a rename
 vi.mock(import("@app/components/DomainModal"), () => ({
   DomainModal: (({

@@ -37,9 +37,10 @@ public interface ExporterProvider {
     /** Deletes the exporter and its exports' rows (their files become orphans). */
     void delete(UUID id);
 
-    List<Export> listExports(UUID exporterId, String ordering, int limit, int offset);
+    /** The exporter's exports matching the base filters ({@code xh_id__in}, {@code prn__in}, {@code xh_href__in}, {@code q}). */
+    List<Export> listExports(UUID exporterId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset);
 
-    long countExports(UUID exporterId);
+    long countExports(UUID exporterId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     Optional<Export> getExport(UUID exporterId, UUID exportId);
 

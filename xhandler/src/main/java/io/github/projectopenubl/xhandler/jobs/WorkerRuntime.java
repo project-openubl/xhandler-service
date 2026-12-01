@@ -493,11 +493,16 @@ public class WorkerRuntime {
 
     /**
      * A failed task's error, as pulpcore's: {@code {description, traceback, error_code}}, the code
-     * only for known failures ({@link XhException}); the traceback stays in the logs.
+     * only for known failures ({@link XhException}). Like pulpcore's REDACT_UNSAFE_EXCEPTIONS, only
+     * known failures and API refusals (Spanish, written for users) keep their message; anything else
+     * is a generic description, with the details in the logs (AGENTS.md: internals are logged, not
+     * returned).
      */
     static Map<String, Object> taskError(Throwable e) {
         Map<String, Object> error = new java.util.LinkedHashMap<>();
-        error.put("description", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        boolean safe = e instanceof XhException || e instanceof io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
+        error.put("description", safe && e.getMessage() != null ? e.getMessage()
+                : "La tarea falló por un error interno; los detalles quedan en los registros del servicio.");
         error.put("traceback", null);
         if (e instanceof XhException xh) {
             error.put("error_code", xh.errorCode());
