@@ -11,7 +11,7 @@ Read `.rulesync/rules/toastr.md`, `component-boundaries.md`, `forms.md` and the 
 
 ## Steps
 
-1. **Find the operation** and its declared responses (`201`, `202` + job, `204`, …); the
+1. **Find the operation** and its declared responses (`201`, `202 {task}`, `204`, …); the
    generated function gives the body type.
 2. **Hook** in `queries/<backend>/<family>.ts`, next to the reads it invalidates:
 

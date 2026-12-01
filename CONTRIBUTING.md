@@ -55,7 +55,10 @@ app that started it.
 
 ## First steps in the app
 
-1. Create a domain (**Dominios → Nuevo dominio**; its name goes in the addresses), then a company. It starts on the SUNAT fake.
+1. Sign in as `olga`, the superuser (pulpcore's RBAC, ADR 0018: other users need roles first; olga
+   grants `xhandler.domain_creator` and roles inside a domain from **Administración**). Create a
+   domain (**Dominios → Nuevo dominio**; its name goes in the addresses), then a company. It
+   starts on the SUNAT fake.
 2. Issue a factura: the fake accepts it.
 3. To try SUNAT beta, switch the company's environment. Never production in development.
 

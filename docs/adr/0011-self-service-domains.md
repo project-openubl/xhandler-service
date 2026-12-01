@@ -1,7 +1,7 @@
 ---
 name: self-service-domains
 description: Domains like Pulp's, in UI and backend - whoever holds xhandler.add_domain (the locked role xhandler.domain_creator, or a platform admin) creates domains from Dominios in pulp-ui-2's domain modal (name, description, labels, storage class and settings, download redirect) and becomes their owner; Dominios pages, filters by name and labels, sorts by name, expands each row's storage and shows a status column while a task runs on a domain; each row offers Editar, Editar etiquetas, Migrar almacenamiento and Eliminar by its own permissions; updates, migrations and deletes are tasks; companies are deactivated or deleted from their page.
-status: Accepted
+status: Accepted (superseded in part by 0018)
 ---
 
 # 0011. Domains like Pulp's

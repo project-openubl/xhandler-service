@@ -1,7 +1,7 @@
 ---
 name: platform-console-admin-api
 description: Platform admins (pulpcore's superuser, the realm role platform-admin) get a Plataforma section that calls ordinary endpoints of the main API, superuser-only by pulpcore's fallback access policy; there is no separate admin API or OpenAPI document; only platform-admin users see it, errors show as everywhere else, and every action is audited by the server.
-status: Accepted
+status: Accepted (superseded in part by 0018)
 ---
 
 # 0012. The platform console uses ordinary, superuser-only endpoints

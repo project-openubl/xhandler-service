@@ -1,7 +1,7 @@
 ---
 name: users-groups-roles
 description: xhandler's access follows pulpcore's RBAC and the UI copies pulp-ui-2's screens for it; Administración lists users (from Keycloak), groups and roles, a user's and a group's roles are assigned globally or on a domain, and each domain's Acceso page assigns its roles to users and groups named exactly; every action is gated by the permission its endpoint requires.
-status: Accepted
+status: Accepted (superseded in part by 0018)
 ---
 
 # 0017. Users, groups and roles as in Pulp

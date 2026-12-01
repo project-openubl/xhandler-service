@@ -1,7 +1,7 @@
 ---
 name: task-reporting
 description: xhandler's background work runs as pulpcore's tasks and is reported from server state: a domain Tareas page with live states, cancel by PATCH for waiting/running tasks, delete of finished ones, one toast linking to the task when a 202 {task} arrives, never toasts from polling; a masthead task drawer follows later.
-status: Accepted
+status: Accepted (superseded in part by 0018)
 ---
 
 # 0007. How xhandler tasks are reported

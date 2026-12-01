@@ -21,8 +21,7 @@ one-query-per-endpoint rule.
 
 - **Paged table** — `toPageParams(pagination)` (`@app/utils/listState`): `perPage` from the
   list's pagination state ([list-state](list-state.md)), offset `(page - 1) * perPage`.
-- **Count-only** — `limit: 1`, read the count (searchpe's `meta.count`). xhandler pages have no
-  count: don't fake one with a big `limit`.
+- **Count-only** — `limit: 1`, read the count (searchpe's `meta.count`, xhandler's `count`).
 - **Dropdown** — `DROPDOWN_PAGE_SIZE`, `offset: 0`, with a server filter on the typed term when
   the endpoint has one.
 
@@ -33,6 +32,14 @@ Anything else is a violation.
 - searchpe lists answer `meta.count`: pass it as `itemCount`.
 - xhandler pages are pulpcore's (`{ count, next, previous, results }`): pass `data?.count ?? 0`
   as `itemCount`; the pager uses `limit`/`offset` itself, never `next`/`previous`.
+
+## Filters
+
+- xhandler lists take pulpcore's base filters on top of their own: `xh_id__in`, `prn__in` where
+  objects have a PRN, `q` (pulp's expressions: `NOT`, `AND`, `OR` over the list's filters),
+  `ordering` (declared fields and `xh_created`, `-` for descending) and `fields` /
+  `exclude_fields`. Use them instead of filtering client-side; free-text search is the list's own
+  parameter (catalogs: `search`), never `q`.
 
 ## Never fetch every page
 
