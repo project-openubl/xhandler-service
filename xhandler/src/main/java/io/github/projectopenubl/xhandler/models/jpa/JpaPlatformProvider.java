@@ -20,39 +20,6 @@ public class JpaPlatformProvider implements PlatformProvider {
         this.em = em;
     }
 
-    @Override
-    public Optional<UUID> getDocumentDomain(UUID documentId) {
-        Object domain = em.createNativeQuery("SELECT xhandler.document_domain(:id)").setParameter("id", documentId).getSingleResult();
-        return Optional.ofNullable((UUID) domain);
-    }
-
-
-    private static final String DOMAIN_COLUMNS = "id, name, description, status, created_by, created_at, "
-            + "sending_paused, companies";
-
-    @Override
-    public List<DomainRow> getDomains(String query, int limit, int offset) {
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT " + DOMAIN_COLUMNS + " FROM xhandler.admin_domains(:q, :l, :o)")
-                .setParameter("q", query == null ? "" : query).setParameter("l", limit).setParameter("o", offset).getResultList();
-        return rows.stream().map(JpaPlatformProvider::domain).toList();
-    }
-
-    @Override
-    public long countDomains(String query) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.admin_domains(:q, 2147483647, 0)")
-                .setParameter("q", query == null ? "" : query).getSingleResult()).longValue();
-    }
-
-    @Override
-    public Optional<DomainRow> getDomain(UUID id) {
-        return getDomains(id.toString(), 1, 0).stream().filter(t -> t.id().equals(id)).findFirst();
-    }
-
-    private static DomainRow domain(Object[] r) {
-        return new DomainRow((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4], Times.toInstant(r[5]),
-                Boolean.TRUE.equals(r[6]), ((Number) r[7]).longValue());
-    }
 
     @Override
     public List<EndpointRow> getEndpoints() {
@@ -89,12 +56,6 @@ public class JpaPlatformProvider implements PlatformProvider {
     }
 
     @Override
-    public Optional<String> cancelJob(UUID id) {
-        Object state = em.createNativeQuery("SELECT xhandler.cancel_job_any(:id)").setParameter("id", id).getSingleResult();
-        return Optional.ofNullable(state).map(Object::toString);
-    }
-
-    @Override
     public List<MigrationRow> getMigrations() {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
@@ -107,18 +68,6 @@ public class JpaPlatformProvider implements PlatformProvider {
     @Override
     public int requeueStuckDocuments() {
         return ((Number) em.createNativeQuery("SELECT xhandler.requeue_stuck_documents()").getSingleResult()).intValue();
-    }
-
-    @Override
-    public Optional<JobSummary> getJobSummary(UUID id) {
-        List<?> rows = em.createNativeQuery("SELECT name, state, worker, CAST(error AS text) FROM xhandler.job_summary(:id)")
-                .setParameter("id", id)
-                .getResultList();
-        if (rows.isEmpty()) {
-            return Optional.empty();
-        }
-        Object[] r = (Object[]) rows.get(0);
-        return Optional.of(new JobSummary((String) r[0], (String) r[1], (String) r[2], (String) r[3]));
     }
 
 

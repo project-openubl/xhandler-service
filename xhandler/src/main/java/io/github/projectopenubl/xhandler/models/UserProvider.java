@@ -29,9 +29,10 @@ public interface UserProvider {
     Optional<UserModel> getUserByUsername(String username);
 
     /** Users by username fragment (case-insensitive), exact email and state, by username. */
-    List<UserModel> getUsers(String username, String email, Boolean active, int offset, int limit);
+    List<UserModel> getUsers(String username, String email, Boolean active, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query,
+            int offset, int limit);
 
-    long countUsers(String username, String email, Boolean active);
+    long countUsers(String username, String email, Boolean active, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     void setActive(UUID id, boolean active);
 

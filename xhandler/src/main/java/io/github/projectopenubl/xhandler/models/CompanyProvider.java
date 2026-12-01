@@ -38,6 +38,16 @@ public interface CompanyProvider {
     /** Companies not deleted, oldest first. */
     List<CompanyModel> getCompanies(int offset, int limit);
 
+    /**
+     * A page of live companies matching pulp-style filters ({@code ruc}, {@code razon_social} lookups,
+     * {@code sunat_env}, {@code active}, {@code xh_id__in}, {@code prn__in}, {@code q}) and ordering;
+     * {@code only} limits them to those ids (queryset scoping), null for all.
+     */
+    List<CompanyModel> searchCompanies(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, java.util.Set<UUID> only, int offset,
+            int limit);
+
+    long countCompanies(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, java.util.Set<UUID> only);
+
     /** How many companies {@link #getCompanies} pages over. */
     long countLiveCompanies();
 

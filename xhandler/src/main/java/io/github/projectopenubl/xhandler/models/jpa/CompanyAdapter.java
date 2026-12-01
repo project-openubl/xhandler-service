@@ -214,16 +214,6 @@ public class CompanyAdapter implements CompanyModel, JpaModel<CompanyEntity> {
     }
 
     @Override
-    public boolean isSendingPaused() {
-        return entity.isSendingPaused();
-    }
-
-    @Override
-    public void setSendingPaused(boolean sendingPaused) {
-        entity.setSendingPaused(sendingPaused);
-    }
-
-    @Override
     public String getLibroReclamacionesUrl() {
         return entity.getLibroReclamacionesUrl();
     }

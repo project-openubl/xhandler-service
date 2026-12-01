@@ -26,14 +26,14 @@ import {
   TextInput,
 } from "@patternfly/react-core";
 
-import type { DocumentState } from "@app/client/xhandler-admin";
+import type { DocumentView } from "@app/client/xhandler";
 import { DocumentStatusLabel } from "@app/components/DocumentStatusLabel";
 import { RENDER_DATETIME_FORMAT } from "@app/constants";
 import { useNotifications } from "@app/hooks/useNotifications";
 import {
   type AdminDocumentAction,
   useAdminDocumentActionMutation,
-} from "@app/queries/xhandler-admin/operations";
+} from "@app/queries/xhandler/platformOperations";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
 import { isUuid } from "../../utils/idInput";
@@ -59,11 +59,15 @@ const ACTION_LABELS: Record<
   },
 };
 
-/** Retries, holds or releases one document of any domain, by id (DESIGN.md §15). */
+/** Retries, holds or releases one document of any domain, by its domain and id (DESIGN.md §15). */
 export const DocumentToolsCard: React.FC = () => {
   const { addNotification } = useNotifications();
+  const [domainInput, setDomainInput] = useState("");
   const [documentInput, setDocumentInput] = useState("");
-  const [result, setResult] = useState<DocumentState | null>(null);
+  const [result, setResult] = useState<{
+    domain: string;
+    document: DocumentView;
+  } | null>(null);
   const action = useAdminDocumentActionMutation({
     onSuccess: (data, { action: done }) =>
       addNotification({
@@ -81,10 +85,11 @@ export const DocumentToolsCard: React.FC = () => {
   });
 
   const isInvalid = documentInput.trim() !== "" && !isUuid(documentInput);
+  const domain = domainInput.trim();
   const run = (next: AdminDocumentAction) =>
     action.mutate(
-      { documentId: documentInput.trim(), action: next },
-      { onSuccess: setResult },
+      { domain, documentId: documentInput.trim(), action: next },
+      { onSuccess: (document) => setResult({ domain, document }) },
     );
 
   return (
@@ -94,6 +99,13 @@ export const DocumentToolsCard: React.FC = () => {
         <Stack hasGutter>
           <StackItem>
             <Form onSubmit={(event) => event.preventDefault()}>
+              <FormGroup label="Dominio" fieldId="admin-document-domain">
+                <TextInput
+                  id="admin-document-domain"
+                  value={domainInput}
+                  onChange={(_event, value) => setDomainInput(value)}
+                />
+              </FormGroup>
               <FormGroup
                 label="Identificador del comprobante"
                 fieldId="admin-document-id"
@@ -124,7 +136,9 @@ export const DocumentToolsCard: React.FC = () => {
                     <ActionListItem key={key}>
                       <Button
                         variant="secondary"
-                        isDisabled={!isUuid(documentInput) || action.isPending}
+                        isDisabled={
+                          !domain || !isUuid(documentInput) || action.isPending
+                        }
                         onClick={() => run(key)}
                       >
                         {ACTION_LABELS[key].button}
@@ -141,23 +155,23 @@ export const DocumentToolsCard: React.FC = () => {
                 <DescriptionListGroup>
                   <DescriptionListTerm>Comprobante</DescriptionListTerm>
                   <DescriptionListDescription>
-                    {result.serie_numero ?? "-"}
+                    {result.document.serie_numero ?? "-"}
                   </DescriptionListDescription>
                 </DescriptionListGroup>
                 <DescriptionListGroup>
                   <DescriptionListTerm>Estado</DescriptionListTerm>
                   <DescriptionListDescription>
                     <DocumentStatusLabel
-                      status={result.status}
-                      holdReason={result.hold_reason}
+                      status={result.document.status}
+                      holdReason={result.document.hold_reason}
                     />
                   </DescriptionListDescription>
                 </DescriptionListGroup>
                 <DescriptionListGroup>
                   <DescriptionListTerm>Próximo intento</DescriptionListTerm>
                   <DescriptionListDescription>
-                    {result.next_attempt_at
-                      ? dayjs(result.next_attempt_at).format(
+                    {result.document.next_attempt_at
+                      ? dayjs(result.document.next_attempt_at).format(
                           RENDER_DATETIME_FORMAT,
                         )
                       : "-"}
@@ -166,22 +180,20 @@ export const DocumentToolsCard: React.FC = () => {
                 <DescriptionListGroup>
                   <DescriptionListTerm>Intentos</DescriptionListTerm>
                   <DescriptionListDescription>
-                    {(result.attempts ?? 0).toLocaleString("es-PE")}
+                    {(result.document.attempts ?? 0).toLocaleString("es-PE")}
                   </DescriptionListDescription>
                 </DescriptionListGroup>
-                {result.domain ? (
-                  <DescriptionListGroup>
-                    <DescriptionListTerm>Dominio</DescriptionListTerm>
-                    <DescriptionListDescription>
-                      <Link
-                        to="/plataforma/dominios/$domain"
-                        params={{ domain: result.domain }}
-                      >
-                        {result.domain}
-                      </Link>
-                    </DescriptionListDescription>
-                  </DescriptionListGroup>
-                ) : null}
+                <DescriptionListGroup>
+                  <DescriptionListTerm>Dominio</DescriptionListTerm>
+                  <DescriptionListDescription>
+                    <Link
+                      to="/plataforma/dominios/$domain"
+                      params={{ domain: result.domain }}
+                    >
+                      {result.domain}
+                    </Link>
+                  </DescriptionListDescription>
+                </DescriptionListGroup>
               </DescriptionList>
             </StackItem>
           ) : null}

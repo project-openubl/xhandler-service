@@ -43,16 +43,7 @@ export const patchXhandlerSpec = (spec: ISpec): void => {
   rebasePaths({
     spec,
     prefix: "/xhandler",
-    keep: (path) => !path.startsWith("/api/admin/"),
-  });
-};
-
-/** xhandler-service's admin document: keep `/xhandler/api/admin/v1/*` (platform console, ADR 0012). */
-export const patchXhandlerAdminSpec = (spec: ISpec): void => {
-  rebasePaths({
-    spec,
-    prefix: "/xhandler",
-    keep: (path) => path.startsWith("/api/admin/v1/"),
+    keep: () => true,
   });
 };
 

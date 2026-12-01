@@ -1,6 +1,6 @@
 ---
 description: 'Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its pulpcore (DRF) error bodies, pulpcore tasks, permission gates (the endpoint''s xhandler.* permission, per domain or global), and only public endpoints from public pages.'
-globs: ui/client/src/app/queries/xhandler/**,ui/client/src/app/queries/xhandler-admin/**,ui/client/src/app/pages/platform/**,ui/client/src/app/hooks/**,ui/client/src/app/pages/xhandler/**,ui/client/src/app/pages/admin/**,ui/client/src/app/pages/public/**,ui/client/config/**
+globs: ui/client/src/app/queries/xhandler/**,ui/client/src/app/pages/platform/**,ui/client/src/app/hooks/**,ui/client/src/app/pages/xhandler/**,ui/client/src/app/pages/admin/**,ui/client/src/app/pages/public/**,ui/client/config/**
 ---
 
 # xhandler-service API usage
@@ -73,14 +73,17 @@ objects) or on one object, and each endpoint's access policy decides.
 - Batches (several roles, several groups) are one call per item through `settleBatch`, toasted
   with `notifyBatchResult` (what passed, what failed and why).
 
-## Admin API (platform console)
+## Platform console (superuser endpoints)
 
-- The admin API (`/xhandler/api/admin/v1`, `client/openapi/xhandler-admin.json`) is called only through
-  `@app/client/xhandler-admin`, from `queries/xhandler-admin/` and `pages/platform/`
-  ([ADR 0012](../../../docs/adr/0012-platform-console-admin-api.md)). Its operations start with
-  `admin`; it has no domain from the URL hook: the domain is an explicit argument.
-- Only `platform-admin` may call it: show the Plataforma section and its pages through
-  `usePlatformRoles().has("platform-admin")` (display only; the server decides and audits).
+- There is no admin API: the platform's operations are ordinary endpoints of the main client,
+  superuser-only by pulpcore's fallback policy
+  ([ADR 0012](../../../docs/adr/0012-platform-console-admin-api.md)). Platform-wide ones are called
+  under `DEFAULT_DOMAIN` (`sunat-endpoints`, `pse-platform`, `sire-calendar`, `keys/rotate`,
+  `migrations`, `repair/…`, from `queries/xhandler/platform*.ts` and `sireCalendar.ts`); actions
+  on one domain's data take that domain explicitly (`platformDomains.ts`), since `pages/platform/`
+  has no domain in its route.
+- Only `platform-admin` (the superuser) may call them: show the Plataforma section and its pages
+  through `usePlatformRoles().has("platform-admin")` (display only; the server decides and audits).
 - Wide or destructive actions confirm, naming what they affect; one-time passwords are shown
   once with a copy button; secrets sent to it are never shown back.
 
@@ -105,5 +108,5 @@ Pass/fail rubric for `/eval`. Check changed xhandler queries, hooks and pages.
 - [ ] Actions are gated with `useDomainPermissions` / `useGlobalPermissions` at the permission the
       endpoint requires; no role names in gates.
 - [ ] Public pages use `xhandlerPublicClient` and public endpoints only.
-- [ ] Admin API calls go through `@app/client/xhandler-admin` from `queries/xhandler-admin/`;
+- [ ] Platform (superuser) calls go through `@app/client/xhandler` from `queries/xhandler/`;
       platform pages show the unauthorized state without `platform-admin`.

@@ -56,9 +56,4 @@ public final class ApiPaths {
                 // pulp's status inside each domain
                 || path.matches(java.util.regex.Pattern.quote(root()) + "[^/]+/api/v1/status/?");
     }
-
-    /** The platform console (its own API under the root). */
-    public static boolean isAdmin(String path) {
-        return path.startsWith(root() + "api/admin/");
-    }
 }

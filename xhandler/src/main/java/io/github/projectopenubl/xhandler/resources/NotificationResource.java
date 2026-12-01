@@ -118,11 +118,7 @@ public class NotificationResource {
     public NotificationSettingsRepresentation getSettings(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
-        DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
-        if (domain == null) {
-            throw ApiException.notFound();
-        }
-        return new NotificationSettingsRepresentation(domain.getNotificationEmail());
+        return new NotificationSettingsRepresentation(notificationProvider.getNotificationEmail().orElse(null));
     }
 
     @Operation(operationId = "updateNotificationSettings")
@@ -132,10 +128,9 @@ public class NotificationResource {
     public NotificationSettingsRepresentation settings(@PathParam("domain") String domainName, @Valid NotificationSettingsRepresentation settings) {
         UUID domainId = access.idOf(domainName);
         DomainScope scope = access.enter(domainId);
-        DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElse(null);
-        domain.setNotificationEmail(settings.notificationEmail() == null || settings.notificationEmail().isBlank()
-                ? null : settings.notificationEmail().strip());
+        String email = settings.notificationEmail() == null || settings.notificationEmail().isBlank() ? null : settings.notificationEmail().strip();
+        notificationProvider.setNotificationEmail(domainId, email);
         auditor.record(scope, "domain.notification_email_changed", "domain", domainId);
-        return new NotificationSettingsRepresentation(domain.getNotificationEmail());
+        return new NotificationSettingsRepresentation(email);
     }
 }

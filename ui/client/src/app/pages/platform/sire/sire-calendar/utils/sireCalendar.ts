@@ -1,4 +1,4 @@
-import type { SireCalendarEntry } from "@app/client/xhandler-admin";
+import type { SireCalendarEntry } from "@app/client/xhandler";
 
 const PERIOD = /^\d{4}(0[1-9]|1[0-2])$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

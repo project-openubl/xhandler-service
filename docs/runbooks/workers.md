@@ -18,7 +18,7 @@ kubectl top pods -l app.kubernetes.io/component=worker
 - **Saturated**: scale the worker deployment (`kubectl scale deploy/xhandler-worker --replicas=N`).
   Job slots per pod are `xhandler.jobs.slots`; SUNAT concurrency is capped per credential, so more
   workers don't hammer SUNAT.
-- **One job type piling up**: `api GET /api/admin/v1/jobs/<id>` on a sample; cancel a runaway job with
-  `api POST /api/admin/v1/jobs/<id>/cancel`.
+- **One job type piling up**: `api GET /xhandler/<domain>/api/v1/tasks/<id>` on a sample; cancel a runaway job with
+  `api PATCH /xhandler/<domain>/api/v1/tasks/<id> '{"state": "canceled"}'`.
 - **API 5xx**: check the engine sidecar (`kubectl logs <pod> -c engine`), the HSM (signing
   errors: [hsm.md](hsm.md)) and the database.

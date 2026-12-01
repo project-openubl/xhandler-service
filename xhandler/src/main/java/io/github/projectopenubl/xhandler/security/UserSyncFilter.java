@@ -30,7 +30,7 @@ public class UserSyncFilter {
         }
         UserManager.Synced synced = users.sync(currentActor.claims());
         currentActor.setUserId(synced.id());
-        if (!synced.active() && !ApiPaths.isAdmin(path)) {
+        if (!synced.active()) {
             throw new ApiException(403, "user_inactive", "Tu usuario está desactivado.");
         }
     }

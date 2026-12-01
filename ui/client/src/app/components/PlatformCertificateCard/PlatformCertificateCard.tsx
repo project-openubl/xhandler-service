@@ -16,7 +16,7 @@ import {
   Spinner,
 } from "@patternfly/react-core";
 
-import type { PlatformCertificate } from "@app/client/xhandler-admin";
+import type { PlatformCertificate } from "@app/client/xhandler";
 import { RENDER_DATE_FORMAT } from "@app/constants";
 import type { IMutationErrorMessage } from "@app/utils/apiError";
 import { isNotFoundError } from "@app/utils/isHttpError";

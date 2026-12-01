@@ -1,7 +1,7 @@
 # Runbooks
 
 Every alert in `deploy/monitoring/prometheusrule.yaml` links to one of these (DESIGN.md §18, §26.4).
-They assume `kubectl` access to the namespace and a token for the admin API (`/api/admin/v1`,
+They assume `kubectl` access to the namespace and a superuser token (Keycloak role `platform-admin`, pulpcore's superuser) for the platform endpoints (`/xhandler/default/api/v1/…`,
 realm role `platform-admin`; in the dev realm, the `xhandler-admin` service account). Platform
 operators never read domain data (§26.1); the admin API shows identifiers and states, not content.
 

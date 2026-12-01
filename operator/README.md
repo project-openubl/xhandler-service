@@ -56,7 +56,7 @@ The name of an `XHandler` is a DNS-1035 label (it starts with a letter) of at mo
   `zoneSpread: Preferred` (default, `ScheduleAnyway`) or `Required` (`DoNotSchedule`: label your nodes on clusters
   without zones, such as kind).
 - **Ingress.** With the UI, `/` and the APIs the UI server proxies (`/api/xhandler`, `/api/searchpe`) go to the UI, and
-  what other clients call to the api: `/api/v1`, `/api/admin`, `/q/openapi` (and `/q/openapi.json`) and
+  what other clients call to the api: `/xhandler` (the API root), `/q/openapi` (and `/q/openapi.json`) and
   `/q/swagger-ui`. Without the UI, only those API paths: never `/` nor the
   rest of `/q` (metrics, health). `ingress.className` sets the IngressClass; the ingress-nginx annotations allow 16 MB
   bodies (document uploads and receptions) and 150 s reads and sends (a synchronous SUNAT send). `tls.secret` terminates TLS at

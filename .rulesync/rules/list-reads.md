@@ -49,18 +49,17 @@ comment at the call):
 - xhandler `listSeries` (a company has a handful of series);
 - xhandler `listDocumentEvents` (one row per status change of the document);
 - xhandler `listEmailSuppressions` (one row per address that bounced or complained);
-- xhandler `listExports` (the service answers the latest 20);
 - xhandler `listDomainRoles` (one row per role held on the domain);
 - xhandler `listPermissions` (the service's fixed permission catalog);
 - xhandler `listSenderDomains` (a handful per domain);
 - xhandler `listWebhooks` (a domain has a few subscriptions);
-- admin `adminListDomainCompanies` (one domain's companies, read on demand);
-- admin `adminListPlans` (the service's four plans);
-- admin `adminListEndpoints` (one row per SUNAT environment and service);
-- admin `adminListMigrations` (the database migrations, a few dozen);
-- admin `adminListPseSolUsers` (the PSE pool, a handful of SOL users);
-- admin `adminListPendingPseAuthorizations` (authorizations waiting for approval, a few);
-- admin `adminListSireCalendar` (ten rows per period, filtered by period).
+- xhandler `listCompanies` in the platform console (one domain's companies with their holds, read
+  as one page of 100 on demand);
+- xhandler `listSunatEndpoints` (one row per SUNAT environment and service);
+- xhandler `listMigrations` (the database migrations, a few dozen);
+- xhandler `listPseSolUsers` (the PSE pool, a handful of SOL users);
+- xhandler `listPendingPseAuthorizations` (authorizations waiting for approval, a few);
+- xhandler `listSireCalendar` (ten rows per period, filtered by period).
 
 ## Checklist
 

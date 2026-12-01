@@ -12,7 +12,7 @@ import {
 import { DataView, DataViewTable } from "@patternfly/react-data-view";
 import { ActionsColumn } from "@patternfly/react-table";
 
-import type { PlatformCredential } from "@app/client/xhandler-admin";
+import type { PlatformCredential } from "@app/client/xhandler";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { SolUserFormModal } from "@app/components/SolUserFormModal";
@@ -23,7 +23,7 @@ import {
   useAdminAddPseSolUserMutation,
   useAdminPseSolUserActiveMutation,
   useAdminPseSolUsersQuery,
-} from "@app/queries/xhandler-admin/pse";
+} from "@app/queries/xhandler/platformPse";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 

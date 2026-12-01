@@ -38,7 +38,7 @@ A module shared by pages of one area goes to the app root.
 
 ```
 client/src/app/
-  components/  hooks/  context/  utils/  stores/  queries/{xhandler,xhandler-admin,searchpe,utils}/
+  components/  hooks/  context/  utils/  stores/  queries/{xhandler,searchpe,utils}/
   pages/
     searchpe/                             # area: page directories only
       versions/                           # entity: page directories only

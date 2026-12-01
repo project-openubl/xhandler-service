@@ -35,9 +35,8 @@ import {
   useAdminDomainCompaniesQuery,
   useAdminDomainSendingMutation,
   useSuspenseAdminDomainDetailQuery,
-} from "@app/queries/xhandler-admin/domains";
+} from "@app/queries/xhandler/platformDomains";
 import { getMutationErrorMessage } from "@app/utils/apiError";
-import { domainStatusLabel } from "@app/utils/domainPresentation";
 
 import { BulkRetryModal } from "./components/BulkRetryModal";
 import { DomainCompaniesPanel } from "./components/DomainCompaniesPanel";
@@ -109,8 +108,6 @@ const PlatformDomainDetailContent: React.FC<IPlatformDomainDetailProps> = ({
   const fields: { label: string; value: React.ReactNode }[] = [
     { label: "Nombre", value: <code>{detail.name}</code> },
     { label: "Descripción", value: detail.description || "-" },
-    { label: "Identificador", value: <code>{detail.id}</code> },
-    { label: "Estado", value: domainStatusLabel(detail.status) },
     {
       label: "Empresas",
       value: (detail.companies ?? 0).toLocaleString("es-PE"),
@@ -119,7 +116,6 @@ const PlatformDomainDetailContent: React.FC<IPlatformDomainDetailProps> = ({
       label: "Creado",
       value: formatDate(detail.created_at, RENDER_DATETIME_FORMAT),
     },
-    { label: "Creado por", value: detail.created_by ?? "-" },
     {
       label: "Envíos a SUNAT",
       value: detail.sending_paused ? "Pausados" : "Activos",
@@ -136,7 +132,6 @@ const PlatformDomainDetailContent: React.FC<IPlatformDomainDetailProps> = ({
           <FlexItem>
             <Content component={ContentVariants.h1}>{detail.name}</Content>
             <LabelGroup>
-              <Label isCompact>{domainStatusLabel(detail.status)}</Label>
               {detail.sending_paused ? (
                 <Label isCompact color="orange">
                   Envíos pausados

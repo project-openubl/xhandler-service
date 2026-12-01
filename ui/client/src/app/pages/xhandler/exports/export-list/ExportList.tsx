@@ -1,13 +1,22 @@
 import type React from "react";
+import { useState } from "react";
 
 import dayjs from "dayjs";
 
 import {
+  Button,
   Content,
   ContentVariants,
+  Form,
+  FormGroup,
   Label,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
   PageSection,
   PaginationVariant,
+  TextInput,
   ToolbarItem,
 } from "@patternfly/react-core";
 import {
@@ -17,7 +26,8 @@ import {
 } from "@patternfly/react-data-view";
 import { ActionsColumn, type IAction } from "@patternfly/react-table";
 
-import type { ExportView } from "@app/client/xhandler";
+import type { DomainExport, DomainExporter } from "@app/client/xhandler";
+import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { DomainContextSelector } from "@app/components/DomainContextSelector";
@@ -29,15 +39,19 @@ import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
 } from "@app/constants";
-import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
+import { usePlatformRoles } from "@app/hooks/usePlatformRoles";
 import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
   exportParts,
-  isExportStatus,
+  exportStatus,
+  idOfHref,
   useExportCreateMutation,
-  useExportPartDownloadMutation,
+  useExporterCreateMutation,
+  useExporterDeleteMutation,
+  useExportersListQuery,
+  useExportFileDownloadMutation,
   useExportsListQuery,
 } from "@app/queries/xhandler/exports";
 import { getMutationErrorMessage } from "@app/utils/apiError";
@@ -49,71 +63,45 @@ import { EXPORT_STATUS_PRESENTATION, formatBytes } from "./exportPresentation";
 const formatTime = (value: string | undefined): string =>
   value ? dayjs(value).format(RENDER_DATETIME_FORMAT) : "-";
 
-const statusCell = (status: string | undefined): React.ReactNode => {
-  if (!status) return "-";
-  if (!isExportStatus(status)) return <Label isCompact>{status}</Label>;
-  const { label, color } = EXPORT_STATUS_PRESENTATION[status];
-  return (
-    <Label color={color} isCompact>
-      {label}
-    </Label>
-  );
-};
+interface IExporterExportsProps {
+  exporter: DomainExporter;
+}
 
-/**
- * The domain's data exports (every document's XML, CDR, PDF and JSON, plus receptions),
- * DESIGN.md §13.
- */
-export const ExportList: React.FC = () => {
+/** One exporter's exports, with their files to download (polled while one is being built). */
+const ExporterExports: React.FC<IExporterExportsProps> = ({ exporter }) => {
   const { addNotification } = useNotifications();
-  const { reportStarted } = useTaskReporter();
-  const { can } = useDomainPermissions();
-
+  // Not the screen's main list: kept in component state (ADR 0008)
   const [pagination, setPagination] = usePersistentState({
     ...PAGINATION_LIST_STATE.pagination,
-    storage: "url",
+    storage: "state",
   });
-
-  const isAdmin = can("xhandler.export_domain");
-  // GET /exports is unpaged (the latest 20): read whole, paged on screen.
   const { data, isLoading, error } = useExportsListQuery({
+    exporterId: idOfHref(exporter.xh_href),
+    params: toPageParams(pagination),
     options: {
-      enabled: isAdmin,
-      // Server-derived status: poll while an export is being built.
+      // Server-derived state: poll while an export's task is still writing it
       refetchInterval: (query) =>
-        query.state.data?.some((item) => item.status === "pending")
+        query.state.data?.results?.some((e) => exportStatus(e) === "pending")
           ? DEFAULT_REFETCH_INTERVAL
           : false,
     },
   });
-  const exports = data ?? [];
-  const { limit, offset } = toPageParams(pagination);
-  const pageExports = exports.slice(offset, offset + limit);
-
-  const errorToast = (fallback: string) => (err: unknown) =>
-    addNotification({
-      variant: "danger",
-      ...getMutationErrorMessage({ error: err, fallback }),
-    });
-
-  const createExport = useExportCreateMutation({
-    onSuccess: (response) =>
-      reportStarted({
-        response,
-        title: "Se solicitó la exportación",
-        description:
-          "Una tarea la genera; podrás descargar sus partes cuando esté lista.",
+  const download = useExportFileDownloadMutation({
+    onError: (err) =>
+      addNotification({
+        variant: "danger",
+        ...getMutationErrorMessage({
+          error: err,
+          fallback: "No se pudo descargar el archivo",
+        }),
       }),
-    onError: errorToast("No se pudo solicitar la exportación"),
   });
-  const downloadPart = useExportPartDownloadMutation({
-    onError: errorToast("No se pudo descargar la parte"),
-  });
-  const actionsFor = (item: ExportView): IAction[] =>
-    item.status === "done"
+
+  const actionsFor = (item: DomainExport): IAction[] =>
+    exportStatus(item) === "done"
       ? exportParts(item).map((part) => ({
           title: `Descargar ${part.name}${part.size !== undefined ? ` (${formatBytes(part.size)})` : ""}`,
-          onClick: () => downloadPart.mutate({ exportId: item.id ?? "", part }),
+          onClick: () => download.mutate({ export: item, part }),
         }))
       : [
           {
@@ -121,46 +109,52 @@ export const ExportList: React.FC = () => {
             isAriaDisabled: true,
             tooltipProps: {
               content:
-                "Las partes se descargan cuando la exportación está lista.",
+                "Los archivos se descargan cuando la exportación está lista.",
             },
           },
         ];
 
   const columns: DataViewTh[] = [
-    { cell: "Solicitada", props: { width: 20 } },
-    { cell: "Estado", props: { width: 15 } },
-    { cell: "Comprobantes", props: { width: 15 } },
-    { cell: "Partes", props: { width: 10 } },
-    { cell: "Finalizada", props: { width: 20 } },
-    { cell: "Detalle", props: { width: 20 } },
+    { cell: "Solicitada", props: { width: 30 } },
+    { cell: "Estado", props: { width: 20 } },
+    { cell: "Comprobantes", props: { width: 25 } },
+    { cell: "Archivos", props: { width: 25 } },
     { cell: "" },
   ];
-
-  const rows = pageExports.map((item) => ({
-    id: item.id ?? "",
-    row: [
-      { cell: formatTime(item.created_at) },
-      { cell: statusCell(item.status) },
-      {
-        cell:
-          item.documents !== undefined && item.documents !== null
-            ? item.documents.toLocaleString("es-PE")
-            : "-",
-      },
-      { cell: item.parts?.length ? String(item.parts.length) : "-" },
-      { cell: formatTime(item.done_at) },
-      { cell: item.detail || "-", props: { modifier: "truncate" as const } },
-      {
-        cell: (
-          <ActionsColumn
-            items={actionsFor(item)}
-            popperProps={{ position: "right" }}
-          />
-        ),
-        props: { isActionCell: true },
-      },
-    ],
-  }));
+  const rows = (data?.results ?? []).map((item) => {
+    const status = exportStatus(item);
+    const { label, color } = EXPORT_STATUS_PRESENTATION[status];
+    const index = item.output_file_info?.["indice.zip"];
+    return {
+      id: item.xh_href ?? "",
+      row: [
+        { cell: formatTime(item.xh_created) },
+        {
+          cell: (
+            <Label color={color} isCompact>
+              {label}
+            </Label>
+          ),
+        },
+        {
+          cell:
+            index?.documents !== undefined && index.documents !== null
+              ? index.documents.toLocaleString("es-PE")
+              : "-",
+        },
+        { cell: status === "done" ? String(exportParts(item).length) : "-" },
+        {
+          cell: (
+            <ActionsColumn
+              items={actionsFor(item)}
+              popperProps={{ position: "right" }}
+            />
+          ),
+          props: { isActionCell: true },
+        },
+      ],
+    };
+  });
 
   const { activeState, bodyStates } = dataViewBodyStates({
     columnCount: columns.length,
@@ -175,10 +169,194 @@ export const ExportList: React.FC = () => {
     ),
   });
 
+  return (
+    <DataView activeState={activeState}>
+      <DataViewToolbar
+        pagination={
+          <ListPagination
+            variant={PaginationVariant.top}
+            itemCount={data?.count ?? 0}
+            pagination={pagination}
+            onPaginationChange={setPagination}
+          />
+        }
+      />
+      <DataViewTable
+        aria-label={`Exportaciones de ${exporter.name}`}
+        columns={columns}
+        rows={rows}
+        bodyStates={bodyStates}
+      />
+    </DataView>
+  );
+};
+
+interface INewExporterModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+}
+
+/** Names a new exporter (pulpcore's exporters are named, unique in the domain). */
+const NewExporterModal: React.FC<INewExporterModalProps> = ({
+  isOpen,
+  onClose,
+}) => {
+  const { addNotification } = useNotifications();
+  const [name, setName] = useState("");
+  const create = useExporterCreateMutation({
+    onSuccess: (exporter) =>
+      addNotification({
+        variant: "success",
+        title: `Se creó el exportador ${exporter.name}`,
+      }),
+    onError: (err) =>
+      addNotification({
+        variant: "danger",
+        ...getMutationErrorMessage({
+          error: err,
+          fallback: "No se pudo crear el exportador",
+        }),
+      }),
+  });
+  const close = () => {
+    setName("");
+    onClose();
+  };
+  return (
+    <Modal isOpen={isOpen} onClose={close} variant="small">
+      <ModalHeader title="Nuevo exportador" />
+      <ModalBody>
+        <Form
+          id="new-exporter"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (name.trim()) {
+              create.mutate(name.trim(), { onSuccess: close });
+            }
+          }}
+        >
+          <FormGroup label="Nombre" fieldId="new-exporter-name" isRequired>
+            <TextInput
+              id="new-exporter-name"
+              value={name}
+              onChange={(_event, value) => setName(value)}
+            />
+          </FormGroup>
+        </Form>
+      </ModalBody>
+      <ModalFooter>
+        <Button
+          type="submit"
+          form="new-exporter"
+          isDisabled={!name.trim() || create.isPending}
+          isLoading={create.isPending}
+        >
+          Crear
+        </Button>
+        <Button variant="link" onClick={close}>
+          Cancelar
+        </Button>
+      </ModalFooter>
+    </Modal>
+  );
+};
+
+/**
+ * The domain's exporters and their exports, as pulpcore's exporters (superuser only): every
+ * document's XML, CDR, PDF and JSON plus the receptions, in ZIP files (DESIGN.md §13).
+ */
+export const ExportList: React.FC = () => {
+  const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
+  const isSuperuser = usePlatformRoles().has("platform-admin");
+  const [pagination, setPagination] = usePersistentState({
+    ...PAGINATION_LIST_STATE.pagination,
+    storage: "url",
+  });
+  const [selected, setSelected] = useState<DomainExporter | null>(null);
+  const [isNewOpen, setIsNewOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DomainExporter | null>(null);
+
+  const { data, isLoading, error } = useExportersListQuery({
+    params: { ...toPageParams(pagination), ordering: "name" },
+    options: { enabled: isSuperuser },
+  });
+
+  const errorToast = (fallback: string) => (err: unknown) =>
+    addNotification({
+      variant: "danger",
+      ...getMutationErrorMessage({ error: err, fallback }),
+    });
+  const createExport = useExportCreateMutation({
+    onSuccess: (response, exporter) =>
+      reportStarted({
+        response,
+        title: `Se solicitó una exportación con ${exporter.name}`,
+        description:
+          "Una tarea la genera; podrás descargar sus archivos cuando esté lista.",
+      }),
+    onError: errorToast("No se pudo solicitar la exportación"),
+  });
+  const deleteExporter = useExporterDeleteMutation({
+    onSuccess: (response, exporter) =>
+      reportStarted({
+        response,
+        title: `Se está eliminando el exportador ${exporter.name}`,
+      }),
+    onError: errorToast("No se pudo eliminar el exportador"),
+  });
+
+  const columns: DataViewTh[] = [
+    { cell: "Exportador", props: { width: 50 } },
+    { cell: "Última exportación", props: { width: 50 } },
+    { cell: "" },
+  ];
+  const rows = (data?.results ?? []).map((exporter) => ({
+    id: exporter.xh_href ?? "",
+    row: [
+      {
+        cell: (
+          <Button variant="link" isInline onClick={() => setSelected(exporter)}>
+            {exporter.name}
+          </Button>
+        ),
+        props: { modifier: "truncate" as const },
+      },
+      { cell: exporter.last_export ? "Lista para descargar" : "-" },
+      {
+        cell: (
+          <ActionsColumn
+            items={[
+              {
+                title: "Exportar",
+                onClick: () => createExport.mutate(exporter),
+              },
+              {
+                title: "Ver exportaciones",
+                onClick: () => setSelected(exporter),
+              },
+              { title: "Eliminar", onClick: () => setDeleteTarget(exporter) },
+            ]}
+            popperProps={{ position: "right" }}
+          />
+        ),
+        props: { isActionCell: true },
+      },
+    ],
+  }));
+
+  const { activeState, bodyStates } = dataViewBodyStates({
+    columnCount: columns.length,
+    isLoading,
+    error,
+    isEmpty: rows.length === 0,
+    emptyState: <TableEmptyState title="No hay exportadores" />,
+  });
+
   const pager = (variant: PaginationVariant) => (
     <ListPagination
       variant={variant}
-      itemCount={exports.length}
+      itemCount={data?.count ?? 0}
       pagination={pagination}
       onPaginationChange={setPagination}
     />
@@ -191,29 +369,29 @@ export const ExportList: React.FC = () => {
       <PageSection>
         <Content component={ContentVariants.h1}>Exportaciones</Content>
         <Content component={ContentVariants.p}>
-          Descarga todos los comprobantes del dominio (XML, CDR, PDF y JSON) y
-          las recepciones, en archivos ZIP.
+          Exportadores del dominio, como los de Pulp: cada exportación reúne
+          todos los comprobantes (XML, CDR, PDF y JSON) y las recepciones, en
+          archivos ZIP.
         </Content>
       </PageSection>
       <PageSection>
-        {isAdmin ? (
+        {isSuperuser ? (
           <DataView activeState={activeState}>
             <DataViewToolbar
               actions={
                 <ToolbarItem>
                   <GatedButton
                     variant="primary"
-                    isLoading={createExport.isPending}
-                    onClick={() => createExport.mutate(crypto.randomUUID())}
+                    onClick={() => setIsNewOpen(true)}
                   >
-                    Nueva exportación
+                    Nuevo exportador
                   </GatedButton>
                 </ToolbarItem>
               }
               pagination={pager(PaginationVariant.top)}
             />
             <DataViewTable
-              aria-label="Tabla de exportaciones"
+              aria-label="Tabla de exportadores"
               columns={columns}
               rows={rows}
               bodyStates={bodyStates}
@@ -221,9 +399,40 @@ export const ExportList: React.FC = () => {
             <DataViewToolbar pagination={pager(PaginationVariant.bottom)} />
           </DataView>
         ) : (
-          <UnauthorizedState description="No tienes permiso para exportar los datos de este dominio." />
+          <UnauthorizedState description="Solo los administradores de la plataforma exportan los datos de un dominio, como los exportadores de Pulp." />
         )}
       </PageSection>
+      {isSuperuser && selected ? (
+        <PageSection>
+          <Content component={ContentVariants.h2}>
+            Exportaciones de {selected.name}
+          </Content>
+          <ExporterExports key={selected.xh_href} exporter={selected} />
+        </PageSection>
+      ) : null}
+      <NewExporterModal
+        isOpen={isNewOpen}
+        onClose={() => setIsNewOpen(false)}
+      />
+      <ConfirmActionModal
+        isOpen={deleteTarget !== null}
+        title="¿Eliminar el exportador?"
+        body={`Se eliminan ${deleteTarget?.name ?? "el exportador"} y sus exportaciones (sus archivos quedan huérfanos hasta la limpieza). No se puede deshacer.`}
+        confirmLabel="Eliminar"
+        isConfirming={deleteExporter.isPending}
+        onConfirm={() =>
+          deleteTarget &&
+          deleteExporter.mutate(deleteTarget, {
+            onSuccess: () => {
+              if (selected?.xh_href === deleteTarget.xh_href) {
+                setSelected(null);
+              }
+              setDeleteTarget(null);
+            },
+          })
+        }
+        onCancel={() => setDeleteTarget(null)}
+      />
     </>
   );
 };

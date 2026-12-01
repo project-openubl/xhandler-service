@@ -1,5 +1,9 @@
 package io.github.projectopenubl.xhandler.models.jpa;
 
+import io.github.projectopenubl.xhandler.models.jpa.filters.Filters;
+import io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery;
+import io.github.projectopenubl.xhandler.models.jpa.filters.Sql;
+import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.GroupModel;
 import io.github.projectopenubl.xhandler.models.UserModel;
 import io.github.projectopenubl.xhandler.models.UserProvider;
@@ -72,25 +76,54 @@ public class JpaUserProvider implements UserProvider {
     }
 
     @Override
-    public List<UserModel> getUsers(String username, String email, Boolean active, int offset, int limit) {
-        return all(em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u"
+    public List<UserModel> getUsers(String username, String email, Boolean active, ListQuery query, int offset, int limit) {
+        Sql.Params params = new Sql.Params();
+        String extra = query.where(params, (k, v) -> userTerm(k, v, params));
+        var q = em.createNativeQuery("SELECT " + COLUMNS + " FROM xhandler.app_user u"
                         + " WHERE (CAST(:u AS text) IS NULL OR u.username ILIKE '%' || CAST(:u AS text) || '%')"
                         + " AND (CAST(:e AS text) IS NULL OR lower(u.email) = lower(CAST(:e AS text)))"
                         + " AND (CAST(:a AS boolean) IS NULL OR u.is_active = CAST(:a AS boolean))"
-                        + " ORDER BY u.username LIMIT :limit OFFSET :offset")
+                        + " AND (" + extra + ") ORDER BY " + query.orderBy(USER_ORDERING, "username", "u.id") + " LIMIT :limit OFFSET :offset")
                 .setParameter("u", blankToNull(username)).setParameter("e", blankToNull(email)).setParameter("a", active)
-                .setParameter("limit", limit).setParameter("offset", offset)
-                .getResultList());
+                .setParameter("limit", limit).setParameter("offset", offset);
+        params.values().forEach(q::setParameter);
+        return all(q.getResultList());
+    }
+
+    /** pulp's UserViewSet ordering fields. */
+    private static final java.util.Map<String, String> USER_ORDERING = java.util.Map.of("username", "u.username", "email", "u.email",
+            "first_name", "u.first_name", "last_name", "u.last_name", "is_active", "u.is_active", "date_joined", "u.date_joined", "pk", "u.id");
+
+    /** pulp's UserFilter (username, email, names, is_active) and the base filters, as SQL. */
+    private static String userTerm(String key, String value, Sql.Params params) {
+        for (String field : java.util.List.of("username", "email", "first_name", "last_name")) {
+            if (key.equals(field) || key.startsWith(field + "__")) {
+                String sql = Filters.text("u." + field, key.substring(field.length()), value, params, field);
+                if (sql != null) {
+                    return sql;
+                }
+            }
+        }
+        return switch (key) {
+            case "is_active" -> "u.is_active = " + params.add(Boolean.parseBoolean(value));
+            case "xh_id__in" -> Filters.inIds("u.id", Filters.uuids(value, key), params);
+            case "prn__in" -> Filters.inIds("u.id", Filters.prns(value, "xhandler.user", key), params);
+            case "xh_href__in" -> Filters.inIds("u.id", Filters.hrefs(value, "xhandler.user", key), params);
+            default -> throw ApiException.field("q", "El filtro '" + key + "' no existe.");
+        };
     }
 
     @Override
-    public long countUsers(String username, String email, Boolean active) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.app_user u"
+    public long countUsers(String username, String email, Boolean active, ListQuery query) {
+        Sql.Params params = new Sql.Params();
+        String extra = query.where(params, (k, v) -> userTerm(k, v, params));
+        var q = em.createNativeQuery("SELECT count(*) FROM xhandler.app_user u"
                         + " WHERE (CAST(:u AS text) IS NULL OR u.username ILIKE '%' || CAST(:u AS text) || '%')"
                         + " AND (CAST(:e AS text) IS NULL OR lower(u.email) = lower(CAST(:e AS text)))"
-                        + " AND (CAST(:a AS boolean) IS NULL OR u.is_active = CAST(:a AS boolean))")
-                .setParameter("u", blankToNull(username)).setParameter("e", blankToNull(email)).setParameter("a", active)
-                .getSingleResult()).longValue();
+                        + " AND (CAST(:a AS boolean) IS NULL OR u.is_active = CAST(:a AS boolean)) AND (" + extra + ")")
+                .setParameter("u", blankToNull(username)).setParameter("e", blankToNull(email)).setParameter("a", active);
+        params.values().forEach(q::setParameter);
+        return ((Number) q.getSingleResult()).longValue();
     }
 
     @Override

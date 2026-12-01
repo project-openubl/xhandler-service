@@ -24,7 +24,7 @@ import {
 } from "@patternfly/react-core";
 
 import { ApiErrorText } from "@app/components/ApiErrorText";
-import { useAdminPseRejectedRateQuery } from "@app/queries/xhandler-admin/pse";
+import { useAdminPseRejectedRateQuery } from "@app/queries/xhandler/platformPse";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
 import { formatRate, isHalfYearPeriod } from "./rejectedRate";

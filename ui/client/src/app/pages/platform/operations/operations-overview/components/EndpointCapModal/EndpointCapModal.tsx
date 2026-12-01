@@ -14,12 +14,12 @@ import {
   ModalHeader,
 } from "@patternfly/react-core";
 
-import type { Endpoint } from "@app/client/xhandler-admin";
+import type { Endpoint } from "@app/client/xhandler";
 import { ControlledTextField } from "@app/components/ControlledTextField";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
-import { useAdminEndpointCapMutation } from "@app/queries/xhandler-admin/operations";
+import { useAdminEndpointCapMutation } from "@app/queries/xhandler/platformOperations";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import { sunatEndpointLabel } from "@app/utils/sunatEndpointPresentation";
 

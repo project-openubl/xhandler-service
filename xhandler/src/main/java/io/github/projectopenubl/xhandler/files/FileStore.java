@@ -22,6 +22,14 @@ public interface FileStore {
     /** Every key under a prefix (a domain's {@code domain/{id}/}): deletions and migrations find even unreferenced files. */
     java.util.List<String> list(String prefix);
 
+    /**
+     * When {@code key} was stored, or empty when unknown: the orphan cleanup keeps files younger than
+     * its protection time and those it can't date.
+     */
+    default java.util.Optional<java.time.Instant> lastModified(String key) {
+        return java.util.Optional.empty();
+    }
+
     /** Whether the store answers (for /api/v1/status). */
     boolean healthy();
 

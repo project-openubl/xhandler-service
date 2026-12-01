@@ -56,10 +56,10 @@ public class NotificationManager {
         if (inApp) {
             notificationProvider.addNotification(Ids.newId(), domainId, kind, title, body, documentId);
         }
-        DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
-        if (email && domain != null && domain.getNotificationEmail() != null) {
+        java.util.Optional<String> address = email ? notificationProvider.getNotificationEmail() : java.util.Optional.empty();
+        if (address.isPresent()) {
             jobs.enqueue(DomainScope.platform(domainId, Actor.PLATFORM), NotificationEmailJob.NAME, 3,
-                    Map.of("to", domain.getNotificationEmail(), "title", title, "body", body), List.of(), null);
+                    Map.of("to", address.get(), "title", title, "body", body), List.of(), null);
         }
     }
 

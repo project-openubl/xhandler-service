@@ -17,7 +17,7 @@ import { useSubmitError } from "@app/hooks/useSubmitError";
 import {
   useAdminImportPseCertificateMutation,
   useAdminPseCertificateQuery,
-} from "@app/queries/xhandler-admin/pse";
+} from "@app/queries/xhandler/platformPse";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
 import { PendingAuthorizationsCard } from "./components/PendingAuthorizationsCard";

@@ -6,11 +6,12 @@ import {
 } from "@tanstack/react-query";
 
 import {
-  adminListSireCalendar,
-  adminLoadSireCalendar,
+  listSireCalendar,
+  loadSireCalendar,
   type SireCalendarEntry,
   type SireCalendarLoaded,
-} from "@app/client/xhandler-admin";
+} from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
@@ -34,7 +35,8 @@ export const adminSireCalendarQueryOptions = ({ period }: { period: string }) =>
     queryKey: adminSireKeys.calendarPeriod(period),
     queryFn: async () =>
       (
-        await adminListSireCalendar({
+        await listSireCalendar({
+          path: { domain: DEFAULT_DOMAIN },
           query: period ? { period } : undefined,
           throwOnError: true,
         })
@@ -59,7 +61,13 @@ export const useAdminLoadSireCalendarMutation = (
     SireCalendarEntry[]
   >({
     mutationFn: async (entries) =>
-      (await adminLoadSireCalendar({ body: entries, throwOnError: true })).data,
+      (
+        await loadSireCalendar({
+          path: { domain: DEFAULT_DOMAIN },
+          body: entries,
+          throwOnError: true,
+        })
+      ).data,
     onSuccess: async (data, entries) => {
       await queryClient.invalidateQueries({
         queryKey: adminSireKeys.calendar(),

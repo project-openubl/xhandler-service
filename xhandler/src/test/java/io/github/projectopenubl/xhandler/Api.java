@@ -92,16 +92,16 @@ public final class Api {
         return "/xhandler/default/api/v1/domains/" + domainId + "/";
     }
 
-    /** What the old domain-wide roles became (pulp's per-model roles on the domain, V10__pulp_rbac.sql). */
+    /** What the old domain-wide roles became (pulp's per-model roles on the domain, V10__pulp_rbac.sql and V13). */
     public static final List<String> INSIDE_OWNER = List.of("company_creator", "company_owner", "document_owner", "draft_owner", "report_owner",
             "reception_owner", "sire_owner", "catalog_owner", "webhook_owner", "senderdomain_owner", "emailsuppression_owner",
-            "notification_owner", "task_owner");
+            "notification_owner", "task_owner", "sendinghold_viewer");
     static final List<String> INSIDE_OPERATOR = List.of("document_owner", "draft_owner", "report_owner", "reception_owner", "sire_owner",
             "catalog_owner", "task_owner", "company_viewer", "webhook_viewer", "senderdomain_viewer", "emailsuppression_viewer",
-            "notification_viewer");
+            "notification_viewer", "sendinghold_viewer");
     static final List<String> INSIDE_VIEWER = List.of("company_viewer", "document_viewer", "draft_viewer", "report_viewer",
             "reception_viewer", "sire_viewer", "catalog_viewer", "webhook_viewer", "senderdomain_viewer", "emailsuppression_viewer",
-            "notification_viewer", "task_viewer");
+            "notification_viewer", "task_viewer", "sendinghold_viewer");
 
     /** olga (a platform administrator, pulp's superuser) gives {@code roles} to {@code user} on the domain (domain-level). */
     public static void assignRoles(String user, UUID domainId, List<String> roles) {

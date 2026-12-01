@@ -12,8 +12,8 @@ live in.
 ## Files
 
 One module per resource family and backend: `queries/xhandler/<family>.ts` (`domains`, `companies`,
-`tasks`, `status`, …), `queries/xhandler-admin/<family>.ts` (the admin API: `domains`, `pse`,
-…) and `queries/searchpe/<family>.ts` (`contribuyentes`, `versions`, `whoami`, `health`).
+`tasks`, `status`, …; the platform console's superuser endpoints in `platform*.ts`) and
+`queries/searchpe/<family>.ts` (`contribuyentes`, `versions`, `whoami`, `health`).
 Shared types and helpers live in `queries/utils/`; the `QueryClient` in `queries/config.ts`. A module never imports the other backend's modules, except to invalidate
 what its write changes.
 
@@ -118,8 +118,8 @@ on a non-recoverable condition.
 
 Pass/fail rubric for `/eval`. Check changed `queries/` files.
 
-- [ ] The module sits in `queries/xhandler/`, `queries/xhandler-admin/` (the admin API) or
-      `queries/searchpe/` by backend, one per resource family.
+- [ ] The module sits in `queries/xhandler/` or `queries/searchpe/` by backend, one per resource
+      family.
 - [ ] Documented endpoints are called through the generated SDK with `throwOnError: true`;
       public pages pass `xhandlerPublicClient`; any raw call has a comment saying why.
 - [ ] Every `*QueryOptions` factory and `use*Query` / `use*Queries` hook takes **exactly one

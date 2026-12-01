@@ -29,7 +29,7 @@ issuing); its task ADRs become [0007](0007-task-reporting.md).
 | [0009](0009-manual-issuing-drafts.md)             | Manual issuing goes through drafts without a number                 |
 | [0010](0010-public-lookup-captcha.md)             | The OSE validity page verifies with the provider's CAPTCHA widget   |
 | [0011](0011-self-service-domains.md)              | People create their own domains from Dominios                       |
-| [0012](0012-platform-console-admin-api.md)        | Platform admins use the admin API through its own OpenAPI document  |
+| [0012](0012-platform-console-admin-api.md)        | The platform console uses ordinary, superuser-only endpoints        |
 | [0013](0013-support-sessions.md)                  | Support sessions: operators ask, domains approve                    |
 | [0014](0014-pse-first-no-ose.md)                  | PSE first: no OSE role and no OSE route until PSE is complete       |
 | [0015](0015-no-support-sessions.md)               | No support sessions: operators work through the admin API           |

@@ -155,7 +155,7 @@ class DeliveryTest {
     void suppressed_addresses_in_cc_are_dropped() {
         String id = emit(invoice(cliente())).then().statusCode(201).extract().path("id");
         String bounced = "rebote-" + UUID.randomUUID() + "@comprador.pe";
-        as("olga").body(Map.of("address", bounced)).post("/xhandler/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
+        as("olga").body(Map.of("address", bounced)).post("/xhandler/" + nameOf(domain) + "/api/v1/email-suppressions").then().statusCode(201);
         as("alice").body(Map.of("to", List.of("compras@comprador.pe"), "cc", List.of(bounced))).post(base + "/documents/" + id + "/email")
                 .then().statusCode(202);
         await().atMost(WAIT).until(() -> !mailbox.getMailsSentTo("compras@comprador.pe").isEmpty());
@@ -179,7 +179,7 @@ class DeliveryTest {
         String id = emit(invoice(cliente())).then().statusCode(201).extract().path("id");
         String address = "rebote-" + UUID.randomUUID() + "@comprador.pe";
         as("olga").body(Map.of("address", address, "reason", "hard_bounce"))
-                .post("/xhandler/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
+                .post("/xhandler/" + nameOf(domain) + "/api/v1/email-suppressions").then().statusCode(201);
         as("alice").body(Map.of("to", List.of(address))).post(base + "/documents/" + id + "/email").then().statusCode(400)
                 .body(org.hamcrest.Matchers.containsString("Los destinatarios rebotaron antes y no se les envía correo."));
         as("alice").get(base + "/email-suppressions").then().statusCode(200).body("address", hasItem(address));

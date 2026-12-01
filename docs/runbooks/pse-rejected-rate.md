@@ -4,7 +4,7 @@ RS 199-2015 art. 7: rejected CDRs of documents the platform signs as PSE must st
 10% the first year and 5% afterwards, per half-year. The alert warns at 4%.
 
 ```bash
-curl -s -H "Authorization: Bearer $TOKEN" "$URL/api/admin/v1/pse/rejected-rate" | jq
+curl -s -H "Authorization: Bearer $TOKEN" "$URL/xhandler/default/api/v1/pse-platform/rejected-rate" | jq
 ```
 
 - Find which domains and codes drive it (the admin API's identifiers and codes; the domain shares

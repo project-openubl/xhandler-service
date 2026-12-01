@@ -327,9 +327,18 @@ company           id, domain_id, ruc, razon_social, nombre_comercial, direccion(
                   (software|pse),
                   cuenta_detracciones, es_agente_percepcion, es_agente_retencion,
                   pdf_template_*, pdf_options (json), email_* settings, lookup_provider,
-                  delivered_on_emit_default, ruc_verified_at, switching (bool), sending_paused, active,
+                  delivered_on_emit_default, ruc_verified_at, switching (bool), active,
                   libro_reclamaciones_url   -- the issuer's own, shown in the buyer portal (§12)
                   UNIQUE(ruc, sunat_env) WHERE active          -- global, across domains (§6)
+sending_hold      id, domain_id, company_id? (null = the whole domain), created_by -- a pause of the
+                  sending to SUNAT, its own resource (`{root}{domain}/api/v1/sending-holds/`: list
+                  and detail with view_sendinghold, through sendinghold_viewer, which V13 gives
+                  whoever holds a company role on the domain; create with
+                  add_sendinghold and delete with delete_sendinghold, which only the locked role
+                  sendinghold_owner and the superuser hold); the reconciler sends nothing it covers
+notification_setting domain_id, notification_email -- the notification address, off the domain
+exporter          id, domain_id, name (unique in the domain) -- pulpcore's Exporter; domain_export
+                  rows (its exports) hang from it
 credential        id, owner_type (company|platform), owner_id?, kind (sol|gre|sire|validity|
                   smtp|lookup), secret (envelope-encrypted), pool (platform SOL pool)
 signing_key       id, owner (company|platform_pse), hsm_label | wrapped_key,
@@ -793,7 +802,7 @@ How it runs:
 - `sire_period` per company, environment, register (`rvie`, `rce`) and period: `requested` → `proposal_ready` (proposal stored and reconciled: what SUNAT lacks, what it has that isn't stored, different totals) → `submitting` → `submitted` → `accepted`, plus `error`, `credentials` (resumes by itself when the `sire` credentials are saved) and `unknown`. Requests and replacements are jobs; the `sire.poll` job (every 5 minutes) follows the tickets. A proposal request is claimed on the row before SUNAT is called; every later change is a compare-and-set on the state and the ticket. Failed exchanges back off exponentially (up to 6 hours) and end in `error` after 20 attempts.
 - The replacement is generated from the stored rows (§11.9) in SUNAT's layout, zipped, and sent with its SHA-256. Submitting is ADMIN, and refused while documents of the period have no final answer, while amounts are missing, and — unless the admin acknowledges it (audited) — when the reconciliation doesn't match, because what SUNAT has and the platform doesn't would be dropped.
 - A replacement whose answer was lost (timeout, a crashed job left in `submitting` for 10 minutes) is `unknown`: SUNAT may have it, so it is resent only after the admin confirms in SOL that SUNAT didn't get it (`confirm_not_received`, audited). Starting over after `accepted` or a reviewed proposal needs ADMIN.
-- The deadline calendar (`sire_calendar`, by period and RUC last digit) is loaded by platform admins (`PUT /xhandler/api/admin/v1/sire/calendar`); the daily `sire.deadlines` job notifies once per company and period (`sire_deadline_notice`) 3 days before an unaccepted sales register is due.
+- The deadline calendar (`sire_calendar`, by period and RUC last digit) is loaded by platform admins (`PUT /xhandler/default/api/v1/sire-calendar`); the daily `sire.deadlines` job notifies once per company and period (`sire_deadline_notice`) 3 days before an unaccepted sales register is due.
 - The engine's SIRE calls answer within 100 seconds (below the app's read timeout); only `invalid_grant`/`invalid_client` answers count as rejected credentials (429 and others are retried).
 - SIRE has no beta: production, or the SUNAT fake (whose proposals come from the documents it received). The REST paths follow SUNAT's SIRE manual and are verified against the fake only until a production round trip (C-track).
 
@@ -876,7 +885,7 @@ xhandler-ui issues documents by hand (§18) through drafts: `POST …/companies/
 
 How it runs:
 
-- Export: `POST /xhandler/{domain}/api/v1/exports` (`export_domain`; one at a time, `409 export_in_progress` while one is being built) → a job writes parts of at most 300 documents (XML, CDR, PDF and a JSON each, named `env/RUC-TT-SERIE-NUMERO` like SUNAT, so two companies never collide), parts of receptions, and an index; memory stays bounded by one part. Parts are downloaded one by one (audited). An export whose job died shows as failed.
+- Export, as pulpcore's exporters (superuser only, no access policy): `{root}{domain}/api/v1/exporters/xhandler/domain/` (create `201`, rename by `PUT`/`PATCH` and delete as tasks, `last_export`), and its `…/{pk}/exports/` (create → `202 {task}` holding the exporter; list, detail with `task`, `exported_resources` and `output_file_info` by file name; delete `204`, its files become orphans; download `…/exports/{pk}/files/{name}`). The export task writes parts of at most 300 documents (XML, CDR, PDF and a JSON each, named `env/RUC-TT-SERIE-NUMERO` like SUNAT, so two companies never collide), parts of receptions, and an index; memory stays bounded by one part. Parts are downloaded one by one (audited). An export whose job died shows as failed.
 - Deletion, as pulpcore: `DELETE /xhandler/default/api/v1/domains/{pk}` (`delete_domain`, owners) always answers `202 {task}` (the default domain is a 400). The `domains.delete` task (in the request's domain, the domain reserved exclusively; asked from the domain's own prefix it runs in the default domain, since a task of the domain would be among the rows it deletes) fails with a protected-resource error (`error_code` `XH0029`, pulp's ProtectedResourceError) while the domain still has companies, as pulp's PROTECT foreign keys; otherwise it deletes every file under the domain's storage prefix, then every row of every table with a `domain_id` and the domain row itself (the SECURITY DEFINER `purge_domain`, in as many passes as foreign keys need, which refuses again if a company appeared meanwhile). Nothing of it is kept: its name is free again. A failed task leaves the domain as it was (there is no recovery, as pulp's). Keycloak users are closed by the platform's offboarding (outside the service).
 
 ---
@@ -908,15 +917,12 @@ The service does SUNAT work. Billing, plans, quotas and usage rate limits are ow
 - **Traces**: OpenTelemetry across Quarkus and the engine. The app samples every trace and exports OTLP over gRPC (`:4317`) unless the deployment sets the endpoint and protocol (the operator: one OTLP/HTTP endpoint for app and engine); OpenTelemetry metrics and logs stay off, metrics go through Micrometer/Prometheus. These are pinned in `application.properties`, since Quarkus 4 changed the defaults.
 - **Health and status**: `/q/health` (liveness/readiness) for Kubernetes. `/xhandler/api/v1/status` reports versions (service, engine, xhandler-rust revision), online workers, database, storage and HSM health, queue depth, and SUNAT availability per environment (`sunat`: each SUNAT service's breaker state and pause, §24.2; `available` when every service seen answers).
 - **Engine performance budget** (per document, typical invoice, one core): build + validate (XSD + rules) + sign-prepare under 5 ms at p99, excluding the HSM signature. It is tracked with `criterion` benchmarks. CI gates on **instruction counts** (`iai-callgrind`), which are stable on shared runners, failing on a regression above 10%. Wall-clock benchmarks run nightly on dedicated hardware.
-- **Admin API** (`/xhandler/api/admin/v1`, Keycloak realm role `platform-admin`, e.g. the `xhandler-admin` service account): platform operations over HTTP, so operators need no database credentials and every action on domain data is audited (`xhandler.audit` log lines, §16). There is no dedicated CLI: the runbooks call it with `curl` through a small `api` shell helper (`docs/runbooks/README.md`), and the UI's **Plataforma** section calls it for platform admins (ADR 0012). It has its **own OpenAPI document**, never the public one: every admin resource carries the SmallRye profile `admin` (`x-smallrye-profile-admin`), the public document excludes that profile and the named document `admin` includes only it; it is stored at build time in `target/openapi-admin/openapi.json` (the UI generates its admin client from it) and served at `/q/openapi-admin` to platform admins only. Admin operationIds start with `admin` (operationIds are unique across both documents) and bodies are typed records (`representations/idm/admin/`). Operations:
-  - `POST keys/rotate` (re-wrap every secret and key with the current master key);
-  - `POST documents/{id}/retry`, `POST domains/{id}/retry` (one document, or in bulk by filter);
-  - `POST …/hold` / `…/release` (document, company, domain, endpoint);
-  - `GET endpoints`, `PUT endpoints/{id}` (breaker, cap and hold per SUNAT endpoint);
-  - `POST jobs/{id}/cancel`, `POST jobs/purge`;
-  - `POST repair/{task}` (`partitions`: create missing partitions now; `requeue-stuck`: make due any non-definitive document no automatic attempt would pick up);
-  - `GET migrations`;
-  - reads for the console: `GET domains?q=&limit=&offset=` and `GET domains/{domain}` (every domain's account metadata: name, holds, company count, `status` always `active` until the console is redesigned; through the `admin_domains` SECURITY DEFINER function), `GET domains/{domain}/companies` (audited as `domain.companies_listed`), `GET pse/certificate`.
+- **Platform endpoints, superuser only** (pulpcore's fallback policy: a viewset without an access policy is for the superuser, here the Keycloak realm role `platform-admin`, e.g. the `xhandler-admin` service account): platform operations over HTTP under the ordinary API, called under the default domain (`/xhandler/default/api/v1/…`), so operators need no database credentials and every action on domain data is audited (`xhandler.audit` log lines, §16). There is no separate admin API or OpenAPI document any more (it was `/xhandler/api/admin/v1`). There is no dedicated CLI: the runbooks call it with `curl` through a small `api` shell helper (`docs/runbooks/README.md`).
+  - `POST keys/rotate` (re-wrap every secret and key with the current master key), `GET migrations`, `POST repair/partitions` and `POST repair/requeue-stuck` (pulp's `repair/`);
+  - `sunat-endpoints/` (list, detail, `PATCH` the concurrency cap, `POST …/hold` / `…/release`);
+  - `pse-platform/…` (the platform's PSE certificate, SOL users, authorizations to approve and their evidence, the rejected-CDR rate) and `sire-calendar` (SUNAT's deadline calendar);
+  - in each domain: the superuser acts on any document (`POST documents/{id}/retry|hold|release`, `POST documents/retry` in bulk by filter), task (`PATCH tasks/{id}` to cancel, `POST tasks/purge`), sending hold, exporter and email suppression (`POST email-suppressions`), and sees every domain in the domain list and every domain's companies (pulp's superuser bypasses queryset scoping); the console's domain pages read those ordinary endpoints;
+  - `POST orphans/cleanup/` in each domain (pulp's orphan cleanup: a task deletes the domain's files no row references, older than `orphan_protection_time` minutes, default `xhandler.orphans.protection-time` = 1440).
   Resetting a Keycloak user's password is done in Keycloak itself (admin console or `kcadm.sh`).
 - **Runbooks**: a stuck queue, SUNAT outage, HSM outage, a certificate expiring, a breach.
 

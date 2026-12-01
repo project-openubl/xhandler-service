@@ -20,16 +20,6 @@ public interface DomainModel extends Model {
 
     void setCreatedBy(String createdBy);
 
-    /** Holds SUNAT attempts for all its documents (DESIGN.md §24.1) */
-    boolean isSendingPaused();
-
-    void setSendingPaused(boolean sendingPaused);
-
-    /** Where domain notifications are emailed (DESIGN.md §26.6) */
-    String getNotificationEmail();
-
-    void setNotificationEmail(String notificationEmail);
-
     Instant getCreatedAt();
 
     void setCreatedAt(Instant createdAt);

@@ -16,7 +16,7 @@ import java.util.Set;
 public enum LockedRole {
     DOMAIN_CREATOR("domain_creator", "Crea dominios.", EnumSet.of(ADD_DOMAIN)),
     DOMAIN_OWNER("domain_owner", "Todas las acciones sobre un dominio.",
-            EnumSet.of(VIEW_DOMAIN, CHANGE_DOMAIN, DELETE_DOMAIN, MANAGE_ROLES_DOMAIN, EXPORT_DOMAIN)),
+            EnumSet.of(VIEW_DOMAIN, CHANGE_DOMAIN, DELETE_DOMAIN, MANAGE_ROLES_DOMAIN)),
     DOMAIN_VIEWER("domain_viewer", "Ve un dominio.", EnumSet.of(VIEW_DOMAIN)),
     COMPANY_CREATOR("company_creator", "Registra empresas.", EnumSet.of(ADD_COMPANY)),
     COMPANY_OWNER("company_owner", "Todas las acciones sobre una empresa.",
@@ -46,6 +46,9 @@ public enum LockedRole {
     EMAIL_SUPPRESSION_VIEWER("emailsuppression_viewer", "Ve la lista de supresión de correo.", EnumSet.of(VIEW_EMAIL_SUPPRESSION)),
     NOTIFICATION_OWNER("notification_owner", "Gestiona avisos y sus ajustes.", EnumSet.of(VIEW_NOTIFICATION, CHANGE_NOTIFICATION)),
     NOTIFICATION_VIEWER("notification_viewer", "Ve avisos.", EnumSet.of(VIEW_NOTIFICATION)),
+    SENDING_HOLD_OWNER("sendinghold_owner", "Pausa y reanuda el envío a SUNAT.",
+            EnumSet.of(VIEW_SENDING_HOLD, ADD_SENDING_HOLD, DELETE_SENDING_HOLD)),
+    SENDING_HOLD_VIEWER("sendinghold_viewer", "Ve las pausas de envío a SUNAT.", EnumSet.of(VIEW_SENDING_HOLD)),
     TASK_OWNER("task_owner", "Todas las acciones sobre una tarea.",
             EnumSet.of(VIEW_TASK, CHANGE_TASK, DELETE_TASK, MANAGE_ROLES_TASK)),
     TASK_VIEWER("task_viewer", "Ve tareas.", EnumSet.of(VIEW_TASK)),

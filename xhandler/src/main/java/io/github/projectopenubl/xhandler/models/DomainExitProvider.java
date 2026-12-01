@@ -11,12 +11,6 @@ import java.util.UUID;
  */
 public interface DomainExitProvider {
 
-    /** A row of {@code domain_export}; {@code parts} as stored (JSON text, with storage keys). */
-    record ExportRow(UUID id, String status, String parts, Integer documents, String detail, Instant createdAt, Instant doneAt) {}
-
-    /** The {@code parts} column of an export that exists (JSON text, null while not done). */
-    record ExportParts(String parts) {}
-
     /** A document to export; the values other than ids, timestamp and storage keys are as read from the database. */
     record ExportDocumentRow(UUID id, Object ruc, Object sunatEnv, Object tipoComprobante, Object serie, Object numero, Object fechaEmision,
             Object status, Object sunatCode, Object moneda, Object total, Object customerTipo, Object customerNumero, Instant createdAt,
@@ -25,23 +19,6 @@ public interface DomainExitProvider {
     /** A reception to export; the values other than the id and storage keys are as read from the database. */
     record ExportReceptionRow(UUID id, Object ruc, Object supplierRuc, Object tipoComprobante, Object serie, Object numero, Object fechaEmision,
             Object validityState, String xmlRef, String pdfRef, String cdrRef) {}
-
-    /** Whether an export is still being built. */
-    boolean hasPendingExport();
-
-    void addExport(UUID id, UUID domainId, String requestedBy);
-
-    void setExportJob(UUID id, UUID jobId);
-
-    /** Fails pending exports whose job died (failed or canceled); returns how many. */
-    int failInterruptedExports();
-
-    /** The 20 most recent exports. */
-    List<UUID> getRecentExportIds();
-
-    Optional<ExportRow> getExport(UUID id);
-
-    Optional<ExportParts> getExportParts(UUID id);
 
     void markExportDone(UUID id, String partsJson, int documents);
 

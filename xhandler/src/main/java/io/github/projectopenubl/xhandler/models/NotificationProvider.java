@@ -44,6 +44,12 @@ public interface NotificationProvider {
 
     void setNotificationPreference(UUID domainId, String kind, boolean email, boolean inApp);
 
+    /** The open domain's notification address (its notification settings), or empty. */
+    Optional<String> getNotificationEmail();
+
+    /** Sets (or clears, with null) the open domain's notification address. */
+    void setNotificationEmail(UUID domainId, String email);
+
     /** {@code xhandler.expiring_certificates(days)}. */
     List<ExpiringCertificate> getExpiringCertificates(int days);
 
