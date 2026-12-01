@@ -52,22 +52,44 @@ test("looks up a task by id and reports an unknown one", async ({ page }) => {
 });
 
 test("runs harmless maintenance and lists the migrations", async ({ page }) => {
+  // Clicks a page button until its confirmation dialog opens: the page may still re-render.
+  const openDialog = async ({
+    button,
+    title,
+  }: {
+    button: string;
+    title: string;
+  }) => {
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(async () => {
+      await page.getByRole("button", { name: button }).click();
+      await expect(dialog).toBeVisible({ timeout: 2_000 });
+    }).toPass();
+    return dialog;
+  };
+
   await page.goto("/plataforma/envios");
 
   // Purging only jobs older than ~11 years deletes nothing.
   await page.getByLabel(/Purgar tareas terminadas/).fill("100000");
-  await page.getByRole("button", { name: "Purgar tareas" }).click();
-  await page
-    .getByRole("dialog", { name: "¿Purgar las tareas terminadas?" })
+  await (
+    await openDialog({
+      button: "Purgar tareas",
+      title: "¿Purgar las tareas terminadas?",
+    })
+  )
     .getByRole("button", { name: "Purgar tareas" })
     .click();
   await expect(
     page.getByText(/Se borraron \d+ tareas terminadas/),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Crear particiones" }).click();
-  await page
-    .getByRole("dialog", { name: "¿Crear las particiones que falten?" })
+  await (
+    await openDialog({
+      button: "Crear particiones",
+      title: "¿Crear las particiones que falten?",
+    })
+  )
     .getByRole("button", { name: "Crear particiones" })
     .click();
   await expect(
@@ -75,9 +97,12 @@ test("runs harmless maintenance and lists the migrations", async ({ page }) => {
   ).toBeVisible();
 
   // Key rotation only confirms here.
-  await page.getByRole("button", { name: "Rotar llaves" }).click();
-  await page
-    .getByRole("dialog", { name: "¿Rotar las llaves?" })
+  await (
+    await openDialog({
+      button: "Rotar llaves",
+      title: "¿Rotar las llaves?",
+    })
+  )
     .getByRole("button", { name: "Volver" })
     .click();
 
