@@ -49,7 +49,9 @@ import jakarta.ws.rs.POST;
 import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -72,6 +74,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * set one by one too; and every domain has its own status.
  */
 @Path("/{domain}/api/v1")
+@Produces(MediaType.APPLICATION_JSON)
 public class DomainResource {
 
     private static final Pattern NAME = Pattern.compile("[-a-zA-Z0-9_]{1,50}");
