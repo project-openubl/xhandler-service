@@ -10,6 +10,7 @@ import {
 
 import {
   type AccessLink,
+  type AsyncOperationResponse,
   cancelVoid,
   createDocumentAccessLink,
   type DocumentView,
@@ -27,7 +28,6 @@ import {
   type ListDocumentsData,
   markDocumentDelivered,
   type PageDocumentView,
-  type Queued,
   releaseDocument,
   retryDocument,
   revokeDocumentAccessLinks,
@@ -482,14 +482,18 @@ export interface IDocumentEmailVariables {
 /** `POST …/documents/{id}/email`: `202`, a job sends it. */
 export const useDocumentEmailMutation = (
   options?: IMutationCallbacks<
-    Queued,
+    AsyncOperationResponse,
     IDocumentEmailVariables,
     XhandlerAxiosError
   >,
 ) => {
   const domain = useSelectedDomain();
   const invalidate = useInvalidateDocument();
-  return useMutation<Queued, XhandlerAxiosError, IDocumentEmailVariables>({
+  return useMutation<
+    AsyncOperationResponse,
+    XhandlerAxiosError,
+    IDocumentEmailVariables
+  >({
     mutationFn: async ({ documentId, body }) =>
       (
         await emailDocument({

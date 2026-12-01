@@ -104,7 +104,7 @@ const StatusBody: React.FC<IStatusBodyProps> = ({ status }) => {
   const queues = dataViewBodyStates({
     columnCount: queueColumns.length,
     isEmpty: queueRows.length === 0,
-    emptyState: <TableEmptyState title="No hay trabajos en cola" />,
+    emptyState: <TableEmptyState title="No hay tareas en cola" />,
   });
 
   return (
@@ -230,7 +230,7 @@ const StatusBody: React.FC<IStatusBodyProps> = ({ status }) => {
       </StackItem>
       <StackItem>
         <Card>
-          <CardTitle component="h2">Colas de trabajos</CardTitle>
+          <CardTitle component="h2">Colas de tareas</CardTitle>
           <CardBody>
             <DataView activeState={queues.activeState}>
               <DataViewTable

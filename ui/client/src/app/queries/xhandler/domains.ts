@@ -9,13 +9,12 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  type AsyncOperationResponse,
   createDomain,
   type CreateDomainWritable,
   deleteDomain,
   type Domain,
   getDomain,
-  getJob,
-  type JobView,
   listDomains,
   type ListDomainsData,
   migrateDomainStorage,
@@ -24,6 +23,7 @@ import {
   partialUpdateDomain,
   type PatchDomainWritable,
   setDomainLabel,
+  type Task,
   unsetDomainLabel,
 } from "@app/client/xhandler";
 import { DEFAULT_DOMAIN } from "@app/constants";
@@ -33,7 +33,7 @@ import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
 import { type IBatchResult, settleBatch } from "../utils/settleBatch";
-import { isTerminalJobState, jobKeys } from "./jobs";
+import { taskKeys, waitForTask } from "./tasks";
 
 export const DomainsQueryKey = "domains";
 
@@ -125,38 +125,15 @@ export const useDomainDetailQuery = ({ domain }: { domain: string }) =>
 export const useSuspenseDomainDetailQuery = ({ domain }: { domain: string }) =>
   useSuspenseQuery(domainDetailQueryOptions({ domain }));
 
-/** Thrown when a domain job ends other than `completed`: its error, as the job returned it. */
+/** Thrown when a domain task ends other than `completed`: its error, as the task returned it. */
 export class DomainJobError extends Error {
-  constructor(readonly job: JobView) {
+  constructor(readonly task: Task) {
     super(
-      typeof job.error?.description === "string"
-        ? job.error.description
-        : `El trabajo ${job.name ?? ""} terminó como ${job.state ?? ""}`,
+      task.error?.description ??
+        `La tarea ${task.name ?? ""} terminó como ${task.state ?? ""}`,
     );
   }
 }
-
-/**
- * Polls a domain job until it ends. A rename moves the domain, so the job is looked up under
- * each of `names` (the old one 404s once the job ran, the new one before).
- */
-const waitForDomainJob = async ({
-  jobId,
-  names,
-}: {
-  jobId: string;
-  names: string[];
-}): Promise<JobView> => {
-  for (;;) {
-    for (const domain of names) {
-      const { data } = await getJob({ path: { domain, jobId } });
-      if (data && isTerminalJobState(data.state)) {
-        return data;
-      }
-    }
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-  }
-};
 
 export interface IDomainUpdateVariables {
   /** The domain's current name (its path). */
@@ -165,8 +142,9 @@ export interface IDomainUpdateVariables {
 }
 
 /**
- * `PATCH /domains/{domain}` (`change_domain`): asynchronous, as pulpcore's AsyncUpdateMixin.
- * Answers `202` with a job; this waits for it and answers the domain as it ended, so a rename
+ * `PATCH /domains/{domain}` (`change_domain`), pulpcore's AsyncUpdateMixin: `200` with the
+ * domain when nothing changes, else `202` with the task; this waits for the task (it runs in the
+ * default domain, so a rename doesn't move it) and answers the domain as it ended, so a rename
  * gets the new name in `data.name` and the caller follows it.
  */
 export const useDomainUpdateMutation = (
@@ -183,18 +161,18 @@ export const useDomainUpdateMutation = (
     IDomainUpdateVariables
   >({
     mutationFn: async ({ domain, body }) => {
-      const job = (
-        await partialUpdateDomain({
-          path: { domain: DEFAULT_DOMAIN, name: domain },
-          body,
-          throwOnError: true,
-        })
-      ).data;
-      const name = body.name ?? domain;
-      const ended = await waitForDomainJob({
-        jobId: job.id ?? "",
-        names: name === domain ? [domain] : [name, domain],
+      const answer = await partialUpdateDomain({
+        path: { domain: DEFAULT_DOMAIN, name: domain },
+        body,
+        throwOnError: true,
       });
+      if (answer.status === 200) {
+        return answer.data as Domain;
+      }
+      const name = body.name ?? domain;
+      const ended = await waitForTask(
+        (answer.data as AsyncOperationResponse).task ?? "",
+      );
       if (ended.state !== "completed") {
         throw new DomainJobError(ended);
       }
@@ -215,7 +193,7 @@ export const useDomainUpdateMutation = (
       }
       queryClient.setQueryData(domainKeys.detail(name), data);
       await queryClient.invalidateQueries({ queryKey: domainKeys.lists() });
-      await queryClient.invalidateQueries({ queryKey: jobKeys.all() });
+      await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
       await options?.onSuccess?.(data, variables);
     },
     onError: options?.onError,
@@ -314,17 +292,21 @@ export interface IDomainMigrateVariables {
 
 /**
  * `POST /domains/{domain}/migrate` (`change_domain`), pulpcore's storage migration: `202` with
- * the job that copies the domain's files and switches it; the domain shows `migrating` meanwhile.
+ * the task that copies the domain's files and switches it; the domain shows `migrating` meanwhile.
  */
 export const useDomainMigrateMutation = (
   options?: IMutationCallbacks<
-    JobView,
+    AsyncOperationResponse,
     IDomainMigrateVariables,
     XhandlerAxiosError
   >,
 ) => {
   const queryClient = useQueryClient();
-  return useMutation<JobView, XhandlerAxiosError, IDomainMigrateVariables>({
+  return useMutation<
+    AsyncOperationResponse,
+    XhandlerAxiosError,
+    IDomainMigrateVariables
+  >({
     mutationFn: async ({ domain, body }) =>
       (
         await migrateDomainStorage({
@@ -338,7 +320,7 @@ export const useDomainMigrateMutation = (
       await queryClient.invalidateQueries({
         queryKey: domainKeys.detail(variables.domain),
       });
-      await queryClient.invalidateQueries({ queryKey: jobKeys.all() });
+      await queryClient.invalidateQueries({ queryKey: taskKeys.all() });
       await options?.onSuccess?.(data, variables);
     },
     onError: options?.onError,
@@ -347,13 +329,17 @@ export const useDomainMigrateMutation = (
 
 /**
  * `DELETE /domains/{domain}` (`delete_domain`, owners): asynchronous, as pulpcore's. `202` with
- * the domain `deleting` while a job removes it; `409` while it still has companies.
+ * the task that removes it (the domain shows `deleting` meanwhile); `409` while it still has companies.
  */
 export const useDomainDeleteMutation = (
-  options?: IMutationCallbacks<Domain, Domain, XhandlerAxiosError>,
+  options?: IMutationCallbacks<
+    AsyncOperationResponse,
+    Domain,
+    XhandlerAxiosError
+  >,
 ) => {
   const queryClient = useQueryClient();
-  return useMutation<Domain, XhandlerAxiosError, Domain>({
+  return useMutation<AsyncOperationResponse, XhandlerAxiosError, Domain>({
     mutationFn: async (deleted) =>
       (
         await deleteDomain({
@@ -362,7 +348,7 @@ export const useDomainDeleteMutation = (
         })
       ).data,
     onSuccess: async (data, deleted) => {
-      // Its pages are 404s from now on; the list shows it deleting until the job is done
+      // Its pages are 404s from now on; the list shows it deleting until the task is done
       queryClient.removeQueries({
         predicate: (query) =>
           query.queryKey[1] === "detail" &&

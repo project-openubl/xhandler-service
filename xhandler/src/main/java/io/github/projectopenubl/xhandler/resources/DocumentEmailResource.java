@@ -1,6 +1,5 @@
 package io.github.projectopenubl.xhandler.resources;
 
-import io.github.projectopenubl.xhandler.representations.idm.QueuedRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.EmailRequestRepresentation;
 import io.github.projectopenubl.xhandler.models.DocumentProvider;
 import io.github.projectopenubl.xhandler.models.CompanyProvider;
@@ -60,8 +59,8 @@ public class DocumentEmailResource {
         this.emailProvider = emailProvider;
     }
 
-    @APIResponse(responseCode = "202", description = "Correo encolado: lo envía un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = QueuedRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "Correo encolado: lo envía una tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = io.github.projectopenubl.xhandler.representations.idm.AsyncOperationResponse.class)))
     @Operation(operationId = "emailDocument")
     @POST
     @Transactional
@@ -91,7 +90,7 @@ public class DocumentEmailResource {
         JobModel job = jobs.enqueue(scope, DocumentEmailJob.NAME, 3, Map.of("document_id", documentId.toString(), "to", request.to(), "cc", cc,
                 "include_cdr", Boolean.TRUE.equals(request.includeCdr())), List.of(), null);
         auditor.record(scope, "document.email_requested", "document", documentId, Map.of("to", String.join(",", request.to())));
-        return Response.status(202).entity(new QueuedRepresentation(job.getId(), "xh:job:" + job.getId())).build();
+        return TaskResource.accepted(domainName, job);
     }
 
     /**

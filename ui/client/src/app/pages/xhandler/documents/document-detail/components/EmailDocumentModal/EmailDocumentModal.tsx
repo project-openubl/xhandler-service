@@ -21,8 +21,8 @@ import {
 
 import type { DocumentView } from "@app/client/xhandler";
 import { FormSubmitError } from "@app/components/FormSubmitError";
-import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import { useDocumentEmailMutation } from "@app/queries/xhandler/documents";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
@@ -44,7 +44,7 @@ export const EmailDocumentModal: React.FC<IEmailDocumentModalProps> = ({
 }) => {
   const formId = useId();
   const titleId = useId();
-  const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
 
   const {
@@ -57,11 +57,11 @@ export const EmailDocumentModal: React.FC<IEmailDocumentModalProps> = ({
   });
 
   const emailDocument = useDocumentEmailMutation({
-    onSuccess: (_data, { body }) =>
-      addNotification({
-        variant: "info",
+    onSuccess: (response, { body }) =>
+      reportStarted({
+        response,
         title: "Se programó el envío del correo",
-        description: `Un trabajo lo enviará a ${body.to.join(", ")}.`,
+        description: `Una tarea lo enviará a ${body.to.join(", ")}.`,
       }),
     onError: (error) =>
       setSubmitError(

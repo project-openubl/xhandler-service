@@ -527,19 +527,26 @@ The GRE REST API and SIRE have their own error codes, published in their manuals
 
 ---
 
-## 10. Job system
+## 10. Tasks
 
-Modeled on pulpcore's tasking (`pulpcore/tasking/worker.py`, `tasks.py`, `models/task.py`), kept entirely in Postgres.
+pulpcore's tasking (`pulpcore/tasking/worker.py`, `tasks.py`, `models/task.py`), kept entirely in Postgres. Background work runs as **tasks** (the table and the internal code keep the older name `job`).
+
+- **Every task belongs to a domain.** A request dispatches its task in the request's domain (pulp's `get_domain()`), so a domain operation requested under `/xhandler/default/api/v1/domains/{name}/` runs in the default domain, where a rename can't move it; platform work (schedules, the reconciler's system tasks) runs in the default domain too.
+- **Reservations are pulp's.** Model resources are PRNs (`prn:xhandler.domain:<uuid>`, `prn:xhandler.company:<uuid>`); other resources keep a free name (`document:<id>`, `sire:<id>`, `schedule:<name>`). A `shared:` prefix marks a shared reservation. Every task takes its domain's PRN as an implicit **shared** resource unless it reserves the domain exclusively (a trigger adds it to every row, whoever inserts it): a task exclusive on a domain (update, migrate, delete) waits for the domain's other tasks and blocks new ones.
+- **The API is pulp's** (`/{domain}/api/v1/tasks/`, `xhandler.view_task`): the list with pulp's filters (`state`, `state__in`, `state__ne`, `name`, `name__contains`, `name__in`, `name__ne`, `logging_cid`, datetime bounds on `xh_created`, `started_at`, `finished_at`, `unblocked_at`, `reserved_resources[__in]`, `exclusive_resources[__in]`, `shared_resources[__in]`, `created_resources`, `xh_id__in`, `prn__in`, `ordering`, newest first), the task (`xh_href`, `prn` `prn:xhandler.task:<uuid>`, `xh_created`, `xh_last_updated`, `state`, `name`, `logging_cid`, `created_by`, times, `error` `{description, traceback, error_code}`, `worker` (always null, as pulp), `parent_task`, `child_tasks`, `created_resources` + `created_resource_prns`, `reserved_resources_record`, `result`, `xh_domain`), cancel by `PATCH {"state": "canceled"}` (`xhandler.change_task`; 200 once canceling or canceled, 409 with the task otherwise, 400 for another state), `DELETE` of a finished task (`xhandler.delete_task`; 409 while it runs) and `POST …/tasks/purge/` (`finished_before`, `states`) → `202 {task}`. Whoever dispatched a task may read and cancel it in any domain (pulp's `task_user_dispatcher`; the RBAC phase makes it an object role).
+- **Every write that starts work answers `202 {"task": href}`** (pulp's OperationPostponedResponse): domain update, migrate and delete, company delete, exports, reports, SIRE proposals and replacements, document emails, task purge. What a task creates is in its `created_resources`. An update with nothing to change answers `200` with the object and dispatches nothing (pulp's AsyncUpdateMixin).
+- **Task errors** carry an `error_code` only for known failures (`XHnnnn`, numbered after pulp's `PLPnnnn` where pulp has the same failure: `XH0000` internal error, `XH0007` domain protected, `XH0015` export error, `XH0029` protected resource).
 
 ### 10.1 Tables
 
 ```
-job            id, seq bigserial (ordering), domain_id, name,
-               state (waiting|running|completed|failed|canceling|canceled),
+job            id, seq bigserial (ordering), domain_id (never null), name,
+               state (waiting|skipped|running|completed|failed|canceling|canceled),
                priority_class, run_at, unblocked_at?,
-               reserved_resources text[] (exclusive), credential_id?,
+               reserved_resources text[] (exclusive, or shared: prefixed), credential_id?,
                attempt, args (json), result (json), error (json), worker, started_at,
-               finished_at, correlation_id, created_resources (json)
+               finished_at, correlation_id (logging_cid), created_resources (json),
+               parent_task_id?, created_by? (the dispatching user)
 job_schedule   name, job_name, interval, next_run_at, last_job_id
 worker         name, role, last_heartbeat
 ```
@@ -550,7 +557,7 @@ Indexes:
 - partial btree on `(priority_class, seq) WHERE state = 'waiting'`;
 - partial btree on `(unblocked_at) WHERE state = 'waiting' AND unblocked_at IS NOT NULL`.
 
-The job API is shaped like Pulp's tasks (state, timestamps, error, created resources, links), so pulp-ui-2's task-reporting patterns apply to xhandler-ui.
+The task API is pulp's (above), so pulp-ui-2's task-reporting patterns apply to xhandler-ui (ADR 0007).
 
 ### 10.2 Resources
 
@@ -570,7 +577,7 @@ This is pulpcore's two-step design: a single "unblocker" decides what may run, a
 **Unblocker.** At most one worker runs it at a time, under a global `pg_try_advisory_xact_lock(UNBLOCK)`. It runs on `NOTIFY xhandler_job_wakeup` and periodically. In one pass over incomplete jobs in `seq` order, it sets `unblocked_at` on a waiting job only when all of these hold:
 
 - `run_at <= now()`. Jobs scheduled for later reserve nothing, so they never block.
-- None of its exclusive resources is taken by a running job or an earlier due job (FIFO per resource).
+- None of its exclusive resources is held, exclusively or shared, by a running task or an earlier due task, and none of its shared resources is held exclusively (FIFO per resource: a blocked task still reserves its resources for the ones behind it).
 - Its credential has a free slot, counting running plus already-unblocked jobs.
 
 The `job` table stays small (the reconciler creates attempts only up to capacity, §24.2), so this pass is cheap. Priority is by `priority_class`, then `seq`.

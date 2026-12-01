@@ -73,7 +73,7 @@ class RbacTest {
         UUID domain = newDomain();
         Api.grant("alice", domain, "xhandler.domain_viewer", "bob");
         as("bob").get(base(domain) + "/companies").then().statusCode(200);
-        as("bob").get(base(domain) + "/jobs").then().statusCode(200);
+        as("bob").get(base(domain) + "/tasks").then().statusCode(200);
         as("bob").body(Map.of("ruc", randomRuc(), "razon_social", "X")).post(base(domain) + "/companies")
                 .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No tiene permiso para realizar esta acción."));
         as("bob").get(Api.self(base(domain)) + "/roles").then().statusCode(403);
@@ -165,12 +165,12 @@ class RbacTest {
             as("bob").get(Api.self(base(domain)) + "/my_permissions").then().statusCode(200)
                     .body("permissions", containsInAnyOrder("xhandler.view_domain", "xhandler.view_company"));
             as("bob").get(base(domain) + "/companies").then().statusCode(200);
-            as("bob").get(base(domain) + "/jobs").then().statusCode(403);
+            as("bob").get(base(domain) + "/tasks").then().statusCode(403);
 
             // Changing the role changes what its holders can do
-            as("olga").body(Map.of("permissions", List.of("xhandler.view_domain", "xhandler.view_job"))).patch("/xhandler/default/api/v1/roles/" + id)
+            as("olga").body(Map.of("permissions", List.of("xhandler.view_domain", "xhandler.view_task"))).patch("/xhandler/default/api/v1/roles/" + id)
                     .then().statusCode(200);
-            as("bob").get(base(domain) + "/jobs").then().statusCode(200);
+            as("bob").get(base(domain) + "/tasks").then().statusCode(200);
             as("bob").get(base(domain) + "/companies").then().statusCode(403);
         } finally {
             as("olga").delete("/xhandler/default/api/v1/roles/" + id).then().statusCode(204);

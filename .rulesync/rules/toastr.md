@@ -40,10 +40,11 @@ Toasts must fire even if the component unmounts mid-request.
 - Dialogs **close on success, stay open on error**.
 - Use `mutate`, not `mutateAsync`, except to chain requests.
 
-## Jobs
+## Tasks
 
-- A write that starts an xhandler job reports it once, when the response arrives
-  ([ADR 0007](../../../docs/adr/0007-job-reporting.md)); no toast is ever raised by polling a job
+- A write that starts an xhandler task (`202 {task}`) reports it once, when the response arrives,
+  with `useTaskReporter`'s `reportStarted` (a toast linking to the task,
+  [ADR 0007](../../../docs/adr/0007-task-reporting.md)); no toast is ever raised by polling a task
   or a padrón version.
 
 ## Variables and message
@@ -71,4 +72,5 @@ Pass/fail rubric for `/eval`.
       `variables` or lifetime-fixed values, never per-call state.
 - [ ] Error toasts use `getMutationErrorMessage({ error, fallback })` with `variant: "danger"`
       (form submissions excepted).
-- [ ] No toast is raised by polling a job or a version.
+- [ ] A `202 {task}` is reported with `reportStarted`; no toast is raised by polling a task or a
+      version.

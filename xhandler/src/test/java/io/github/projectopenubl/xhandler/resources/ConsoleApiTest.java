@@ -94,8 +94,8 @@ class ConsoleApiTest {
         String renamed = Api.randomDomainName();
         String before = nameOf(domain);
         String job = as("alice").body(Map.of("name", renamed, "description", "  Nombre nuevo  ")).put("/xhandler/default/api/v1/domains/" + before).then()
-                .statusCode(202).extract().path("id");
-        org.junit.jupiter.api.Assertions.assertEquals("completed", Api.awaitDomainJob("alice", job, renamed, before));
+                .statusCode(202).extract().path("task");
+        org.junit.jupiter.api.Assertions.assertEquals("completed", Api.awaitTask("alice", job));
         Api.named(domain, renamed);
         String base = "/xhandler/" + renamed + "/api/v1";
         as("alice").get(Api.self(base)).then().body("description", equalTo("Nombre nuevo"));

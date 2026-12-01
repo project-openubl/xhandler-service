@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  type AsyncOperationResponse,
   createReport,
   downloadReportFile,
   listReports,
@@ -22,7 +23,7 @@ import { downloadFile } from "../utils/fileDownload";
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
-import { jobKeys } from "./jobs";
+import { taskKeys } from "./tasks";
 
 export const ReportsQueryKey = "reports";
 
@@ -115,17 +116,21 @@ export interface IReportCreateVariables {
   idempotencyKey: string;
 }
 
-/** `POST …/reports`: `202` with the report, which a job generates (`job_id`). */
+/** `POST …/reports`: `202` with the task that generates the report (its `created_resources`). */
 export const useReportCreateMutation = (
   options?: IMutationCallbacks<
-    ReportView,
+    AsyncOperationResponse,
     IReportCreateVariables,
     XhandlerAxiosError
   >,
 ) => {
   const domain = useSelectedDomain();
   const queryClient = useQueryClient();
-  return useMutation<ReportView, XhandlerAxiosError, IReportCreateVariables>({
+  return useMutation<
+    AsyncOperationResponse,
+    XhandlerAxiosError,
+    IReportCreateVariables
+  >({
     mutationFn: async ({ companyId, body, idempotencyKey }) =>
       (
         await createReport({
@@ -139,7 +144,7 @@ export const useReportCreateMutation = (
       await queryClient.invalidateQueries({
         queryKey: reportKeys.list(domain, variables.companyId),
       });
-      void queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
+      void queryClient.invalidateQueries({ queryKey: taskKeys.list(domain) });
       await options?.onSuccess?.(data, variables);
     },
     onError: options?.onError,

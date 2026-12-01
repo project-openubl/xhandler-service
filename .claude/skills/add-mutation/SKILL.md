@@ -18,23 +18,24 @@ Read `.rulesync/rules/toastr.md`, `component-boundaries.md`, `forms.md` and the 
 2. **Hook** in `queries/<backend>/<family>.ts`, next to the reads it invalidates:
 
 ```ts
-/** `POST …/jobs/{id}/cancel`: answers the job, now `canceling` or `canceled`. */
-export const useJobCancelMutation = (
-  options?: IMutationCallbacks<JobView, JobView, XhandlerAxiosError>,
+/** `PATCH …/tasks/{id}/ {state: canceled}`: answers the task, now `canceling` or `canceled`. */
+export const useTaskCancelMutation = (
+  options?: IMutationCallbacks<Task, Task, XhandlerAxiosError>,
 ) => {
   const domain = useSelectedDomain();
   const queryClient = useQueryClient();
-  return useMutation<JobView, XhandlerAxiosError, JobView>({
-    mutationFn: async (job) =>
+  return useMutation<Task, XhandlerAxiosError, Task>({
+    mutationFn: async (task) =>
       (
-        await cancelJob({
-          path: { domain, jobId: job.id ?? "" },
+        await cancelTask({
+          path: { domain, taskId: taskIdOf(task) },
+          body: { state: "canceled" },
           throwOnError: true,
         })
       ).data,
-    onSuccess: async (data, job) => {
-      await queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
-      await options?.onSuccess?.(data, job);
+    onSuccess: async (data, task) => {
+      await queryClient.invalidateQueries({ queryKey: taskKeys.list(domain) });
+      await options?.onSuccess?.(data, task);
     },
     onError: options?.onError,
   });
@@ -46,22 +47,24 @@ export const useJobCancelMutation = (
 - No toast text in the hook.
 - xhandler creates send an `Idempotency-Key` header (`headers: { "Idempotency-Key": key }`)
   with one key per submission, reused on retry.
+- A write that starts a task answers `202 {task}` (`AsyncOperationResponse`): type the hook with
+  it and let the page report it with `useTaskReporter().reportStarted({ response, title })`.
 
 3. **Page wiring** — hook-level callbacks raise the Spanish toasts; call-level `onSuccess`
    closes the dialog:
 
 ```tsx
-const cancelJob = useJobCancelMutation({
-  onSuccess: (job) => addNotification({ variant: "info", title: `Se solicitó cancelar el trabajo ${job.name}` }),
+const cancelTask = useTaskCancelMutation({
+  onSuccess: (task) => addNotification({ variant: "info", title: `Se solicitó cancelar la tarea ${task.name}` }),
   onError: (err) =>
-    addNotification({ variant: "danger", ...getMutationErrorMessage({ error: err, fallback: "No se pudo cancelar el trabajo" }) }),
+    addNotification({ variant: "danger", ...getMutationErrorMessage({ error: err, fallback: "No se pudo cancelar la tarea" }) }),
 });
 
 <ConfirmActionModal
   isOpen={cancelTarget !== null}
   confirmVariant="primary"
-  isConfirming={cancelJob.isPending}
-  onConfirm={() => cancelTarget && cancelJob.mutate(cancelTarget, { onSuccess: () => setCancelTarget(null) })}
+  isConfirming={cancelTask.isPending}
+  onConfirm={() => cancelTarget && cancelTask.mutate(cancelTarget, { onSuccess: () => setCancelTarget(null) })}
   onCancel={() => setCancelTarget(null)}
   …
 />

@@ -14,7 +14,7 @@ To change a decision, add a new record with the next number, set the old one's `
 The UI follows [pulp-ui-2](https://github.com/pulp/pulp-ui-2)'s design (xhandler
 `docs/DESIGN.md` §18). Its plugin ADRs (0001, 0010) have no counterpart here: xhandler has one
 API and no plugins, so "plugins as data" is dropped until document types need it (U2, manual
-issuing); its task ADRs become [0007](0007-job-reporting.md).
+issuing); its task ADRs become [0007](0007-task-reporting.md).
 
 | #                                                 | Decision                                                            |
 | ------------------------------------------------- | ------------------------------------------------------------------- |
@@ -24,7 +24,7 @@ issuing); its task ADRs become [0007](0007-job-reporting.md).
 | [0004](0004-identity-and-permissions.md)          | Keycloak owns users; actions the user can't run are disabled        |
 | [0005](0005-spanish-ui.md)                        | The UI is in Spanish (es-PE), with no i18n library                  |
 | [0006](0006-api-error-display.md)                 | How API errors are shown: `{ kind, message, detail }`               |
-| [0007](0007-job-reporting.md)                     | How xhandler jobs are reported, after Pulp's tasks                  |
+| [0007](0007-task-reporting.md)                     | How xhandler jobs are reported, after Pulp's tasks                  |
 | [0008](0008-view-state-persistence.md)            | Where a screen's view state (lists) is kept                         |
 | [0009](0009-manual-issuing-drafts.md)             | Manual issuing goes through drafts without a number                 |
 | [0010](0010-public-lookup-captcha.md)             | The OSE validity page verifies with the provider's CAPTCHA widget   |

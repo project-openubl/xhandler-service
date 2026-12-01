@@ -1,6 +1,6 @@
 ---
 name: xhandler-api
-description: "Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its pulpcore (DRF) error bodies, Pulp-like jobs, permission gates (the endpoint's xhandler.* permission, per domain or global), and only public endpoints from public pages."
+description: "Apply when code calls or interprets the xhandler-service API: read the operation in client/openapi/xhandler.json, use snake_case JSON, domain-scoped paths with the hook-injected domain, its pulpcore (DRF) error bodies, pulpcore tasks, permission gates (the endpoint's xhandler.* permission, per domain or global), and only public endpoints from public pages."
 root: false
 targets: ["claudecode", "cursor"]
 globs:
@@ -37,7 +37,7 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
   never as "forbidden" ([ADR 0002](../../../docs/adr/0002-navigation-domain-company.md)).
 - Pages are pulpcore's: `{ count, next, previous, results }` ([list-reads](list-reads.md)); a query
   parameter a list doesn't declare is a 400 `{"errors": ["Invalid Filter: 'x'"]}`.
-- Only the documented filters exist (`state`, `name` for jobs; `status`, `serie`, … for
+- Only the documented filters exist (`state`, `name`, `reserved_resources` for tasks; `status`, `serie`, … for
   documents); don't filter client-side what the API can't.
 
 ## Errors
@@ -49,15 +49,18 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
   `{ name: [...] }`). There is no error code: tell refusals apart by status, field or by reading
   the resource again, never by the Spanish message.
 
-## Writes and jobs
+## Writes and tasks
 
-- Type a write by the responses its operation declares: `201` emit, `202` + job link for long
+- Type a write by the responses its operation declares: `201` emit, `202` `{task}` (pulp's
+  OperationPostponedResponse) for long
   operations, `409` guard violations, `400` invalid input and documents (DESIGN.md §12).
 - Creates send an `Idempotency-Key` header (a fresh UUID per user intent, reused on retry of
   the same submission).
-- Jobs are Pulp-like ([ADR 0007](../../../docs/adr/0007-job-reporting.md)): terminal states via
-  `isTerminalJobState` (`completed`, `failed`, `canceled`; `canceling` still runs); cancel is
-  `POST …/jobs/{id}/cancel`, offered only while `isJobCancelable`. Show a failed job's error as
+- Tasks are pulpcore's ([ADR 0007](../../../docs/adr/0007-task-reporting.md)): report a `202` with
+  `useTaskReporter` (one toast linking to the task); terminal states via `isTerminalTaskState`
+  (`skipped`, `completed`, `failed`, `canceled`; `canceling` still runs); cancel is
+  `PATCH …/tasks/{id}/ {state: canceled}`, offered only while `isTaskCancelable`; a task is read
+  by its href (`useTaskByHrefQuery`, `waitForTask`). Show a failed task's `error.description` as
   returned.
 
 ## Permissions
@@ -104,7 +107,8 @@ Pass/fail rubric for `/eval`. Check changed xhandler queries, hooks and pages.
 - [ ] Errors become text via `getMutationErrorMessage`; field errors go to their fields via
       `getApiFieldErrors`; logic never branches on a message.
 - [ ] Writes are typed from their declared statuses; creates send an `Idempotency-Key`.
-- [ ] Job state uses `isTerminalJobState` / `isJobCancelable`; cancel is the `POST …/cancel`.
+- [ ] Task state uses `isTerminalTaskState` / `isTaskCancelable`; cancel is the `PATCH` with
+      `{state: canceled}`; a `202` is reported with `useTaskReporter`.
 - [ ] Actions are gated with `useDomainPermissions` / `useGlobalPermissions` at the permission the
       endpoint requires; no role names in gates.
 - [ ] Public pages use `xhandlerPublicClient` and public endpoints only.

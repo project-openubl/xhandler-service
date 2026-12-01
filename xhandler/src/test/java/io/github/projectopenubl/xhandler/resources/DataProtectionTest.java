@@ -85,9 +85,8 @@ class DataProtectionTest {
         UUID company = companies.verified(domain, "fake");
         docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
         String base = "/xhandler/" + nameOf(domain) + "/api/v1";
-        String export = as("alice").post(base + "/exports").then().statusCode(202)
-                .body("keySet()", containsInAnyOrder("id", "status", "parts", "documents", "detail", "created_at", "done_at"))
-                .extract().path("id");
+        String exportTask = as("alice").post(base + "/exports").then().statusCode(202).extract().path("task");
+        String export = Api.createdResourceId("alice", exportTask);
         as("alice").post(base + "/exports").then().statusCode(409);
         await().atMost(Duration.ofSeconds(30)).until(() -> "done".equals(
                 as("alice").get(base + "/exports").then().extract().path("find { it.id == '" + export + "' }.status")));
@@ -123,7 +122,7 @@ class DataProtectionTest {
         as("alice").delete(base + "/companies/" + company).then().statusCode(202);
 
         // Asynchronous, as pulpcore: 202 while a job deletes it, and its pages are gone at once
-        as("alice").delete(Api.self(base)).then().statusCode(202).body("status", equalTo("deleting"));
+        as("alice").delete(Api.self(base)).then().statusCode(202).body("task", org.hamcrest.Matchers.notNullValue());
         as("alice").delete(Api.self(base)).then().statusCode(404);
         await().atMost(Duration.ofSeconds(30)).until(() -> as("alice").get(Api.self(base)).then().extract().statusCode() == 404);
         as("alice").queryParam("name", name).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results.name", not(hasItem(name)));
@@ -160,7 +159,7 @@ class DataProtectionTest {
         as("alice").delete(Api.self(base)).then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio aún tiene empresas: elimínelas primero."));
         // Once its company (with its documents) is deleted, the domain can go too
         as("alice").delete(base + "/companies/" + company).then().statusCode(202);
-        as("alice").delete(Api.self(base)).then().statusCode(202).body("status", equalTo("deleting"));
+        as("alice").delete(Api.self(base)).then().statusCode(202).body("task", org.hamcrest.Matchers.notNullValue());
         await().atMost(Duration.ofSeconds(30)).until(() -> count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain) == 0);
 
     }

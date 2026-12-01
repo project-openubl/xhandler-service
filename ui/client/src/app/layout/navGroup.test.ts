@@ -12,7 +12,7 @@ describe("navGroupOf", () => {
       "comprobantes",
     );
     expect(navGroupOf("/dominios/bodega/documentos/d1")).toBe("comprobantes");
-    expect(navGroupOf("/dominios/bodega/trabajos")).toBe("monitoreo");
+    expect(navGroupOf("/dominios/bodega/tareas")).toBe("monitoreo");
   });
 
   it("groups the other areas by their top segment", () => {

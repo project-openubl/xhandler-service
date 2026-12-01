@@ -12,7 +12,7 @@ live in.
 ## Files
 
 One module per resource family and backend: `queries/xhandler/<family>.ts` (`domains`, `companies`,
-`jobs`, `status`, …), `queries/xhandler-admin/<family>.ts` (the admin API: `domains`, `pse`,
+`tasks`, `status`, …), `queries/xhandler-admin/<family>.ts` (the admin API: `domains`, `pse`,
 …) and `queries/searchpe/<family>.ts` (`contribuyentes`, `versions`, `whoami`, `health`).
 Shared types and helpers live in `queries/utils/`; the `QueryClient` in `queries/config.ts`. A module never imports the other backend's modules, except to invalidate
 what its write changes.
@@ -24,7 +24,7 @@ Query functions call the generated SDK function with `throwOnError: true` and re
 ```ts
 queryFn: async () =>
   (
-    await listJobs({
+    await listTasks({
       path: { domain },
       query: params,
       throwOnError: true,
@@ -43,30 +43,30 @@ Every `*QueryOptions` factory and `use*Query`/`use*Queries` hook takes **exactly
 inline-typed object**, even for a single field:
 
 ```ts
-export const jobsListQueryOptions = ({
+export const tasksListQueryOptions = ({
   domain,
   params,
   options,
 }: {
   domain: string;
-  params: IJobListParams;
-  options?: JobListOptions;
-}) => queryOptions<PageJobView, XhandlerAxiosError>({/* key, fn */});
+  params: ITaskListParams;
+  options?: TaskListOptions;
+}) => queryOptions<PageTask, XhandlerAxiosError>({/* key, fn */});
 
-export const useJobsListQuery = ({
+export const useTasksListQuery = ({
   params,
   options,
 }: {
-  params: IJobListParams;
-  options?: JobListOptions;
+  params: ITaskListParams;
+  options?: TaskListOptions;
 }) => {
   const domain = useSelectedDomain();
-  return useQuery(jobsListQueryOptions({ domain, params, options }));
+  return useQuery(tasksListQueryOptions({ domain, params, options }));
 };
 ```
 
 - **`params`** — list/filter params, always required, typed from the generated data type
-  (`type IJobListParams = ListParams<ListJobsData>`). `ListParams` makes
+  (`type ITaskListParams = ListParams<ListTasksData>`). `ListParams` makes
   `limit` required.
 - **`domain`** (the domain's name, as in the paths) — passed explicitly to the pure
   `*QueryOptions`; the **hook** injects it with `useSelectedDomain()`, so callers never pass it. Route loaders pass it from their params.
@@ -76,7 +76,7 @@ export const useJobsListQuery = ({
   `Omit<UseQueryOptions<T, TError>, "queryKey" | "queryFn">`, **spread first** so the factory's
   `queryKey`/`queryFn` win.
 
-Key factories (`jobKeys.listQuery(domain, params)`, `companyKeys.detail(domain, id)`) and
+Key factories (`taskKeys.listQuery(domain, params)`, `companyKeys.detail(domain, id)`) and
 `use*Mutation` call signatures **stay positional**.
 
 ## Keys

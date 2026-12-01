@@ -13,7 +13,6 @@ import io.github.projectopenubl.xhandler.models.CompanyProvider;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.jobs.handlers.CompanyDeletionJob;
 import io.github.projectopenubl.xhandler.models.JobModel;
-import io.github.projectopenubl.xhandler.representations.idm.JobRepresentation;
 import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.models.DomainProvider;
 import io.github.projectopenubl.xhandler.models.DefaultSeries;
@@ -163,9 +162,9 @@ public class CompanyResource {
      * for running emits (they share-lock the company); once this commits the company is gone for
      * every endpoint ({@code deleted_at}) and its RUC claim is released ({@code active} false).
      */
-    @APIResponse(responseCode = "202", description = "La empresa se está eliminando; la borra un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
-    @APIResponse(responseCode = "409", description = "La empresa tiene comprobantes esperando a SUNAT o trabajos en curso.",
+    @APIResponse(responseCode = "202", description = "La empresa se está eliminando; la borra una tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = io.github.projectopenubl.xhandler.representations.idm.AsyncOperationResponse.class)))
+    @APIResponse(responseCode = "409", description = "La empresa tiene comprobantes esperando a SUNAT o tareas en curso.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "deleteCompany")
     @DELETE
@@ -177,14 +176,14 @@ public class CompanyResource {
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (companyProvider.isBusy(companyId)) {
             throw ApiException.conflict("company_busy",
-                    "La empresa tiene comprobantes esperando la respuesta de SUNAT o trabajos en curso. Elimínela cuando terminen.");
+                    "La empresa tiene comprobantes esperando la respuesta de SUNAT o tareas en curso. Elimínela cuando terminen.");
         }
         company.setActive(false);
         company.setDeletedAt(Instant.now());
         JobModel job = jobs.enqueue(scope, CompanyDeletionJob.NAME, 3, Map.of("company_id", companyId.toString()),
-                List.of("company:" + companyId), null);
+                List.of(io.github.projectopenubl.xhandler.utils.Prn.company(companyId)), null);
         auditor.record(scope, "company.deleted", "company", companyId, Map.of("ruc", company.getRuc()));
-        return Response.accepted(modelToRepresentation.toRepresentation(job)).build();
+        return TaskResource.accepted(domainName, job);
     }
 
     /** Stops the company from issuing documents (its documents stay readable and keep going to SUNAT). */

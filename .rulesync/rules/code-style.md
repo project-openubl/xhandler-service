@@ -41,7 +41,7 @@ takes one destructured object, so each argument names itself at the call site:
 
 - Type a one-off object of up to two fields inline (`({ domain }: { domain: string })`); name it
   `I<Name>Options` / `I<Name>Params` when it's reused or has three or more fields.
-- Stay positional for a single obvious arg (`isTerminalJobState(state)`), comparators
+- Stay positional for a single obvious arg (`isTerminalTaskState(state)`), comparators
   (`(a, b)`), signatures a library dictates (React handlers, TanStack Query callbacks,
   array callbacks), query key factories (`companyKeys.detail(domain, companyId)`) and
   `use*Mutation` call signatures.
@@ -53,7 +53,7 @@ takes one destructured object, so each argument names itself at the call site:
   already generates (request bodies, list params, responses). The `TError` aliases live in
   `queries/utils/openapiErrorTypes.ts`: xhandler's wraps the generated `ApiError`; searchpe's
   spec omits its error body, so that one is hand-written there. Values the spec
-  types as a plain string but the server restricts (`JobView.state`) get an `as const` list and
+  types as a plain string but the server restricts (`Task.state`) get an `as const` list and
   a guard next to their query.
 - Use `satisfies` to check a constant against a type without widening it
   (`FINISHED_VERSION_STATUSES: Record<Status, boolean>`).

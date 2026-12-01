@@ -13,7 +13,7 @@ const GROUP_OF_DOMAIN_PAGE: Record<string, NavGroup> = {
   empresas: "comprobantes",
   documentos: "comprobantes",
   borradores: "comprobantes",
-  trabajos: "monitoreo",
+  tareas: "monitoreo",
 };
 
 /** The sidebar group of an address: the top segment, and for domain pages the page below it. */

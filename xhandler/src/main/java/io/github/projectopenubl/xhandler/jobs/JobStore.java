@@ -112,6 +112,20 @@ public class JobStore {
         return id;
     }
 
+    /** A task in {@code domainId} dispatched from a request on another domain; returns its id. */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public UUID dispatchIn(UUID domainId, String name, int priorityClass, Map<String, Object> args, List<String> resources, String correlationId,
+            UUID createdBy) {
+        UUID id = io.github.projectopenubl.xhandler.utils.Ids.newId();
+        queue.dispatchTask(id, domainId, name, priorityClass, write(args), resources, correlationId, createdBy);
+        return id;
+    }
+
+    @Transactional(Transactional.TxType.MANDATORY)
+    public java.util.Optional<UUID> dispatchedTaskDomain(UUID id, UUID userId) {
+        return queue.getDispatchedTaskDomain(id, userId);
+    }
+
     @Transactional(Transactional.TxType.MANDATORY)
     public void notifyWakeup() {
         queue.notifyWakeup();

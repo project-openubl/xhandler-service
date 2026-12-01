@@ -80,20 +80,25 @@ public final class Api {
     }
 
     /**
-     * Waits until a domain job (an async update) ends and answers its final state. A rename moves
-     * the domain, so the job is looked up under each of {@code names} in turn.
+     * Waits until a task ends and answers its final state: {@code task} is the href a 202 answers
+     * (pulpcore's {@code {"task": href}}), read by {@code user}.
      */
-    public static String awaitDomainJob(String user, String jobId, String... names) {
+    /** The id of what a task created (the last segment of its first created resource's href), once the task records it. */
+    public static String createdResourceId(String user, String task) {
+        String href = as(user).get(task).then().statusCode(200).extract().path("created_resources[0]");
+        String[] segments = href.split("/");
+        return segments[segments.length - 1];
+    }
+
+    public static String awaitTask(String user, String task) {
         String[] state = {null};
         org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(30)).until(() -> {
-            for (String name : names) {
-                Response r = as(user).get("/xhandler/" + name + "/api/v1/jobs/" + jobId);
-                if (r.statusCode() == 200) {
-                    String s = r.path("state");
-                    if (List.of("completed", "failed", "canceled").contains(s)) {
-                        state[0] = s;
-                        return true;
-                    }
+            Response r = as(user).get(task);
+            if (r.statusCode() == 200) {
+                String s = r.path("state");
+                if (List.of("skipped", "completed", "failed", "canceled").contains(s)) {
+                    state[0] = s;
+                    return true;
                 }
             }
             return false;

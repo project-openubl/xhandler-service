@@ -1,5 +1,8 @@
 package io.github.projectopenubl.xhandler.models.utils;
 
+import io.github.projectopenubl.xhandler.representations.idm.TaskRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.TaskErrorRepresentation;
+import io.github.projectopenubl.xhandler.resources.ApiPaths;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.github.projectopenubl.xhandler.models.CompanyModel;
@@ -17,12 +20,12 @@ import io.github.projectopenubl.xhandler.representations.idm.DeliveryRepresentat
 import io.github.projectopenubl.xhandler.representations.idm.DocumentRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.DocumentStateRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.DraftRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.JobRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.SeriesRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.WebhookRepresentation;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** Models as the API returns them. */
@@ -67,9 +70,9 @@ public class ModelToRepresentation {
         return "active".equals(status) && storage.migrating() ? "migrating" : status;
     }
 
-    /** The platform identifier of a domain, in the {@code xh:<type>:<uuid>} format (pulpcore's PRN). */
+    /** The domain's PRN, {@code prn:xhandler.domain:<uuid>} (pulpcore's get_prn). */
     public static String domainPrn(UUID id) {
-        return "xh:domain:" + id;
+        return io.github.projectopenubl.xhandler.utils.Prn.domain(id);
     }
 
     /** The domain's path in the API (pulpcore's pulp_href). */
@@ -77,10 +80,27 @@ public class ModelToRepresentation {
         return io.github.projectopenubl.xhandler.resources.ApiPaths.domainHref(name);
     }
 
-    public JobRepresentation toRepresentation(JobModel j) {
-        return new JobRepresentation(j.getId(), "xh:job:" + j.getId(), j.getName(), j.getState(), j.getPriorityClass(), j.getCreatedAt(),
-                j.getUnblockedAt(), j.getStartedAt(), j.getFinishedAt(), j.getWorker(), j.getAttempt(), List.of(j.getReservedResources()),
-                j.getCreatedResources(), j.getResult(), j.getError(), j.getCorrelationId());
+    /** A task in {@code domain} (its domain's name), with the ids of the tasks it dispatched. */
+    public TaskRepresentation toRepresentation(JobModel j, String domain, List<UUID> children) {
+        List<Map<String, String>> created = j.getCreatedResources() == null ? List.of() : j.getCreatedResources();
+        return new TaskRepresentation(ApiPaths.taskHref(domain, j.getId()), io.github.projectopenubl.xhandler.utils.Prn.task(j.getId()),
+                j.getCreatedAt(), j.getUpdatedAt(), j.getState(), j.getName(), j.getCorrelationId(),
+                j.getCreatedBy() == null ? null : ApiPaths.userHref(j.getCreatedBy()), j.getUnblockedAt(), j.getStartedAt(), j.getFinishedAt(),
+                taskError(j.getError()), null, j.getParentTaskId() == null ? null : ApiPaths.taskHref(domain, j.getParentTaskId()),
+                children.stream().map(c -> ApiPaths.taskHref(domain, c)).toList(),
+                created.stream().map(c -> c.get("href")).toList(), created.stream().map(c -> c.get("prn")).toList(),
+                List.of(j.getReservedResources()), j.getResult(), ApiPaths.domainHref(domain));
+    }
+
+    /** The task's error as pulpcore shows it; rows written before tasks carried {@code {kind, message}}. */
+    static TaskErrorRepresentation taskError(Map<String, Object> error) {
+        if (error == null) {
+            return null;
+        }
+        Object description = error.containsKey("description") ? error.get("description") : error.get("message");
+        return new TaskErrorRepresentation(description == null ? null : String.valueOf(description),
+                error.get("traceback") == null ? null : String.valueOf(error.get("traceback")),
+                error.get("error_code") == null ? null : String.valueOf(error.get("error_code")));
     }
 
     /** {@code secret} is shown once, when the subscription is created; null otherwise. */

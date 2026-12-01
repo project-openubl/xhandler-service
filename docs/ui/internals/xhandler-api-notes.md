@@ -28,9 +28,14 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
   it from the writable request types: describe the referenced schema instead.
 - **Pages** are pulpcore's `{ count, next, previous, results }` (`limit` default 100); unknown
   query parameters are a 400.
-- **Jobs** (`/domains/{d}/jobs`) are Pulp-like: `state` in `waiting | running | completed |
-failed | canceling | canceled`, filter by `state` and `name`; cancel is
-  `POST /jobs/{id}/cancel` (`xhandler.cancel_job`), answering the job.
+- **Tasks** (`/{d}/api/v1/tasks/`) are pulpcore's: `state` in `waiting | skipped | running |
+  completed | failed | canceling | canceled`, pulp's filters (`state__in`, `name__contains`,
+  `reserved_resources`, …); cancel is `PATCH /tasks/{id}/ {state: canceled}`
+  (`xhandler.change_task`, 409 with the task when it already ended), delete of a finished one
+  (`xhandler.delete_task`), `POST /tasks/purge/`. A write that starts work answers `202
+  {"task": href}`; the href names the task's domain (domain operations run in the default
+  domain), and `created_resources` names what it created. The UI reads ids from `xh_href`
+  (`taskIdOf`, `extractTaskId`).
 - **Status** `GET /xhandler/api/v1/status` is public: versions (service, engine, xhandler-rust),
   workers, queues, component health and `sunat` (per environment, `available` plus each SUNAT
   service's breaker state and pause).

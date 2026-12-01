@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  type AsyncOperationResponse,
   createExport,
   downloadExportPart,
   type ExportView,
@@ -17,7 +18,7 @@ import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { downloadFile } from "../utils/fileDownload";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
-import { jobKeys } from "./jobs";
+import { taskKeys } from "./tasks";
 
 export const ExportsQueryKey = "exports";
 
@@ -80,13 +81,17 @@ export const useExportsListQuery = ({
   return useQuery(exportsListQueryOptions({ domain, options }));
 };
 
-/** `POST /exports`: `202`, a job builds the ZIPs; one at a time (409 `export_in_progress`). */
+/** `POST /exports`: `202` with the task that builds the ZIPs; one at a time (409 `export_in_progress`). */
 export const useExportCreateMutation = (
-  options?: IMutationCallbacks<ExportView, string, XhandlerAxiosError>,
+  options?: IMutationCallbacks<
+    AsyncOperationResponse,
+    string,
+    XhandlerAxiosError
+  >,
 ) => {
   const domain = useSelectedDomain();
   const queryClient = useQueryClient();
-  return useMutation<ExportView, XhandlerAxiosError, string>({
+  return useMutation<AsyncOperationResponse, XhandlerAxiosError, string>({
     mutationFn: async (idempotencyKey) =>
       (
         await createExport({
@@ -99,7 +104,7 @@ export const useExportCreateMutation = (
       await queryClient.invalidateQueries({
         queryKey: exportKeys.list(domain),
       });
-      void queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
+      void queryClient.invalidateQueries({ queryKey: taskKeys.list(domain) });
       await options?.onSuccess?.(data, idempotencyKey);
     },
     onError: options?.onError,

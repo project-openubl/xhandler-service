@@ -50,7 +50,8 @@ public class DomainUpdateJob implements JobHandler {
 
     @Override
     public Map<String, Object> run(JobContext context) {
-        UUID domainId = context.domainId();
+        // The domain the task works on (a task runs in the request's domain, often the default one)
+        UUID domainId = context.args().hasNonNull("domain_id") ? context.uuidArg("domain_id") : context.domainId();
         JsonNode args = context.args();
         Map<String, Object> result = QuarkusTransaction.requiringNew().call(() -> {
             DomainScope scope = access.enterAsPlatform(domainId);

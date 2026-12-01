@@ -60,8 +60,8 @@ public class ReportResource {
         this.auditor = auditor;
     }
 
-    @APIResponse(responseCode = "202", description = "Reporte solicitado; lo genera un trabajo (job_id).",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ReportRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "Reporte solicitado; lo genera una tarea (sus created_resources nombran el reporte).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = io.github.projectopenubl.xhandler.representations.idm.AsyncOperationResponse.class)))
     @Operation(operationId = "createReport")
     @POST
     @Transactional
@@ -76,7 +76,9 @@ public class ReportResource {
         reportProvider.setReportJob(id, job.getId());
         auditor.record(scope, "report.requested", "company", companyId,
                 Map.of("register", request.register(), "format", request.format(), "period", request.period()));
-        return Response.status(202).entity(view(id)).build();
+        job.setCreatedResources(List.of(Map.of("href", ApiPaths.domainApi(domainName) + "companies/" + companyId + "/reports/" + id + "/",
+                "prn", io.github.projectopenubl.xhandler.utils.Prn.of("report", id))));
+        return TaskResource.accepted(domainName, job);
     }
 
     @Operation(operationId = "listReports", summary = "Reportes de la empresa, los más recientes primero")

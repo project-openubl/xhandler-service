@@ -109,8 +109,8 @@ class DomainStorageTest {
         assertTrue(location.startsWith(s3.endpoint() + "/tenant-a/domain/" + domain + "/") && location.contains("X-Amz-Signature="), location);
 
         // Off: the API streams it from the bucket
-        String job = as("alice").body(Map.of("redirect_to_object_storage", false)).patch(Api.self(base)).then().statusCode(202).extract().path("id");
-        assertEquals("completed", Api.awaitDomainJob("alice", job, name));
+        String job = as("alice").body(Map.of("redirect_to_object_storage", false)).patch(Api.self(base)).then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("alice", job));
         as("alice").get(Api.self(base)).then().body("redirect_to_object_storage", equalTo(false));
         String xml = as("alice").redirects().follow(false).get(base + "/documents/" + document + "/files/xml").then().statusCode(200)
                 .extract().asString();
@@ -137,20 +137,20 @@ class DomainStorageTest {
 
         // To another bucket: every file is copied, then the domain uses it; the old files stay
         String job = as("alice").body(Map.of("storage_class", "s3", "storage_settings", s3Settings("tenant-b")))
-                .post(Api.self(base) + "/migrate").then().statusCode(202).extract().path("id");
+                .post(Api.self(base) + "/migrate").then().statusCode(202).extract().path("task");
         as("alice").get(Api.self(base)).then().body("status", equalTo("migrating"));
         as("alice").body(Map.of("description", "x")).patch(Api.self(base)).then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio está migrando sus archivos a otro almacenamiento. Espere a que termine."));
         as("alice").body(Map.of("storage_class", "default")).post(Api.self(base) + "/migrate").then().statusCode(409)
                 .body(org.hamcrest.Matchers.containsString("El dominio está migrando sus archivos a otro almacenamiento. Espere a que termine."));
-        assertEquals("completed", Api.awaitDomainJob("alice", job, name));
+        assertEquals("completed", Api.awaitTask("alice", job));
         as("alice").get(Api.self(base)).then().body("status", equalTo("active")).body("storage_settings.bucket", equalTo("tenant-b"));
         // Every old file was copied; files created meanwhile (a CDR from the worker) went to the target
         assertTrue(s3.keys("tenant-b", prefix).containsAll(s3.keys("tenant-a", prefix)), s3.keys("tenant-b", prefix).toString());
         assertTrue(s3.keys("tenant-a", prefix).size() >= before, "the old files stay, as pulp's");
 
         // Back to the installation's storage: the domain's bucket is no longer used
-        job = as("alice").body(Map.of("storage_class", "default")).post(Api.self(base) + "/migrate").then().statusCode(202).extract().path("id");
-        assertEquals("completed", Api.awaitDomainJob("alice", job, name));
+        job = as("alice").body(Map.of("storage_class", "default")).post(Api.self(base) + "/migrate").then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("alice", job));
         as("alice").get(Api.self(base)).then().body("storage_class", equalTo("default")).body("storage_settings", nullValue());
         String xml = as("alice").redirects().follow(false).get(base + "/documents/" + document + "/files/xml").then().statusCode(200)
                 .extract().asString();

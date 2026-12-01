@@ -23,9 +23,9 @@ import {
 
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { GatedButton } from "@app/components/GatedButton";
-import { JobStateLabel } from "@app/components/JobStateLabel";
+import { TaskStateLabel } from "@app/components/TaskStateLabel";
 import { useNotifications } from "@app/hooks/useNotifications";
-import { isJobCancelable } from "@app/queries/xhandler/jobs";
+import { isTaskCancelable } from "@app/queries/xhandler/tasks";
 import {
   useAdminCancelJobMutation,
   useAdminJobQuery,
@@ -50,14 +50,14 @@ export const JobToolsCard: React.FC = () => {
     onSuccess: () =>
       addNotification({
         variant: "success",
-        title: "Se pidió cancelar el trabajo",
+        title: "Se pidió cancelar la tarea",
       }),
     onError: (error) =>
       addNotification({
         variant: "danger",
         ...getMutationErrorMessage({
           error,
-          fallback: "No se pudo cancelar el trabajo",
+          fallback: "No se pudo cancelar la tarea",
         }),
       }),
   });
@@ -65,26 +65,26 @@ export const JobToolsCard: React.FC = () => {
     onSuccess: (data, olderThanHours) =>
       addNotification({
         variant: "success",
-        title: `Se borraron ${(data.count ?? 0).toLocaleString("es-PE")} trabajos terminados de hace más de ${olderThanHours.toLocaleString("es-PE")} horas`,
+        title: `Se borraron ${(data.count ?? 0).toLocaleString("es-PE")} tareas terminadas de hace más de ${olderThanHours.toLocaleString("es-PE")} horas`,
       }),
     onError: (error) =>
       addNotification({
         variant: "danger",
         ...getMutationErrorMessage({
           error,
-          fallback: "No se pudieron purgar los trabajos",
+          fallback: "No se pudieron purgar las tareas",
         }),
       }),
   });
 
   const isJobInputInvalid = jobInput.trim() !== "" && !isUuid(jobInput);
-  const cancelBlocked = isJobCancelable(job.data?.state)
+  const cancelBlocked = isTaskCancelable(job.data?.state)
     ? undefined
-    : "Solo se cancela un trabajo en espera o en ejecución.";
+    : "Solo se cancela una tarea en espera o en ejecución.";
 
   return (
     <Card>
-      <CardTitle component="h2">Trabajos</CardTitle>
+      <CardTitle component="h2">Tareas</CardTitle>
       <CardBody>
         <Stack hasGutter>
           <StackItem>
@@ -95,7 +95,7 @@ export const JobToolsCard: React.FC = () => {
               }}
             >
               <FormGroup
-                label="Identificador del trabajo"
+                label="Identificador de la tarea"
                 fieldId="admin-job-id"
               >
                 <TextInput
@@ -120,7 +120,7 @@ export const JobToolsCard: React.FC = () => {
                   variant="secondary"
                   isDisabled={!isUuid(jobInput)}
                 >
-                  Buscar trabajo
+                  Buscar tarea
                 </Button>
               </ActionGroup>
             </Form>
@@ -130,16 +130,16 @@ export const JobToolsCard: React.FC = () => {
               <LookupError
                 error={getMutationErrorMessage({
                   error: job.error,
-                  fallback: "No se pudo leer el trabajo",
+                  fallback: "No se pudo leer la tarea",
                 })}
               />
             </StackItem>
           ) : null}
           {job.data ? (
             <StackItem>
-              <DescriptionList isHorizontal aria-label="Datos del trabajo">
+              <DescriptionList isHorizontal aria-label="Datos de la tarea">
                 <DescriptionListGroup>
-                  <DescriptionListTerm>Trabajo</DescriptionListTerm>
+                  <DescriptionListTerm>Tarea</DescriptionListTerm>
                   <DescriptionListDescription>
                     {job.data.name ?? "-"}
                   </DescriptionListDescription>
@@ -147,7 +147,7 @@ export const JobToolsCard: React.FC = () => {
                 <DescriptionListGroup>
                   <DescriptionListTerm>Estado</DescriptionListTerm>
                   <DescriptionListDescription>
-                    <JobStateLabel state={job.data.state} />
+                    <TaskStateLabel state={job.data.state} />
                   </DescriptionListDescription>
                 </DescriptionListGroup>
                 <DescriptionListGroup>
@@ -171,7 +171,7 @@ export const JobToolsCard: React.FC = () => {
                   cancelBlocked ? { content: cancelBlocked } : undefined
                 }
               >
-                Cancelar trabajo
+                Cancelar tarea
               </GatedButton>
             </StackItem>
           ) : null}
@@ -183,7 +183,7 @@ export const JobToolsCard: React.FC = () => {
               }}
             >
               <FormGroup
-                label="Purgar trabajos terminados de hace más de (horas)"
+                label="Purgar tareas terminadas de hace más de (horas)"
                 fieldId="admin-purge-hours"
               >
                 <TextInput
@@ -206,7 +206,7 @@ export const JobToolsCard: React.FC = () => {
               </FormGroup>
               <ActionGroup>
                 <Button type="submit" variant="secondary" isDisabled={!hours}>
-                  Purgar trabajos
+                  Purgar tareas
                 </Button>
               </ActionGroup>
             </Form>
@@ -215,9 +215,9 @@ export const JobToolsCard: React.FC = () => {
       </CardBody>
       <ConfirmActionModal
         isOpen={confirm === "cancel"}
-        title="¿Cancelar el trabajo?"
-        body={`Se pide detener ${job.data?.name ?? "el trabajo"} (${jobId}), sea del dominio que sea.`}
-        confirmLabel="Cancelar trabajo"
+        title="¿Cancelar la tarea?"
+        body={`Se pide detener ${job.data?.name ?? "la tarea"} (${jobId}), sea del dominio que sea.`}
+        confirmLabel="Cancelar tarea"
         cancelLabel="Volver"
         confirmVariant="primary"
         titleIconVariant="warning"
@@ -229,9 +229,9 @@ export const JobToolsCard: React.FC = () => {
       />
       <ConfirmActionModal
         isOpen={confirm === "purge"}
-        title="¿Purgar los trabajos terminados?"
-        body={`Se borran los trabajos terminados de hace más de ${(hours ?? 0).toLocaleString("es-PE")} horas, de todos los dominios. No se puede deshacer.`}
-        confirmLabel="Purgar trabajos"
+        title="¿Purgar las tareas terminadas?"
+        body={`Se borran las tareas terminadas de hace más de ${(hours ?? 0).toLocaleString("es-PE")} horas, de todos los dominios. No se puede deshacer.`}
+        confirmLabel="Purgar tareas"
         cancelLabel="Volver"
         titleIconVariant="warning"
         isConfirming={purge.isPending}

@@ -32,6 +32,7 @@ import {
 import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
   exportParts,
   isExportStatus,
@@ -65,6 +66,7 @@ const statusCell = (status: string | undefined): React.ReactNode => {
  */
 export const ExportList: React.FC = () => {
   const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { can } = useDomainPermissions();
 
   const [pagination, setPagination] = usePersistentState({
@@ -95,12 +97,12 @@ export const ExportList: React.FC = () => {
     });
 
   const createExport = useExportCreateMutation({
-    onSuccess: () =>
-      addNotification({
-        variant: "info",
+    onSuccess: (response) =>
+      reportStarted({
+        response,
         title: "Se solicitó la exportación",
         description:
-          "Un trabajo la genera; podrás descargar sus partes cuando esté lista.",
+          "Una tarea la genera; podrás descargar sus partes cuando esté lista.",
       }),
     onError: errorToast("No se pudo solicitar la exportación"),
   });

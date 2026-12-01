@@ -1,0 +1,300 @@
+package io.github.projectopenubl.xhandler.resources;
+
+import io.github.projectopenubl.xhandler.jobs.JobStore;
+import io.github.projectopenubl.xhandler.jobs.Jobs;
+import io.github.projectopenubl.xhandler.security.CurrentActor;
+import io.github.projectopenubl.xhandler.jobs.handlers.TaskPurge;
+import io.github.projectopenubl.xhandler.models.JobModel;
+import io.github.projectopenubl.xhandler.models.JobProvider;
+import io.github.projectopenubl.xhandler.models.TaskFilter;
+import io.github.projectopenubl.xhandler.models.utils.ModelToRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.AsyncOperationResponse;
+import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.TaskRepresentation;
+import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
+import io.github.projectopenubl.xhandler.security.DomainAccess;
+import io.github.projectopenubl.xhandler.security.DomainScope;
+import io.github.projectopenubl.xhandler.security.Permission;
+import jakarta.transaction.Transactional;
+import jakarta.ws.rs.DELETE;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.PATCH;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.PathParam;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.Response;
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+
+/**
+ * A domain's tasks, as pulpcore's TaskViewSet (DESIGN.md §10): the list with pulp's filters, the
+ * task, cancel by {@code PATCH {"state": "canceled"}}, delete of finished tasks and purge.
+ */
+@Path("/{domain}/api/v1/tasks")
+public class TaskResource {
+
+    static final Set<String> FINAL_STATES = Set.of("skipped", "completed", "failed", "canceled");
+
+    private final DomainAccess access;
+    private final Jobs jobs;
+    private final JobProvider jobProvider;
+    private final ModelToRepresentation modelToRepresentation;
+    private final JobStore jobStore;
+    private final CurrentActor currentActor;
+
+    public TaskResource(DomainAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation, JobStore jobStore,
+            CurrentActor currentActor) {
+        this.jobStore = jobStore;
+        this.currentActor = currentActor;
+        this.access = access;
+        this.jobs = jobs;
+        this.jobProvider = jobProvider;
+        this.modelToRepresentation = modelToRepresentation;
+    }
+
+    @Operation(operationId = "listTasks")
+    @GET
+    @Transactional
+    public PageRepresentation<TaskRepresentation> list(
+            @PathParam("domain") String domain,
+            @QueryParam("xh_id__in") String idIn,
+            @QueryParam("prn__in") String prnIn,
+            @QueryParam("state") String state,
+            @QueryParam("state__in") String stateIn,
+            @QueryParam("state__ne") String stateNe,
+            @QueryParam("name") String name,
+            @QueryParam("name__contains") String nameContains,
+            @QueryParam("name__in") String nameIn,
+            @QueryParam("name__ne") String nameNe,
+            @QueryParam("logging_cid") String loggingCid,
+            @QueryParam("logging_cid__contains") String loggingCidContains,
+            @QueryParam("xh_created__lt") String createdLt,
+            @QueryParam("xh_created__lte") String createdLte,
+            @QueryParam("xh_created__gt") String createdGt,
+            @QueryParam("xh_created__gte") String createdGte,
+            @QueryParam("started_at__lt") String startedLt,
+            @QueryParam("started_at__lte") String startedLte,
+            @QueryParam("started_at__gt") String startedGt,
+            @QueryParam("started_at__gte") String startedGte,
+            @QueryParam("finished_at__lt") String finishedLt,
+            @QueryParam("finished_at__lte") String finishedLte,
+            @QueryParam("finished_at__gt") String finishedGt,
+            @QueryParam("finished_at__gte") String finishedGte,
+            @QueryParam("unblocked_at__lt") String unblockedLt,
+            @QueryParam("unblocked_at__lte") String unblockedLte,
+            @QueryParam("unblocked_at__gt") String unblockedGt,
+            @QueryParam("unblocked_at__gte") String unblockedGte,
+            @QueryParam("reserved_resources") String reserved,
+            @QueryParam("reserved_resources__in") String reservedIn,
+            @QueryParam("exclusive_resources") String exclusive,
+            @QueryParam("exclusive_resources__in") String exclusiveIn,
+            @QueryParam("shared_resources") String shared,
+            @QueryParam("shared_resources__in") String sharedIn,
+            @QueryParam("created_resources") String createdResource,
+            @QueryParam("ordering") String ordering,
+            @QueryParam("limit") Integer limit,
+            @QueryParam("offset") Integer offset) {
+        access.enter(domain, Permission.VIEW_TASK);
+        List<UUID> ids = new ArrayList<>(uuids("xh_id__in", idIn));
+        for (String prn : csv(prnIn)) {
+            ids.add(taskIdOfPrn(prn));
+        }
+        List<TaskFilter.Bound> bounds = new ArrayList<>();
+        bound(bounds, "created_at", "xh_created", createdLt, createdLte, createdGt, createdGte);
+        bound(bounds, "started_at", "started_at", startedLt, startedLte, startedGt, startedGte);
+        bound(bounds, "finished_at", "finished_at", finishedLt, finishedLte, finishedGt, finishedGte);
+        bound(bounds, "unblocked_at", "unblocked_at", unblockedLt, unblockedLte, unblockedGt, unblockedGte);
+        TaskFilter filter = new TaskFilter(ids, join(state, stateIn), csv(stateNe), join(name, nameIn), nameContains, csv(nameNe), loggingCid,
+                loggingCidContains, bounds, join(reserved, reservedIn), join(exclusive, exclusiveIn), join(shared, sharedIn), createdResource,
+                csv(ordering).stream().map(TaskResource::orderingColumn).toList());
+        int size = PageRepresentation.limit(limit);
+        int from = PageRepresentation.offset(offset);
+        List<JobModel> page = jobProvider.searchTasks(filter, from, size);
+        Map<UUID, List<UUID>> children = jobProvider.getChildTasks(page.stream().map(JobModel::getId).toList());
+        return PageRepresentation.of(page.stream()
+                .map(t -> modelToRepresentation.toRepresentation(t, domain, children.getOrDefault(t.getId(), List.of()))).toList(),
+                jobProvider.countTasks(filter), size, from);
+    }
+
+    @Operation(operationId = "getTask")
+    @GET
+    @Path("/{taskId}")
+    @Transactional
+    public TaskRepresentation get(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId) {
+        enterTask(domain, taskId, Permission.VIEW_TASK);
+        return view(domain, task(taskId));
+    }
+
+    /** pulpcore's task cancel: only {@code {"state": "canceled"}}; 200 once canceling or canceled, else 409 with the task. */
+    @APIResponse(responseCode = "200", description = "La tarea, cancelándose o cancelada.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = TaskRepresentation.class)))
+    @APIResponse(responseCode = "409", description = "La tarea ya terminó o no se puede cancelar; responde la tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = TaskRepresentation.class)))
+    @Operation(operationId = "cancelTask")
+    @PATCH
+    @Path("/{taskId}")
+    @Transactional
+    public Response cancel(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId, TaskCancelRequest request) {
+        enterTask(domain, taskId, Permission.CHANGE_TASK);
+        if (request == null || !"canceled".equals(request.state())) {
+            throw ApiException.field("state", "El único estado que se puede asignar es 'canceled'.");
+        }
+        JobModel task = task(taskId);
+        // SUNAT attempts are controlled through the document (hold/release), never canceled
+        if (FINAL_STATES.contains(task.getState()) || "document.attempt".equals(task.getName())) {
+            return Response.status(409).entity(view(domain, task)).build();
+        }
+        jobs.cancel(taskId);
+        jobProvider.refresh(task);
+        String state = task.getState();
+        return Response.status("canceling".equals(state) || "canceled".equals(state) ? 200 : 409).entity(view(domain, task)).build();
+    }
+
+    /** pulpcore's task delete: a finished task only (409 otherwise). */
+    @APIResponse(responseCode = "204", description = "Tarea eliminada.")
+    @APIResponse(responseCode = "409", description = "La tarea aún no termina.")
+    @Operation(operationId = "deleteTask")
+    @DELETE
+    @Path("/{taskId}")
+    @Transactional
+    public Response delete(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId) {
+        access.enter(domain, Permission.DELETE_TASK);
+        JobModel task = task(taskId);
+        if (!FINAL_STATES.contains(task.getState())) {
+            return Response.status(409).build();
+        }
+        jobProvider.delete(task);
+        return Response.noContent().build();
+    }
+
+    /** pulpcore's task purge: a task deletes the domain's finished tasks older than {@code finished_before}. */
+    @APIResponse(responseCode = "202", description = "Purga despachada.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AsyncOperationResponse.class)))
+    @Operation(operationId = "purgeTasks")
+    @POST
+    @Path("/purge")
+    @Transactional
+    public Response purge(@PathParam("domain") String domain, TaskPurgeRequest request) {
+        DomainScope scope = access.enter(domain, Permission.DELETE_TASK);
+        Instant before = request == null || request.finishedBefore() == null ? Instant.now().minusSeconds(30L * 24 * 3600)
+                : instant("finished_before", request.finishedBefore());
+        List<String> states = request == null || request.states() == null || request.states().isEmpty()
+                ? List.of("completed") : request.states();
+        for (String s : states) {
+            if (!FINAL_STATES.contains(s)) {
+                throw ApiException.field("states", "Solo se purgan tareas terminadas: " + String.join(", ", FINAL_STATES) + ".");
+            }
+        }
+        JobModel task = jobs.dispatch(scope, TaskPurge.NAME, 4, Map.of("finished_before", before.toString(), "states", states), List.of(),
+                List.of(), null);
+        return accepted(domain, task);
+    }
+
+    /** pulpcore's OperationPostponedResponse for a task dispatched in {@code domain}. */
+    public static Response accepted(String domain, JobModel task) {
+        return Response.status(202).entity(new AsyncOperationResponse(ApiPaths.taskHref(domain, task.getId()))).build();
+    }
+
+    public record TaskCancelRequest(String state) {}
+
+    public record TaskPurgeRequest(String finishedBefore, List<String> states) {}
+
+    /**
+     * Enters the domain to act on one task: with {@code permission} there, or as the task's
+     * dispatcher (pulp's task_user_dispatcher role: whoever dispatched a task may see and cancel it,
+     * e.g. a domain deletion that runs in the default domain).
+     */
+    private void enterTask(String domain, UUID taskId, Permission permission) {
+        try {
+            access.enter(domain, permission);
+        } catch (ApiException e) {
+            UUID user = currentActor.get().userId();
+            UUID domainId = access.idOf(domain);
+            if (user == null || jobStore.dispatchedTaskDomain(taskId, user).filter(domainId::equals).isEmpty()) {
+                throw e;
+            }
+            access.enterAsPlatform(domainId);
+        }
+    }
+
+    private TaskRepresentation view(String domain, JobModel task) {
+        return modelToRepresentation.toRepresentation(task, domain,
+                jobProvider.getChildTasks(List.of(task.getId())).getOrDefault(task.getId(), List.of()));
+    }
+
+    private JobModel task(UUID id) {
+        return jobProvider.getJob(id).orElseThrow(ApiException::notFound);
+    }
+
+    private static String orderingColumn(String term) {
+        boolean desc = term.startsWith("-");
+        String field = desc ? term.substring(1) : term;
+        String column = switch (field) {
+            case "xh_created" -> "created_at";
+            case "xh_last_updated" -> "updated_at";
+            default -> field;
+        };
+        return (desc ? "-" : "") + column;
+    }
+
+    private static UUID taskIdOfPrn(String prn) {
+        String prefix = io.github.projectopenubl.xhandler.utils.Prn.task(new UUID(0, 0)).replace(new UUID(0, 0).toString(), "");
+        if (!prn.startsWith(prefix)) {
+            throw ApiException.field("prn__in", "PRN de tarea inválido: " + prn);
+        }
+        return uuid("prn__in", prn.substring(prefix.length()));
+    }
+
+    private static void bound(List<TaskFilter.Bound> bounds, String column, String field, String lt, String lte, String gt, String gte) {
+        if (lt != null) bounds.add(new TaskFilter.Bound(column, "<", instant(field + "__lt", lt)));
+        if (lte != null) bounds.add(new TaskFilter.Bound(column, "<=", instant(field + "__lte", lte)));
+        if (gt != null) bounds.add(new TaskFilter.Bound(column, ">", instant(field + "__gt", gt)));
+        if (gte != null) bounds.add(new TaskFilter.Bound(column, ">=", instant(field + "__gte", gte)));
+    }
+
+    private static Instant instant(String field, String value) {
+        try {
+            return Instant.parse(value);
+        } catch (DateTimeParseException e) {
+            throw ApiException.field(field, "Fecha y hora inválida (ISO 8601): " + value);
+        }
+    }
+
+    private static List<UUID> uuids(String field, String csv) {
+        return csv(csv).stream().map(v -> uuid(field, v)).toList();
+    }
+
+    private static UUID uuid(String field, String value) {
+        try {
+            return UUID.fromString(value);
+        } catch (IllegalArgumentException e) {
+            throw ApiException.field(field, "Identificador inválido: " + value);
+        }
+    }
+
+    private static List<String> join(String one, String many) {
+        List<String> all = new ArrayList<>(csv(many));
+        if (one != null && !one.isBlank()) {
+            all.add(one);
+        }
+        return all;
+    }
+
+    private static List<String> csv(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        return Arrays.stream(value.split(",")).map(String::trim).filter(v -> !v.isEmpty()).toList();
+    }
+}

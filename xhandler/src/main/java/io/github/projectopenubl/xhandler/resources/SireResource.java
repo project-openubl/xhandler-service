@@ -29,6 +29,7 @@ import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.QueryParam;
 import jakarta.ws.rs.core.Response;
+import io.github.projectopenubl.xhandler.models.JobModel;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -86,8 +87,8 @@ public class SireResource {
     }
 
     /** Asks SUNAT for its proposal (again, to start over after an error or a change). */
-    @APIResponse(responseCode = "202", description = "Propuesta solicitada a SUNAT; la trae un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SirePeriodRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "Propuesta solicitada a SUNAT; la trae una tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = io.github.projectopenubl.xhandler.representations.idm.AsyncOperationResponse.class)))
     @Operation(operationId = "requestSireProposal")
     @POST
     @Path("/{book}/{period}/proposal")
@@ -121,14 +122,14 @@ public class SireResource {
             }
             sireProvider.restartPeriod(id, scope.actor().auditName());
         }
-        jobs.enqueue(scope, SireJobs.Request.NAME, 3, Map.of("sire_period_id", id.toString()), List.of("sire:" + id), null);
+        JobModel job = jobs.enqueue(scope, SireJobs.Request.NAME, 3, Map.of("sire_period_id", id.toString()), List.of("sire:" + id), null);
         auditor.record(scope, "sire.proposal_requested", "company", companyId, Map.of("book", book, "period", period));
-        return Response.status(202).entity(view(id)).build();
+        return TaskResource.accepted(domainName, job);
     }
 
     /** Submits the stored rows as the replacement of SUNAT's proposal. */
-    @APIResponse(responseCode = "202", description = "Reemplazo enviado a SUNAT; lo sigue un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SirePeriodRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "Reemplazo enviado a SUNAT; lo sigue una tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = io.github.projectopenubl.xhandler.representations.idm.AsyncOperationResponse.class)))
     @Operation(operationId = "replaceSireProposal")
     @POST
     @Path("/{book}/{period}/replace")
@@ -174,10 +175,10 @@ public class SireResource {
                     missing + " comprobantes aún no tienen el desglose de impuestos; se completa en unos minutos.");
         }
         sireProvider.markSubmitting(id);
-        jobs.enqueue(scope, SireJobs.Replace.NAME, 3, Map.of("sire_period_id", id.toString()), List.of("sire:" + id), null);
+        JobModel job = jobs.enqueue(scope, SireJobs.Replace.NAME, 3, Map.of("sire_period_id", id.toString()), List.of("sire:" + id), null);
         auditor.record(scope, "sire.replacement_submitted", "company", companyId, Map.of("book", book, "period", period,
                 "acknowledged_differences", String.valueOf(!matches), "confirmed_not_received", String.valueOf(confirmed)));
-        return Response.status(202).entity(view(id)).build();
+        return TaskResource.accepted(domainName, job);
     }
 
     @Operation(operationId = "getSirePeriod")

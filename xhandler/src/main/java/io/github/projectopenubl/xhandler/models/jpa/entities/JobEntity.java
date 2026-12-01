@@ -59,10 +59,12 @@ public class JobEntity extends PanacheEntityBase {
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(columnDefinition = "jsonb")
-    private List<String> createdResources;
+    private List<Map<String, String>> createdResources;
 
     private Instant createdAt;
     private Instant updatedAt;
+    private UUID parentTaskId;
+    private UUID createdBy;
 
     public UUID getId() {
         return id;
@@ -224,11 +226,11 @@ public class JobEntity extends PanacheEntityBase {
         this.correlationId = correlationId;
     }
 
-    public List<String> getCreatedResources() {
+    public List<Map<String, String>> getCreatedResources() {
         return createdResources;
     }
 
-    public void setCreatedResources(List<String> createdResources) {
+    public void setCreatedResources(List<Map<String, String>> createdResources) {
         this.createdResources = createdResources;
     }
 
@@ -246,5 +248,21 @@ public class JobEntity extends PanacheEntityBase {
 
     public void setUpdatedAt(Instant updatedAt) {
         this.updatedAt = updatedAt;
+    }
+
+    public UUID getParentTaskId() {
+        return parentTaskId;
+    }
+
+    public void setParentTaskId(UUID parentTaskId) {
+        this.parentTaskId = parentTaskId;
+    }
+
+    public UUID getCreatedBy() {
+        return createdBy;
+    }
+
+    public void setCreatedBy(UUID createdBy) {
+        this.createdBy = createdBy;
     }
 }

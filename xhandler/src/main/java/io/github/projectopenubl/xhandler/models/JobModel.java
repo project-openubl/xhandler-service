@@ -83,9 +83,10 @@ public interface JobModel extends Model {
 
     void setCorrelationId(String correlationId);
 
-    List<String> getCreatedResources();
+    List<Map<String, String>> getCreatedResources();
 
-    void setCreatedResources(List<String> createdResources);
+    /** pulp's created_resources: {@code {href, prn}} of what the task created. */
+    void setCreatedResources(List<Map<String, String>> createdResources);
 
     Instant getCreatedAt();
 
@@ -94,4 +95,14 @@ public interface JobModel extends Model {
     Instant getUpdatedAt();
 
     void setUpdatedAt(Instant updatedAt);
+
+    /** pulp's parent_task: the task that dispatched this one, if any. */
+    UUID getParentTaskId();
+
+    void setParentTaskId(UUID parentTaskId);
+
+    /** The user who dispatched the task (pulp gives them task_user_dispatcher on it); null for system tasks. */
+    UUID getCreatedBy();
+
+    void setCreatedBy(UUID createdBy);
 }

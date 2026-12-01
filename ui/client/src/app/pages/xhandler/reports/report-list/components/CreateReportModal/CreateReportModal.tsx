@@ -21,8 +21,8 @@ import {
 } from "@patternfly/react-core";
 
 import { FormSubmitError } from "@app/components/FormSubmitError";
-import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
   REPORT_FORMATS,
   REPORT_REGISTERS,
@@ -55,7 +55,7 @@ export const CreateReportModal: React.FC<ICreateReportModalProps> = ({
   const titleId = useId();
   // One key per opening of the dialog: a retry of the same submission reuses it.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
 
   const {
@@ -68,12 +68,12 @@ export const CreateReportModal: React.FC<ICreateReportModalProps> = ({
   });
 
   const createReport = useReportCreateMutation({
-    onSuccess: (report) =>
-      addNotification({
-        variant: "info",
-        title: `Se solicitó el reporte del periodo ${formatPeriod(report.period)}`,
+    onSuccess: (response, { body }) =>
+      reportStarted({
+        response,
+        title: `Se solicitó el reporte del periodo ${formatPeriod(body.period)}`,
         description:
-          "Un trabajo lo genera; podrás descargarlo cuando esté listo.",
+          "Una tarea lo genera; podrás descargarlo cuando esté listo.",
       }),
     onError: (error) =>
       setSubmitError(

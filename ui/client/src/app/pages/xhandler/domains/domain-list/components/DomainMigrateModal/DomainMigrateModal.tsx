@@ -21,8 +21,8 @@ import {
 import type { Domain } from "@app/client/xhandler";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { StorageSettingsFields } from "@app/components/StorageSettingsFields";
-import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import { useDomainMigrateMutation } from "@app/queries/xhandler/domains";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import {
@@ -55,7 +55,7 @@ export const DomainMigrateModal: React.FC<IDomainMigrateModalProps> = ({
 }) => {
   const formId = useId();
   const storageClassId = useId();
-  const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const form = useForm<IMigrateValues>({
     resolver: yupResolver(migrateSchema),
@@ -78,9 +78,9 @@ export const DomainMigrateModal: React.FC<IDomainMigrateModalProps> = ({
 
   const migrate = useDomainMigrateMutation({
     // Reported once, when the job is accepted (ADR 0007); the list shows it migrating
-    onSuccess: (_job, { domain: name }) =>
-      addNotification({
-        variant: "info",
+    onSuccess: (response, { domain: name }) =>
+      reportStarted({
+        response,
         title: `Se inició la migración del almacenamiento del dominio ${name}`,
       }),
     onError: (error) =>
@@ -121,7 +121,7 @@ export const DomainMigrateModal: React.FC<IDomainMigrateModalProps> = ({
         >
           <FormSubmitError error={submitError} />
           <Content component={ContentVariants.p}>
-            Un trabajo copia todos los archivos del dominio al nuevo
+            Una tarea copia todos los archivos del dominio al nuevo
             almacenamiento y luego lo usa; los archivos del anterior no se
             borran. Mientras tanto el dominio sigue funcionando, pero no se
             puede editar ni eliminar.

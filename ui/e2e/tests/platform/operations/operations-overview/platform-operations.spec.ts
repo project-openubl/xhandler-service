@@ -37,18 +37,18 @@ test("shows the SUNAT services and confirms before pausing one", async ({
   await cap.getByRole("button", { name: "Cancelar" }).click();
 });
 
-test("looks up a job by id and reports an unknown one", async ({ page }) => {
+test("looks up a task by id and reports an unknown one", async ({ page }) => {
   await page.goto("/plataforma/envios");
-  const jobId = page.getByLabel("Identificador del trabajo");
+  const jobId = page.getByLabel("Identificador de la tarea");
   await jobId.fill("no-es-un-id");
   await expect(page.getByText("El identificador no es válido")).toBeVisible();
   await expect(
-    page.getByRole("button", { name: "Buscar trabajo" }),
+    page.getByRole("button", { name: "Buscar tarea" }),
   ).toBeDisabled();
 
   await jobId.fill("00000000-0000-0000-0000-000000000000");
-  await page.getByRole("button", { name: "Buscar trabajo" }).click();
-  await expect(page.getByText("No se pudo leer el trabajo")).toBeVisible();
+  await page.getByRole("button", { name: "Buscar tarea" }).click();
+  await expect(page.getByText("No se pudo leer la tarea")).toBeVisible();
 });
 
 test("runs harmless maintenance and lists the migrations", async ({ page }) => {
@@ -71,17 +71,17 @@ test("runs harmless maintenance and lists the migrations", async ({ page }) => {
   await page.goto("/plataforma/envios");
 
   // Purging only jobs older than ~11 years deletes nothing.
-  await page.getByLabel(/Purgar trabajos terminados/).fill("100000");
+  await page.getByLabel(/Purgar tareas terminadas/).fill("100000");
   await (
     await openDialog({
-      button: "Purgar trabajos",
-      title: "¿Purgar los trabajos terminados?",
+      button: "Purgar tareas",
+      title: "¿Purgar las tareas terminadas?",
     })
   )
-    .getByRole("button", { name: "Purgar trabajos" })
+    .getByRole("button", { name: "Purgar tareas" })
     .click();
   await expect(
-    page.getByText(/Se borraron \d+ trabajos terminados/),
+    page.getByText(/Se borraron \d+ tareas terminadas/),
   ).toBeVisible();
 
   await (
