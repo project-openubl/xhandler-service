@@ -100,6 +100,11 @@ const adminLinks = [
     label: "Roles",
     permission: "xhandler.view_role",
   },
+  {
+    to: "/administracion/politicas",
+    label: "Políticas de acceso",
+    permission: "xhandler.view_accesspolicy",
+  },
 ] as const;
 
 export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {

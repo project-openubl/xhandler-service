@@ -9,6 +9,77 @@
           }
         }
       },
+      "AccessPolicy" : {
+        "type" : "object",
+        "required" : [ "xh_href", "prn", "xh_created", "viewset_name", "statements", "creation_hooks", "customized" ],
+        "properties" : {
+          "xh_href" : {
+            "type" : "string"
+          },
+          "prn" : {
+            "type" : "string"
+          },
+          "xh_created" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "xh_last_updated" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "viewset_name" : {
+            "type" : "string",
+            "description" : "El viewset (endpoint) que esta política autoriza."
+          },
+          "statements" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            },
+            "description" : "Sentencias allow/deny evaluadas en cada pedido (drf-access-policy)."
+          },
+          "creation_hooks" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            },
+            "description" : "Roles que se asignan al crear un objeto de este viewset."
+          },
+          "queryset_scoping" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "Cómo se limitan las listas a lo que el usuario puede ver; vacío lo apaga."
+          },
+          "customized" : {
+            "type" : "boolean",
+            "description" : "Si un administrador la cambió respecto de su valor por defecto."
+          }
+        }
+      },
+      "AccessPolicyUpdate" : {
+        "type" : "object",
+        "properties" : {
+          "statements" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            }
+          },
+          "creation_hooks" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            }
+          },
+          "queryset_scoping" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          }
+        }
+      },
       "AdapterTokenView" : {
         "type" : "object",
         "properties" : {
@@ -2645,6 +2716,33 @@
           } ]
         }
       },
+      "PageAccessPolicy" : {
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
+        "type" : "object",
+        "required" : [ "count", "results" ],
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AccessPolicy"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          }
+        }
+      },
       "PageCompanyView" : {
         "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
@@ -3460,6 +3558,444 @@
         },
         "summary" : "Status",
         "tags" : [ "Status Resource" ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/access_policies" : {
+      "get" : {
+        "summary" : "Las políticas de acceso (solo superusuario)",
+        "operationId" : "listAccessPolicies",
+        "parameters" : [ {
+          "name" : "customized",
+          "in" : "query",
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__iregex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__istartswith",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__regex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "viewset_name__startswith",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_href__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageAccessPolicy"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/access_policies/{policyId}" : {
+      "put" : {
+        "summary" : "Reemplaza una política de acceso (solo superusuario)",
+        "operationId" : "updateAccessPolicy",
+        "parameters" : [ {
+          "name" : "policyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccessPolicyUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "La política, personalizada.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccessPolicy"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Sentencias, funciones de creación o alcance no válidos.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "patch" : {
+        "summary" : "Cambia partes de una política de acceso (solo superusuario)",
+        "operationId" : "partialUpdateAccessPolicy",
+        "parameters" : [ {
+          "name" : "policyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccessPolicyUpdate"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "La política, personalizada.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccessPolicy"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Sentencias, funciones de creación o alcance no válidos.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "get" : {
+        "summary" : "Una política de acceso (solo superusuario)",
+        "operationId" : "getAccessPolicy",
+        "parameters" : [ {
+          "name" : "policyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccessPolicy"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/access_policies/{policyId}/reset" : {
+      "post" : {
+        "summary" : "Devuelve una política a su valor por defecto (solo superusuario)",
+        "operationId" : "resetAccessPolicy",
+        "parameters" : [ {
+          "name" : "policyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AccessPolicy"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags" : [ "Access Policy Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
       }
     },
     "/xhandler/{domain}/api/v1/companies" : {

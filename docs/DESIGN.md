@@ -1371,4 +1371,4 @@ A daily job imports the SBS/SUNAT exchange rate (purchase and sale) from SUNAT's
 | 202 + task href, labels, PRN identifiers, generated bindings | §12 |
 | Management commands (data repair, reset admin password) | Superuser endpoints (§15); passwords in Keycloak |
 
-**Not taken:** the plugin system, access policies stored as data, the Redis worker, the content-serving app, and chunked uploads.
+**Not taken:** the plugin system, the Redis worker, the content-serving app, and chunked uploads. Access policies are taken: stored as data (`access_policy`), synced from each viewset's default at startup unless customized, and managed through pulpcore's AccessPolicy API (`access_policies/`, list, update, `reset`; superuser-only).

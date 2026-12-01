@@ -45,19 +45,19 @@ public final class DefaultAccessPolicies {
         }
 
         Builder allow(List<String> actions, String... conditions) {
-            statements.add(new Statement(actions, "authenticated", "allow", List.of(conditions)));
+            statements.add(new Statement(actions, List.of("authenticated"), "allow", List.of(conditions)));
             save();
             return this;
         }
 
         Builder allowAnyone(List<String> actions) {
-            statements.add(new Statement(actions, "*", "allow", List.of()));
+            statements.add(new Statement(actions, List.of("*"), "allow", List.of()));
             save();
             return this;
         }
 
         Builder admin(List<String> actions) {
-            statements.add(new Statement(actions, "admin", "allow", List.of()));
+            statements.add(new Statement(actions, List.of("admin"), "allow", List.of()));
             save();
             return this;
         }
@@ -122,6 +122,9 @@ public final class DefaultAccessPolicies {
                 .creationHook("add_roles_for_object_creator", List.of("xhandler.group_owner"));
         // pulpcore's UserViewSet, RoleViewSet and UserRoleViewSet declare no policy: superuser only
         policy("users", UserResource.class, Model.USER, "userId").admin(List.of("*"));
+        // pulpcore's AccessPolicyViewSet declares no policy: superuser-only
+        policy("access_policies", io.github.projectopenubl.xhandler.resources.AccessPolicyResource.class, null, "policyId")
+                .admin(List.of("*"));
         policy("roles", RoleResource.class, Model.ROLE, "roleId").admin(List.of("*"));
         // Who the caller is, the permission catalog and exchange rates: any signed-in caller
         policy("me", MeResource.class, null, null).allow(List.of("*"));
