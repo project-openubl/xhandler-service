@@ -188,7 +188,11 @@ public class TaskResource {
         return Response.noContent().build();
     }
 
-    /** pulpcore's task purge: a task deletes the domain's finished tasks older than {@code finished_before}. */
+    /**
+     * pulpcore's task purge: a task deletes the domain's finished tasks older than {@code
+     * finished_before} that the caller may delete ({@code delete_task}: global, in the domain or on
+     * the task itself).
+     */
     @APIResponse(responseCode = "202", description = "Purga despachada.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = AsyncOperationResponse.class)))
     @Operation(operationId = "purgeTasks")
@@ -206,8 +210,15 @@ public class TaskResource {
                 throw ApiException.field("states", "Solo se purgan tareas terminadas: " + String.join(", ", FINAL_STATES) + ".");
             }
         }
-        JobModel task = jobs.dispatch(scope, TaskPurge.NAME, 4, Map.of("finished_before", before.toString(), "states", states), List.of(),
-                List.of(), null);
+        // As pulp's purge, the task deletes only what its dispatcher may delete (delete_task)
+        Map<String, Object> args = new java.util.HashMap<>();
+        args.put("finished_before", before.toString());
+        args.put("states", states);
+        if (scope.actor().userId() != null) {
+            args.put("user_id", scope.actor().userId().toString());
+        }
+        args.put("superuser", rbac.isSuperuser());
+        JobModel task = jobs.dispatch(scope, TaskPurge.NAME, 4, args, List.of(), List.of(), null);
         return accepted(domain, task);
     }
 

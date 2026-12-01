@@ -237,12 +237,16 @@ public class JpaJobProvider implements JobProvider {
     }
 
     @Override
-    public int purgeTasks(java.time.Instant before, List<String> states) {
-        return repository.getEntityManager()
+    public int purgeTasks(java.time.Instant before, List<String> states, List<UUID> ids) {
+        var query = repository.getEntityManager()
                 .createNativeQuery("DELETE FROM xhandler.job WHERE finished_at < :before AND state = ANY (CAST(:states AS text[]))"
+                        + (ids == null ? "" : " AND id = ANY (CAST(:ids AS uuid[]))")
                         + " AND NOT EXISTS (SELECT 1 FROM xhandler.job c WHERE c.parent_task_id = job.id AND c.state IN ('waiting', 'running', 'canceling'))")
                 .setParameter("before", before)
-                .setParameter("states", states.toArray(String[]::new))
-                .executeUpdate();
+                .setParameter("states", states.toArray(String[]::new));
+        if (ids != null) {
+            query.setParameter("ids", ids.toArray(UUID[]::new));
+        }
+        return query.executeUpdate();
     }
 }

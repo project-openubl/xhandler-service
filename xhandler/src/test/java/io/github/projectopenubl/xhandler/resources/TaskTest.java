@@ -105,6 +105,29 @@ class TaskTest {
     }
 
     @Test
+    void purge_deletes_only_the_tasks_its_caller_may_delete() {
+        UUID domain = domainOf("alice");
+        String tasks = "/xhandler/" + nameOf(domain) + "/api/v1/tasks/";
+        UUID old = waitingTask(domain, "test.never", new String[0]);
+        as("alice").body(Map.of("state", "canceled")).patch(tasks + old).then().statusCode(200);
+        sql(domain, "UPDATE xhandler.job SET finished_at = now() - interval '2 days' WHERE id = '" + old + "'");
+        Map<String, Object> body = Map.of("finished_before", java.time.Instant.now().minusSeconds(3600).toString(),
+                "states", java.util.List.of("canceled"));
+
+        // bob holds no role in alice's domain: as pulp's purge, his task deletes nothing of hers
+        Api.userId("bob");
+        String bobs = as("bob").body(body).post(tasks + "purge").then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("bob", bobs));
+        as("bob").get(bobs).then().statusCode(200).body("result.purged", equalTo(0));
+        as("alice").get(tasks + old).then().statusCode(200);
+
+        // The superuser may delete every task
+        String olgas = as("olga").body(body).post(tasks + "purge").then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("olga", olgas));
+        as("alice").get(tasks + old).then().statusCode(404);
+    }
+
+    @Test
     void a_shared_reservation_waits_only_for_exclusive_holders() {
         UUID domain = domainOf("alice");
         String resource = "prn:xhandler.test:" + UUID.randomUUID();

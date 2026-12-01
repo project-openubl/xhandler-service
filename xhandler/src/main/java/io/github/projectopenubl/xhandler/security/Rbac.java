@@ -137,11 +137,36 @@ public class Rbac {
     }
 
     public Scope scope(Permission permission, UUID domainId) {
-        if (hasModelPerm(permission) || hasDomainPerm(permission, domainId)) {
+        if (isSuperuser()) {
             return new Scope(true, Set.of());
         }
-        Set<UUID> ids = grants().stream()
-                .filter(g -> g.codename().equals(permission.codename()) && permission.model().label().equals(g.objectType()))
+        return scopeOf(grants(), permission, domainId);
+    }
+
+    /**
+     * The scope of another user, outside their request (a task they dispatched, as pulp's purge
+     * runs {@code get_objects_for_user} for the task's user).
+     */
+    public Scope scopeFor(UUID userId, boolean superuser, Permission permission, UUID domainId) {
+        if (superuser) {
+            return new Scope(true, Set.of());
+        }
+        if (userId == null) {
+            return new Scope(false, Set.of());
+        }
+        return scopeOf(load(userId), permission, domainId);
+    }
+
+    private static Scope scopeOf(List<Grant> grants, Permission permission, UUID domainId) {
+        String codename = permission.codename();
+        boolean all = grants.stream().anyMatch(g -> g.codename().equals(codename) && (
+                (g.domainId() == null && g.objectId() == null)
+                        || (domainId != null && permission.model().domainScoped() && domainId.equals(g.domainId()))));
+        if (all) {
+            return new Scope(true, Set.of());
+        }
+        Set<UUID> ids = grants.stream()
+                .filter(g -> g.codename().equals(codename) && permission.model().label().equals(g.objectType()))
                 .map(g -> UUID.fromString(g.objectId()))
                 .collect(Collectors.toUnmodifiableSet());
         return new Scope(false, ids);

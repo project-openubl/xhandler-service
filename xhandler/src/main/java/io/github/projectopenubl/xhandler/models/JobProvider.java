@@ -47,7 +47,8 @@ public interface JobProvider {
     java.util.Map<UUID, List<UUID>> getChildTasks(List<UUID> parents);
 
     /** Deletes the open domain's finished tasks that finished before {@code before} in {@code states}; returns how many. */
-    int purgeTasks(Instant before, List<String> states);
+    /** Deletes finished tasks of the open domain; {@code ids} null means any, else only those tasks. */
+    int purgeTasks(Instant before, List<String> states, List<UUID> ids);
 
     /** Asks a job to stop (one conditional update); returns its new state, or null. */
     String cancelDomainJob(UUID jobId);
