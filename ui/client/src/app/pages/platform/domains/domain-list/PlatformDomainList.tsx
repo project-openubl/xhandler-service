@@ -6,8 +6,6 @@ import dayjs from "dayjs";
 import {
   Content,
   ContentVariants,
-  Label,
-  LabelGroup,
   PageSection,
   PaginationVariant,
 } from "@patternfly/react-core";
@@ -28,9 +26,8 @@ import { TableEmptyState } from "@app/components/TableEmptyState";
 import { RENDER_DATE_FORMAT } from "@app/constants";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useAdminDomainListQuery } from "@app/queries/xhandler-admin/domains";
+import { useAdminDomainListQuery } from "@app/queries/xhandler/platformDomains";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
-import { domainStatusLabel } from "@app/utils/domainPresentation";
 import { toPageParams } from "@app/utils/listState";
 
 import { PLATFORM_DOMAIN_LIST_STATE } from "./platformDomainListState";
@@ -59,20 +56,22 @@ const PlatformDomainListContent: React.FC = () => {
   const debouncedNombre = useDebouncedValue({ value: filters.nombre.trim() });
 
   const { data, isLoading, error } = useAdminDomainListQuery({
-    params: { ...toPageParams(pagination), q: debouncedNombre || undefined },
+    params: {
+      ...toPageParams(pagination),
+      name__icontains: debouncedNombre || undefined,
+      ordering: "-xh_created",
+    },
   });
   const domains = data?.results ?? [];
 
   const columns: DataViewTh[] = [
-    { cell: "Dominio", props: { width: 25 } },
-    { cell: "Descripción", props: { width: 35 } },
-    { cell: "Estado", props: { width: 15 } },
-    { cell: "Empresas", props: { width: 10 } },
-    { cell: "Creado", props: { width: 15 } },
+    { cell: "Dominio", props: { width: 35 } },
+    { cell: "Descripción", props: { width: 45 } },
+    { cell: "Creado", props: { width: 20 } },
   ];
 
   const rows = domains.map((domain) => ({
-    id: domain.id ?? domain.name ?? "",
+    id: domain.prn ?? domain.name ?? "",
     row: [
       {
         cell: domain.name ? (
@@ -92,21 +91,8 @@ const PlatformDomainListContent: React.FC = () => {
         props: { modifier: "truncate" as const },
       },
       {
-        cell: (
-          <LabelGroup>
-            <Label isCompact>{domainStatusLabel(domain.status)}</Label>
-            {domain.sending_paused ? (
-              <Label isCompact color="orange">
-                Envíos pausados
-              </Label>
-            ) : null}
-          </LabelGroup>
-        ),
-      },
-      { cell: String(domain.companies ?? 0) },
-      {
-        cell: domain.created_at
-          ? dayjs(domain.created_at).format(RENDER_DATE_FORMAT)
+        cell: domain.xh_created
+          ? dayjs(domain.xh_created).format(RENDER_DATE_FORMAT)
           : "-",
       },
     ],

@@ -1,0 +1,63 @@
+package io.github.projectopenubl.xhandler.resources;
+
+import static io.github.projectopenubl.xhandler.Api.as;
+import static io.github.projectopenubl.xhandler.Api.createCompany;
+import static io.github.projectopenubl.xhandler.Api.domainOf;
+import static io.github.projectopenubl.xhandler.Api.nameOf;
+import static io.github.projectopenubl.xhandler.Api.randomRuc;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
+
+import io.github.projectopenubl.xhandler.Api;
+import io.quarkus.test.junit.QuarkusTest;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.Test;
+
+/** pulpcore's BaseFilterSet on the lists: xh_id__in, prn__in, q expressions and ordering. */
+@QuarkusTest
+class BaseFiltersTest {
+
+    @Test
+    void groups_filter_by_id_prn_and_q_and_order_by_name() {
+        String a = Api.randomName("bf-a");
+        String b = Api.randomName("bf-b");
+        String idA = as("olga").body(Map.of("name", a)).post("/xhandler/default/api/v1/groups").then().statusCode(201).extract().path("id");
+        String idB = as("olga").body(Map.of("name", b)).post("/xhandler/default/api/v1/groups").then().statusCode(201).extract().path("id");
+        String groups = "/xhandler/default/api/v1/groups";
+
+        as("olga").queryParam("xh_id__in", idA + "," + idB).queryParam("ordering", "-name").get(groups).then().statusCode(200)
+                .body("count", equalTo(2)).body("results.name", equalTo(List.of(b, a)));
+        as("olga").queryParam("prn__in", "prn:xhandler.group:" + idA).get(groups).then().body("count", equalTo(1));
+        as("olga").queryParam("q", "name=\"" + a + "\" OR name=\"" + b + "\"").get(groups).then().body("count", equalTo(2));
+        as("olga").queryParam("q", "NOT name__startswith=bf- AND xh_id__in=" + idA).get(groups).then().body("count", equalTo(0));
+        // An unknown filter in q, or an unknown ordering field, is a 400 as in pulp
+        as("olga").queryParam("q", "nope=1").get(groups).then().statusCode(400);
+        as("olga").queryParam("ordering", "nope").get(groups).then().statusCode(400);
+    }
+
+    @Test
+    void roles_and_users_take_the_base_filters() {
+        as("olga").queryParam("q", "name=xhandler.domain_owner OR name=xhandler.domain_viewer").get("/xhandler/default/api/v1/roles").then()
+                .statusCode(200).body("count", equalTo(2));
+        as("olga").queryParam("q", "locked=true AND name__startswith=xhandler.company_").queryParam("ordering", "name")
+                .get("/xhandler/default/api/v1/roles").then().statusCode(200).body("results[0].name", equalTo("xhandler.company_creator"));
+        String alice = Api.userId("alice");
+        as("olga").queryParam("xh_id__in", alice).get("/xhandler/default/api/v1/users").then().statusCode(200).body("count", equalTo(1))
+                .body("results[0].username", equalTo("alice"));
+    }
+
+    @Test
+    void companies_filter_by_ruc_razon_social_and_q() {
+        UUID domain = domainOf("alice");
+        String ruc = randomRuc();
+        UUID company = createCompany("alice", domain, ruc);
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1/companies";
+        as("alice").queryParam("ruc", ruc).get(base).then().statusCode(200).body("count", equalTo(1)).body("results[0].id",
+                equalTo(company.toString()));
+        as("alice").queryParam("q", "ruc=" + ruc + " OR xh_id__in=" + UUID.randomUUID()).get(base).then().body("count", equalTo(1));
+        as("alice").queryParam("prn__in", "prn:xhandler.company:" + company).queryParam("ordering", "-xh_created").get(base).then()
+                .body("results.id", hasItem(company.toString()));
+    }
+}

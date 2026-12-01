@@ -12,7 +12,7 @@ or sent twice. Check afterwards:
 ```bash
 kubectl cnpg status xhandler-db
 api GET /api/v1/status
-api GET /api/admin/v1/migrations
+api GET /xhandler/default/api/v1/migrations
 ```
 
 If `DatabaseGaugesMissing` persists, the app can't reach the new primary: check the `-rw`

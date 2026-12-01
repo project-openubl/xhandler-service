@@ -156,9 +156,9 @@ public final class DefaultAccessPolicies {
                 .allow(List.of("get", "events", "file"), "has_model_or_domain_or_obj_perms:xhandler.view_document")
                 .allow(List.of("retry", "hold", "release", "delivered"), "has_model_or_domain_or_obj_perms:xhandler.handle_document")
                 .allow(List.of("voidDocument", "cancelVoid"), "has_model_or_domain_or_obj_perms:xhandler.void_document")
-                .allow(List.of("accessLink", "revokeAccessLinks"), "has_model_or_domain_or_obj_perms:xhandler.share_document");
-        policy("exports", DomainExit.class, Model.DOMAIN, "domain")
-                .allow(List.of("export", "exports", "part"), "has_model_or_obj_perms:xhandler.export_domain");
+                .allow(List.of("accessLink", "revokeAccessLinks"), "has_model_or_domain_or_obj_perms:xhandler.share_document")
+                .admin(List.of("bulkRetry"));
+        // pulpcore's exporters declare no access policy: superuser only
         policy("drafts", DraftResource.class, Model.DRAFT, "draftId")
                 .allow(List.of("create"), "has_model_or_domain_perms:xhandler.change_draft")
                 .allow(List.of("list"), "has_model_or_domain_perms:xhandler.view_draft")
@@ -167,7 +167,8 @@ public final class DefaultAccessPolicies {
                 .allow(List.of("issue"), "has_model_or_domain_perms:xhandler.emit_document");
         policy("email-suppressions", EmailSuppressions.class, Model.EMAIL_SUPPRESSION, null)
                 .allow(List.of("list"), "has_model_or_domain_perms:xhandler.view_emailsuppression")
-                .allow(List.of("remove"), "has_model_or_domain_perms:xhandler.change_emailsuppression");
+                .allow(List.of("remove"), "has_model_or_domain_perms:xhandler.change_emailsuppression")
+                .admin(List.of("create"));
         policy("identity-lookups", IdentityLookup.class, Model.COMPANY, "companyId")
                 .allow(List.of("lookup"), "has_model_or_domain_or_obj_perms:xhandler.lookup_identity");
         policy("notifications", NotificationResource.class, Model.NOTIFICATION, null)
@@ -187,6 +188,11 @@ public final class DefaultAccessPolicies {
         policy("sender-domains", SenderDomainResource.class, Model.SENDER_DOMAIN, null)
                 .allow(List.of("add", "verify"), "has_model_or_domain_perms:xhandler.change_senderdomain")
                 .allow(List.of("list"), "has_model_or_domain_perms:xhandler.view_senderdomain");
+        policy("sending-holds", SendingHoldResource.class, Model.SENDING_HOLD, "holdId")
+                .allow(List.of("list", "get"), "has_model_or_domain_perms:xhandler.view_sendinghold")
+                .allow(List.of("create"), "has_model_or_domain_perms:xhandler.add_sendinghold")
+                .allow(List.of("delete"), "has_model_or_domain_or_obj_perms:xhandler.delete_sendinghold")
+                .creationHook("add_roles_for_object_creator", List.of("xhandler.sendinghold_owner"));
         policy("sire", SireResource.class, Model.SIRE, null)
                 .allow(List.of("requestProposal"), "has_model_or_domain_perms:xhandler.request_sire")
                 .allow(List.of("replace"), "has_model_or_domain_perms:xhandler.change_sire")

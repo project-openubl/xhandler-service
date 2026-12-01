@@ -43,7 +43,9 @@ export const DOMAIN_PERMISSION_ACTIONS = {
   "xhandler.change_senderdomain": "cambiar los dominios de envío",
   "xhandler.change_emailsuppression": "quitar direcciones suprimidas",
   "xhandler.change_notification": "cambiar los ajustes de avisos",
-  "xhandler.export_domain": "exportar el dominio",
+  "xhandler.view_sendinghold": "ver las pausas de envío a SUNAT",
+  "xhandler.add_sendinghold": "pausar el envío a SUNAT",
+  "xhandler.delete_sendinghold": "reanudar el envío a SUNAT",
   "xhandler.delete_domain": "eliminar el dominio",
 } as const satisfies Record<string, string>;
 

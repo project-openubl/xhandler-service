@@ -7,16 +7,16 @@ import {
 } from "@tanstack/react-query";
 
 import {
-  adminActivatePseSolUser,
-  adminAddPseSolUser,
-  adminApprovePseAuthorization,
-  adminDeactivatePseSolUser,
-  adminDownloadPseAuthorizationEvidence,
-  adminGetPseCertificate,
-  adminGetPseRejectedRate,
-  adminImportPseCertificate,
-  adminListPendingPseAuthorizations,
-  adminListPseSolUsers,
+  activatePseSolUser,
+  addPseSolUser,
+  approvePseAuthorization,
+  deactivatePseSolUser,
+  downloadPseAuthorizationEvidence,
+  getPseCertificate,
+  getPseRejectedRate,
+  importPseCertificate,
+  listPendingPseAuthorizations,
+  listPseSolUsers,
   type PendingPseAuthorization,
   type PlatformCertificate,
   type PlatformCredential,
@@ -24,7 +24,8 @@ import {
   type PseAuthorizationApproved,
   type PseRejectedRate,
   type SolUserRequest,
-} from "@app/client/xhandler-admin";
+} from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 
 import { downloadFile } from "../utils/fileDownload";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -49,7 +50,12 @@ export const adminPseCertificateQueryOptions = queryOptions<
 >({
   queryKey: adminPseKeys.certificate(),
   queryFn: async () =>
-    (await adminGetPseCertificate({ throwOnError: true })).data,
+    (
+      await getPseCertificate({
+        path: { domain: DEFAULT_DOMAIN },
+        throwOnError: true,
+      })
+    ).data,
   // A 404 is an answer (no certificate yet), not a failure worth retrying.
   retry: false,
 });
@@ -64,7 +70,12 @@ export const adminPseSolUsersQueryOptions = queryOptions<
 >({
   queryKey: adminPseKeys.solUsers(),
   queryFn: async () =>
-    (await adminListPseSolUsers({ throwOnError: true })).data,
+    (
+      await listPseSolUsers({
+        path: { domain: DEFAULT_DOMAIN },
+        throwOnError: true,
+      })
+    ).data,
 });
 
 export const useAdminPseSolUsersQuery = () =>
@@ -77,7 +88,12 @@ export const adminPendingPseAuthorizationsQueryOptions = queryOptions<
 >({
   queryKey: adminPseKeys.pending(),
   queryFn: async () =>
-    (await adminListPendingPseAuthorizations({ throwOnError: true })).data,
+    (
+      await listPendingPseAuthorizations({
+        path: { domain: DEFAULT_DOMAIN },
+        throwOnError: true,
+      })
+    ).data,
 });
 
 export const useAdminPendingPseAuthorizationsQuery = () =>
@@ -104,7 +120,8 @@ export const adminPseRejectedRateQueryOptions = ({
     queryKey: adminPseKeys.rejectedRate(period),
     queryFn: async () =>
       (
-        await adminGetPseRejectedRate({
+        await getPseRejectedRate({
+          path: { domain: DEFAULT_DOMAIN },
           query: period ? { period } : undefined,
           throwOnError: true,
         })
@@ -140,7 +157,8 @@ export const useAdminImportPseCertificateMutation = (
   >({
     mutationFn: async ({ file, password }) =>
       (
-        await adminImportPseCertificate({
+        await importPseCertificate({
+          path: { domain: DEFAULT_DOMAIN },
           body: { file, password },
           throwOnError: true,
         })
@@ -164,7 +182,13 @@ export const useAdminAddPseSolUserMutation = (
   const queryClient = useQueryClient();
   return useMutation<PlatformCredential, XhandlerAxiosError, SolUserRequest>({
     mutationFn: async (body) =>
-      (await adminAddPseSolUser({ body, throwOnError: true })).data,
+      (
+        await addPseSolUser({
+          path: { domain: DEFAULT_DOMAIN },
+          body,
+          throwOnError: true,
+        })
+      ).data,
     onSuccess: async (data, body) => {
       await queryClient.invalidateQueries({
         queryKey: adminPseKeys.solUsers(),
@@ -196,8 +220,8 @@ export const useAdminPseSolUserActiveMutation = (
   >({
     mutationFn: async ({ id, active }) =>
       (
-        await (active ? adminActivatePseSolUser : adminDeactivatePseSolUser)({
-          path: { id },
+        await (active ? activatePseSolUser : deactivatePseSolUser)({
+          path: { domain: DEFAULT_DOMAIN, id },
           throwOnError: true,
         })
       ).data,
@@ -227,8 +251,8 @@ export const useAdminApprovePseAuthorizationMutation = (
   >({
     mutationFn: async (authorization) =>
       (
-        await adminApprovePseAuthorization({
-          path: { id: authorization.id ?? "" },
+        await approvePseAuthorization({
+          path: { domain: DEFAULT_DOMAIN, id: authorization.id ?? "" },
           throwOnError: true,
         })
       ).data,
@@ -252,8 +276,8 @@ export const useAdminDownloadPseEvidenceMutation = (
     mutationFn: (authorization) =>
       downloadFile({
         request: () =>
-          adminDownloadPseAuthorizationEvidence({
-            path: { id: authorization.id ?? "" },
+          downloadPseAuthorizationEvidence({
+            path: { domain: DEFAULT_DOMAIN, id: authorization.id ?? "" },
             responseType: "blob",
             throwOnError: true,
           }),

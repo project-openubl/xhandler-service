@@ -142,4 +142,19 @@ public class JpaNotificationProvider implements NotificationProvider {
                 .setParameter("e", endpoint).getResultList();
         return rows.stream().map(r -> (UUID) r[0]).toList();
     }
+
+    @Override
+    public Optional<String> getNotificationEmail() {
+        @SuppressWarnings("unchecked")
+        List<String> rows = em.createNativeQuery("SELECT notification_email FROM xhandler.notification_setting").getResultList();
+        return rows.stream().filter(java.util.Objects::nonNull).findFirst();
+    }
+
+    @Override
+    public void setNotificationEmail(UUID domainId, String email) {
+        em.createNativeStatement("""
+                        INSERT INTO xhandler.notification_setting (domain_id, notification_email) VALUES (:d, :e)
+                        ON CONFLICT (domain_id) DO UPDATE SET notification_email = excluded.notification_email, updated_at = now()""")
+                .setParameter("d", domainId).setParameter("e", email).execute();
+    }
 }

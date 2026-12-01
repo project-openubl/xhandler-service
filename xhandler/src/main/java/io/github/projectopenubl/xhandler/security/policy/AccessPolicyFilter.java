@@ -23,8 +23,8 @@ import org.jboss.resteasy.reactive.server.ServerRequestFilter;
  * domain and, for object conditions, the object named by the viewset's path parameter. No allowing
  * statement is a 403 (DRF's "You do not have permission to perform this action.").
  *
- * <p>The admin API ({@code resources.admin}, its own superuser check) and the public endpoints have
- * no policy.
+ * <p>The public endpoints have no policy; a viewset that declares none is superuser-only
+ * (pulpcore's fallback), like the platform's SUNAT endpoints, PSE and maintenance resources.
  */
 public class AccessPolicyFilter {
 
@@ -46,7 +46,7 @@ public class AccessPolicyFilter {
     @ServerRequestFilter(priority = 6000)
     public void check(ContainerRequestContext context, ResourceInfo info) {
         Class<?> resource = info.getResourceClass();
-        if (resource == null || PUBLIC.contains(resource) || resource.getPackageName().endsWith(".admin")) {
+        if (resource == null || PUBLIC.contains(resource)) {
             return;
         }
         DefaultAccessPolicies.Binding binding = DefaultAccessPolicies.binding(resource);

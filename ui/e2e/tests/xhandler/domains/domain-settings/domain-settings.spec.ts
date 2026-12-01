@@ -1,4 +1,7 @@
-import { E2E_DOMAIN_LOCATION, randomDomainName } from "@support/helpers/domains";
+import {
+  E2E_DOMAIN_LOCATION,
+  randomDomainName,
+} from "@support/helpers/domains";
 import { expect, test } from "@support/fixtures";
 
 test("shows the domain's data", async ({ page, domainsPage }) => {

@@ -71,7 +71,8 @@ runs on it is its tasks.
 - [ ] Owners delete a domain, as in Pulp, from its row's **Eliminar** on **Dominios** (gated by
       the row's own permissions) or from **Configuración** (**Eliminar dominio**); both ask for the
       name typed to confirm. The card says only a domain without companies can go, that deleting
-      is for good, and points to **Exportaciones** to keep a copy first. Deletion is a task, as
+      is for good, and that a platform administrator can keep a copy first in **Exportaciones**
+      (exporters are superuser-only, as Pulp's). Deletion is a task, as
       Pulp's: the toast says the domain is being deleted, the user lands on **Dominios**, where its
       row shows **Eliminando…** until it is gone; a task that fails (the domain still has
       companies, `XH0029`) is toasted with its error and the domain stays.

@@ -25,7 +25,6 @@ public enum Permission {
     CHANGE_DOMAIN(Model.DOMAIN, "change_domain", "Cambiar el dominio: nombre, descripción, etiquetas y almacenamiento."),
     DELETE_DOMAIN(Model.DOMAIN, "delete_domain", "Eliminar el dominio, para siempre."),
     MANAGE_ROLES_DOMAIN(Model.DOMAIN, "manage_roles_domain", "Gestionar los roles del dominio."),
-    EXPORT_DOMAIN(Model.DOMAIN, "export_domain", "Exportar los datos del dominio y descargar las exportaciones."),
 
     // Companies
     ADD_COMPANY(Model.COMPANY, "add_company", "Registrar empresas."),
@@ -82,6 +81,11 @@ public enum Permission {
             "Ver avisos y marcarlos como leídos; ver preferencias y ajustes de avisos."),
     CHANGE_NOTIFICATION(Model.NOTIFICATION, "change_notification", "Cambiar preferencias y ajustes de avisos."),
 
+    // Sending holds (paused sending to SUNAT for the domain or one company)
+    VIEW_SENDING_HOLD(Model.SENDING_HOLD, "view_sendinghold", "Ver las pausas de envío a SUNAT."),
+    ADD_SENDING_HOLD(Model.SENDING_HOLD, "add_sendinghold", "Pausar el envío a SUNAT del dominio o de una empresa."),
+    DELETE_SENDING_HOLD(Model.SENDING_HOLD, "delete_sendinghold", "Reanudar el envío a SUNAT (quitar una pausa)."),
+
     // Tasks (pulpcore's core.*_task)
     ADD_TASK(Model.TASK, "add_task", "Despachar la tarea (rol de quien la despachó)."),
     VIEW_TASK(Model.TASK, "view_task", "Ver las tareas."),
@@ -110,6 +114,7 @@ public enum Permission {
         SENDER_DOMAIN("senderdomain", true),
         EMAIL_SUPPRESSION("emailsuppression", true),
         NOTIFICATION("notification", true),
+        SENDING_HOLD("sendinghold", true),
         TASK("task", true),
         GROUP("group", false),
         USER("user", false),

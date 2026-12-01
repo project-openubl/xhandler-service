@@ -100,6 +100,21 @@ public class AzureFileStore implements FileStore, DirectDownloads {
     }
 
     @Override
+    public java.util.Optional<java.time.Instant> lastModified(String key) {
+        HttpResponse<byte[]> response = send("HEAD", key, null, Map.of(), Map.of());
+        if (response.statusCode() != 200) {
+            return java.util.Optional.empty();
+        }
+        return response.headers().firstValue("Last-Modified").map(v -> {
+            try {
+                return java.time.ZonedDateTime.parse(v, java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+            } catch (java.time.format.DateTimeParseException e) {
+                return null;
+            }
+        });
+    }
+
+    @Override
     public byte[] get(String blob) {
         HttpResponse<byte[]> response = send("GET", blob, null, Map.of(), Map.of());
         if (response.statusCode() != 200) {

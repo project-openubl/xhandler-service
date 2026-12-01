@@ -81,12 +81,13 @@ public class UserManager {
     }
 
     @Transactional(Transactional.TxType.MANDATORY)
-    public long count(String username, String email, Boolean active) {
-        return users.countUsers(username, email, active);
+    public long count(String username, String email, Boolean active, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        return users.countUsers(username, email, active, query);
     }
 
-    public List<UserRepresentation> list(String username, String email, Boolean active, int offset, int limit) {
-        List<UserModel> page = users.getUsers(username, email, active, offset, limit);
+    public List<UserRepresentation> list(String username, String email, Boolean active,
+            io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit) {
+        List<UserModel> page = users.getUsers(username, email, active, query, offset, limit);
         Map<UUID, List<GroupModel>> groups = users.getGroupsOfUsers(page.stream().map(UserModel::id).toList());
         return page.stream().map(u -> toRepresentation(u, groups.getOrDefault(u.id(), List.of()), null)).toList();
     }

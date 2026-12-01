@@ -80,29 +80,78 @@ class DataProtectionTest {
     }
 
     @Test
-    void a_domain_exports_every_document() throws Exception {
+    void exporters_export_every_document_as_pulpcore_exporters() throws Exception {
         String name = randomDomainName();
         UUID domain = newDomain(name);
         UUID company = companies.verified(domain, "fake");
         docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
         String base = "/xhandler/" + nameOf(domain) + "/api/v1";
-        String exportTask = as("alice").post(base + "/exports").then().statusCode(202).extract().path("task");
-        String export = Api.createdResourceId("alice", exportTask);
-        as("alice").post(base + "/exports").then().statusCode(409);
-        await().atMost(Duration.ofSeconds(30)).until(() -> "done".equals(
-                as("alice").get(base + "/exports").then().extract().path("find { it.id == '" + export + "' }.status")));
-        // Parts carry their name, size and count, never the internal storage key
-        String listed = as("alice").get(base + "/exports").then().statusCode(200)
-                .body("find { it.id == '" + export + "' }.parts[0].keySet()", containsInAnyOrder("name", "size", "documents"))
-                .body("find { it.id == '" + export + "' }.parts[0].name", equalTo("indice.zip"))
+
+        // pulpcore's exporters declare no access policy: superuser only
+        as("alice").body(Map.of("name", "respaldo")).post(base + "/exporters/xhandler/domain").then().statusCode(403);
+        String exporter = as("olga").body(Map.of("name", "respaldo")).post(base + "/exporters/xhandler/domain").then().statusCode(201)
+                .body("name", equalTo("respaldo")).body("last_export", org.hamcrest.Matchers.nullValue()).extract().path("xh_href");
+        as("olga").body(Map.of("name", "respaldo")).post(base + "/exporters/xhandler/domain").then().statusCode(400).body("name[0]",
+                org.hamcrest.Matchers.containsString("Ya existe"));
+        as("olga").queryParam("name__icontains", "RESPAL").get(base + "/exporters/xhandler/domain").then().statusCode(200).body("count",
+                equalTo(1));
+
+        // An export is a task holding the exporter; its created resource is the export
+        String task = as("olga").post(exporter + "exports").then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("olga", task));
+        String export = as("olga").get(task).then().extract().path("created_resources[0]");
+        String body = as("olga").get(export).then().statusCode(200)
+                .body("task", equalTo(task))
+                .body("exported_resources[0]", equalTo(Api.domainHref(domain)))
+                .body("output_file_info.keySet()", hasItem("indice.zip"))
+                .body("output_file_info.'indice.zip'.keySet()", containsInAnyOrder("size", "documents"))
                 .extract().asString();
-        assertTrue(!listed.contains("\"ref\"") && !listed.contains("domain/" + domain), listed);
-        List<String> names = entries(as("alice").get(base + "/exports/" + export + "/parts/1").then().statusCode(200).extract().asByteArray());
+        // Files by name and size, never the internal storage key
+        assertTrue(!body.contains("\"ref\"") && !body.contains("domain/" + domain), body);
+        String part = as("olga").get(export).then().extract().jsonPath().<String, Object>getMap("output_file_info").keySet().stream()
+                .filter(n -> !"indice.zip".equals(n)).findFirst().orElseThrow();
+        List<String> names = entries(as("olga").get(export + "files/" + part).then().statusCode(200).extract().asByteArray());
         assertTrue(names.stream().anyMatch(n -> n.endsWith(".xml")) && names.stream().anyMatch(n -> n.endsWith(".json"))
                 && names.stream().anyMatch(n -> n.endsWith(".pdf")), names.toString());
         // Named like SUNAT, with the issuer's RUC: two companies never collide
         String ruc = as("alice").get(base + "/companies/" + company).then().extract().path("ruc");
         assertTrue(names.stream().anyMatch(n -> n.startsWith("fake/" + ruc + "-01-")), names.toString());
+        as("olga").get(exporter).then().statusCode(200).body("last_export", equalTo(export));
+
+        // Renames are tasks (nothing to change is a 200), as pulp's AsyncUpdateMixin; deleting is a task too
+        as("olga").body(Map.of("name", "respaldo")).patch(exporter).then().statusCode(200).body("name", equalTo("respaldo"));
+        String rename = as("olga").body(Map.of("name", "respaldo-2")).patch(exporter).then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("olga", rename));
+        as("olga").get(exporter).then().body("name", equalTo("respaldo-2"));
+        as("olga").delete(export).then().statusCode(204);
+        as("olga").get(export).then().statusCode(404);
+        String deletion = as("olga").delete(exporter).then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("olga", deletion));
+        as("olga").get(exporter).then().statusCode(404);
+    }
+
+    @Test
+    void orphan_cleanup_deletes_unreferenced_files_older_than_the_protection_time() {
+        UUID domain = newDomain(randomDomainName());
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
+        UUID company = companies.verified(domain, "fake");
+        String referenced = docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted")).marker();
+        String orphan = files.put(domain, ("huérfano " + UUID.randomUUID()).getBytes(java.nio.charset.StandardCharsets.UTF_8)).key();
+
+        // Superuser only, as pulp's orphans/cleanup (no access policy)
+        as("alice").body(Map.of()).post(base + "/orphans/cleanup").then().statusCode(403);
+        as("olga").body(Map.of("orphan_protection_time", -1)).post(base + "/orphans/cleanup").then().statusCode(400);
+        // Within the protection time nothing goes
+        String kept = as("olga").body(Map.of()).post(base + "/orphans/cleanup").then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("olga", kept));
+        assertTrue(files.list(io.github.projectopenubl.xhandler.files.FileStore.keyOf(domain, "")).contains(orphan));
+
+        String task = as("olga").body(Map.of("orphan_protection_time", 0)).post(base + "/orphans/cleanup").then().statusCode(202)
+                .extract().path("task");
+        assertEquals("completed", Api.awaitTask("olga", task));
+        List<String> left = files.list(io.github.projectopenubl.xhandler.files.FileStore.keyOf(domain, ""));
+        assertTrue(!left.contains(orphan), "the unreferenced file is gone");
+        assertTrue(!left.isEmpty(), "the document's files stay: " + referenced);
     }
 
     @Test

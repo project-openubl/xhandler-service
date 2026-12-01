@@ -24,10 +24,6 @@ public class DomainEntity extends PanacheEntityBase {
     private String name;
     private String description;
     private String createdBy;
-    /** Holds SUNAT attempts for all its documents (DESIGN.md §24.1) */
-    private boolean sendingPaused;
-    /** Where domain notifications are emailed (DESIGN.md §26.6) */
-    private String notificationEmail;
 
     private boolean redirectToObjectStorage = true;
     /** pulpcore's pulp_labels: free key/value labels (DESIGN.md §6) */
@@ -74,22 +70,6 @@ public class DomainEntity extends PanacheEntityBase {
 
     public void setCreatedBy(String createdBy) {
         this.createdBy = createdBy;
-    }
-
-    public boolean isSendingPaused() {
-        return sendingPaused;
-    }
-
-    public void setSendingPaused(boolean sendingPaused) {
-        this.sendingPaused = sendingPaused;
-    }
-
-    public String getNotificationEmail() {
-        return notificationEmail;
-    }
-
-    public void setNotificationEmail(String notificationEmail) {
-        this.notificationEmail = notificationEmail;
     }
 
     public Instant getCreatedAt() {

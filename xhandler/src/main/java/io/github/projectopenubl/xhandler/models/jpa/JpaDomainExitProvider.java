@@ -21,60 +21,6 @@ public class JpaDomainExitProvider implements DomainExitProvider {
     }
 
     @Override
-    public boolean hasPendingExport() {
-        return !em.createNativeQuery("SELECT 1 FROM xhandler.domain_export WHERE status = 'pending'")
-                .getResultList().isEmpty();
-    }
-
-    @Override
-    public void addExport(UUID id, UUID domainId, String requestedBy) {
-        em.createNativeStatement("INSERT INTO xhandler.domain_export (id, domain_id, requested_by) VALUES (:id, :t, :by)")
-                .setParameter("id", id).setParameter("t", domainId).setParameter("by", requestedBy).execute();
-    }
-
-    @Override
-    public void setExportJob(UUID id, UUID jobId) {
-        em.createNativeStatement("UPDATE xhandler.domain_export SET job_id = :j WHERE id = :id").setParameter("j", jobId).setParameter("id", id)
-                .execute();
-    }
-
-    @Override
-    public int failInterruptedExports() {
-        return em.createNativeStatement("""
-                        UPDATE xhandler.domain_export e SET status = 'failed', detail = 'La exportación se interrumpió. Solicítela de nuevo.',
-                            done_at = now()
-                        WHERE e.status = 'pending' AND e.job_id IS NOT NULL
-                          AND (SELECT state FROM xhandler.job_summary(e.job_id)) IN ('failed', 'canceled')""").execute();
-    }
-
-    @Override
-    public List<UUID> getRecentExportIds() {
-        @SuppressWarnings("unchecked")
-        List<UUID> ids = em.createNativeQuery("SELECT id FROM xhandler.domain_export ORDER BY created_at DESC LIMIT 20").getResultList();
-        return ids;
-    }
-
-    @Override
-    public Optional<ExportRow> getExport(UUID id) {
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("""
-                        SELECT id, status, cast(parts AS text), documents, detail, created_at, done_at FROM xhandler.domain_export WHERE id = :id""")
-                .setParameter("id", id).getResultList();
-        return rows.stream().findFirst().map(r -> new ExportRow((UUID) r[0], (String) r[1], (String) r[2],
-                r[3] == null ? null : ((Number) r[3]).intValue(), (String) r[4], Times.toInstant(r[5]), Times.toInstant(r[6])));
-    }
-
-    @Override
-    public Optional<ExportParts> getExportParts(UUID id) {
-        List<?> rows = em.createNativeQuery("SELECT cast(parts AS text) FROM xhandler.domain_export WHERE id = :id").setParameter("id", id)
-                .getResultList();
-        if (rows.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(new ExportParts((String) rows.get(0)));
-    }
-
-    @Override
     public void markExportDone(UUID id, String partsJson, int documents) {
         em.createNativeStatement("""
                         UPDATE xhandler.domain_export SET status = 'done', parts = cast(:p AS jsonb), documents = :n, done_at = now()

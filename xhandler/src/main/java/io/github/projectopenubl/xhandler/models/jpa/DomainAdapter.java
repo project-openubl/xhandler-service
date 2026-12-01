@@ -66,26 +66,6 @@ public class DomainAdapter implements DomainModel, JpaModel<DomainEntity> {
     }
 
     @Override
-    public boolean isSendingPaused() {
-        return entity.isSendingPaused();
-    }
-
-    @Override
-    public void setSendingPaused(boolean sendingPaused) {
-        entity.setSendingPaused(sendingPaused);
-    }
-
-    @Override
-    public String getNotificationEmail() {
-        return entity.getNotificationEmail();
-    }
-
-    @Override
-    public void setNotificationEmail(String notificationEmail) {
-        entity.setNotificationEmail(notificationEmail);
-    }
-
-    @Override
     public Instant getCreatedAt() {
         return entity.getCreatedAt();
     }

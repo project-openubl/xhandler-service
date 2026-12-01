@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 
 import io.github.projectopenubl.xhandler.security.policy.CreationHooks;
@@ -66,17 +67,20 @@ public class GroupResource {
     @Transactional
     public PageRepresentation<GroupRepresentation> list(
             @Parameter(description = "Parte del nombre (sin distinguir mayúsculas).") @QueryParam("name") String name,
+            @QueryParam("xh_id__in") String ids, @QueryParam("prn__in") String prns, @QueryParam("xh_href__in") String hrefs,
+            @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+        ListQuery query = BaseFilters.of(ids, prns, hrefs, q, ordering);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         // pulp's queryset scoping: every group with view_group on the model, else those with it on the object
         Rbac.Scope visible = rbac.scope(Permission.VIEW_GROUP, null);
         if (!visible.all()) {
-            List<GroupModel> mine = groups.getGroups(name, 0, Integer.MAX_VALUE).stream().filter(g -> visible.allows(g.id())).toList();
+            List<GroupModel> mine = groups.getGroups(name, query, 0, Integer.MAX_VALUE).stream().filter(g -> visible.allows(g.id())).toList();
             return PageRepresentation.of(mine.subList(Math.min(from, mine.size()), Math.min(from + size, mine.size())).stream()
                     .map(g -> toRepresentation(g, null)).toList(), mine.size(), size, from);
         }
-        return PageRepresentation.of(groups.getGroups(name, from, size).stream().map(g -> toRepresentation(g, null)).toList(), groups.countGroups(name),
+        return PageRepresentation.of(groups.getGroups(name, query, from, size).stream().map(g -> toRepresentation(g, null)).toList(), groups.countGroups(name, query),
                 size, from);
     }
 

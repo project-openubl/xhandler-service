@@ -13,7 +13,7 @@ import {
   ModalHeader,
 } from "@patternfly/react-core";
 
-import type { SolUserRequest } from "@app/client/xhandler-admin";
+import type { SolUserRequest } from "@app/client/xhandler";
 import { ControlledTextField } from "@app/components/ControlledTextField";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import type { IMutationErrorMessage } from "@app/utils/apiError";

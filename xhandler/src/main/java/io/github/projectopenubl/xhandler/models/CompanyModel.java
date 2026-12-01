@@ -83,11 +83,6 @@ public interface CompanyModel extends Model {
 
     void setActive(boolean active);
 
-    /** Holds SUNAT attempts for all its documents (DESIGN.md §24.1) */
-    boolean isSendingPaused();
-
-    void setSendingPaused(boolean sendingPaused);
-
     /** The issuer's virtual Libro de Reclamaciones (Ley 32495), linked from the buyer portal (DESIGN.md §12) */
     String getLibroReclamacionesUrl();
 

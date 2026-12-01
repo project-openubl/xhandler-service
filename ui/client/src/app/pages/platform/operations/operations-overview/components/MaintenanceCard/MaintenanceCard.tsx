@@ -27,7 +27,7 @@ import {
   useAdminRepairPartitionsMutation,
   useAdminRequeueStuckMutation,
   useAdminRotateKeysMutation,
-} from "@app/queries/xhandler-admin/operations";
+} from "@app/queries/xhandler/platformOperations";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 

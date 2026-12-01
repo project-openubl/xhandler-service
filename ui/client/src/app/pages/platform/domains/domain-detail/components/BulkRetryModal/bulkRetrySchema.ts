@@ -1,6 +1,6 @@
 import { type InferType, object, string } from "yup";
 
-import type { BulkRetry } from "@app/client/xhandler-admin";
+import type { BulkRetry } from "@app/client/xhandler";
 
 /** The statuses a bulk retry picks up (`DocumentControlManager.RETRY_FROM`); empty is all four. */
 export const BULK_RETRY_STATUSES = [

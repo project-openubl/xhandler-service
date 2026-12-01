@@ -97,6 +97,15 @@ public class FilesystemFileStore implements FileStore {
     }
 
     @Override
+    public java.util.Optional<java.time.Instant> lastModified(String key) {
+        try {
+            return java.util.Optional.of(Files.getLastModifiedTime(path(key)).toInstant());
+        } catch (IOException e) {
+            return java.util.Optional.empty();
+        }
+    }
+
+    @Override
     public java.util.List<String> list(String prefix) {
         if (!prefix.matches("domain/[0-9a-f-]{36}/")) {
             throw new IllegalArgumentException("invalid storage prefix");

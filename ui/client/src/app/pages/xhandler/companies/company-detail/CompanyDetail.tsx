@@ -42,6 +42,7 @@ import {
   useCompanyVerifyMutation,
   useSuspenseCompanyDetailQuery,
 } from "@app/queries/xhandler/companies";
+import { useSendingHoldsListQuery } from "@app/queries/xhandler/sendingHolds";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
 import {
@@ -156,6 +157,15 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
       }),
   });
 
+  // Paused by a hold of the whole domain or of this company (sending holds)
+  const holds = useSendingHoldsListQuery({
+    params: {
+      limit: 1,
+      q: `company__isnull=true OR company=${companyId}`,
+    },
+  });
+  const isSendingHeld = (holds.data?.count ?? 0) > 0;
+
   const fields: { label: string; value: React.ReactNode }[] = [
     { label: "RUC", value: company.ruc ?? "-" },
     {
@@ -185,7 +195,8 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
     },
     {
       label: "Envío a SUNAT",
-      value: company.sending_paused ? "En pausa" : "Activo",
+      // Without view_sendinghold the holds can't be read: unknown, not "Activo"
+      value: holds.isError ? "-" : isSendingHeld ? "En pausa" : "Activo",
     },
     { label: "Logo", value: company.has_logo ? "Cargado" : "Sin logo" },
   ];

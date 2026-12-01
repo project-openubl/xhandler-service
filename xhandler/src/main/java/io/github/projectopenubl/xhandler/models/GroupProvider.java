@@ -17,9 +17,9 @@ public interface GroupProvider {
     Optional<GroupModel> getGroupByName(String name);
 
     /** Groups by name fragment (case-insensitive), by name. */
-    List<GroupModel> getGroups(String name, int offset, int limit);
+    List<GroupModel> getGroups(String name, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit);
 
-    long countGroups(String name);
+    long countGroups(String name, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     /** Creates the group; false if the name is taken. */
     boolean addGroup(UUID id, String name);

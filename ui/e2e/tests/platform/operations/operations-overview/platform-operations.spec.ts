@@ -37,8 +37,15 @@ test("shows the SUNAT services and confirms before pausing one", async ({
   await cap.getByRole("button", { name: "Cancelar" }).click();
 });
 
-test("looks up a task by id and reports an unknown one", async ({ page }) => {
+test("looks up a task by domain and id and reports an unknown one", async ({
+  page,
+}) => {
   await page.goto("/plataforma/envios");
+  // Tasks live in a domain (pulpcore's hrefs carry it): the lookup asks for both
+  const taskForm = page
+    .locator("form")
+    .filter({ has: page.getByLabel("Identificador de la tarea") });
+  await taskForm.getByLabel("Dominio").fill("default");
   const jobId = page.getByLabel("Identificador de la tarea");
   await jobId.fill("no-es-un-id");
   await expect(page.getByText("El identificador no es válido")).toBeVisible();
@@ -54,7 +61,12 @@ test("looks up a task by id and reports an unknown one", async ({ page }) => {
 test("runs harmless maintenance and lists the migrations", async ({ page }) => {
   await page.goto("/plataforma/envios");
 
-  // Purging only jobs older than ~11 years deletes nothing.
+  // Purging only a domain's tasks older than ~11 years deletes nothing; it is a task.
+  await page
+    .locator("form")
+    .filter({ has: page.getByLabel("Identificador de la tarea") })
+    .getByLabel("Dominio")
+    .fill("default");
   await page.getByLabel(/Purgar tareas terminadas/).fill("100000");
   await page.getByRole("button", { name: "Purgar tareas" }).click();
   await page
@@ -62,7 +74,7 @@ test("runs harmless maintenance and lists the migrations", async ({ page }) => {
     .getByRole("button", { name: "Purgar tareas" })
     .click();
   await expect(
-    page.getByText(/Se borraron \d+ tareas terminadas/),
+    page.getByText(/Se purgan las tareas terminadas de default/),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Crear particiones" }).click();

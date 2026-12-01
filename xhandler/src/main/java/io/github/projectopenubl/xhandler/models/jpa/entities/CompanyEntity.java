@@ -45,8 +45,6 @@ public class CompanyEntity extends PanacheEntityBase {
     /** RUC/DNI lookup provider (DESIGN.md §17): searchpe or a commercial one with a domain token */
     private String lookupProvider;
     private boolean active = true;
-    /** Holds SUNAT attempts for all its documents (DESIGN.md §24.1) */
-    private boolean sendingPaused;
     /** The issuer's virtual Libro de Reclamaciones (Ley 32495), linked from the buyer portal (DESIGN.md §12) */
     private String libroReclamacionesUrl;
 
@@ -208,14 +206,6 @@ public class CompanyEntity extends PanacheEntityBase {
 
     public void setActive(boolean active) {
         this.active = active;
-    }
-
-    public boolean isSendingPaused() {
-        return sendingPaused;
-    }
-
-    public void setSendingPaused(boolean sendingPaused) {
-        this.sendingPaused = sendingPaused;
     }
 
     public String getLibroReclamacionesUrl() {

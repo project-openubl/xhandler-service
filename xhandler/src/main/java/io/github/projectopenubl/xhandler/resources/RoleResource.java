@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery;
 import io.github.projectopenubl.xhandler.managers.RoleManager;
 import io.github.projectopenubl.xhandler.models.RoleProvider;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
@@ -41,11 +42,14 @@ public class RoleResource {
     public PageRepresentation<RoleRepresentation> list(
             @Parameter(description = "Parte del nombre (sin distinguir mayúsculas).") @QueryParam("name") String name,
             @QueryParam("locked") Boolean locked,
+            @QueryParam("xh_id__in") String ids, @QueryParam("prn__in") String prns, @QueryParam("xh_href__in") String hrefs,
+            @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+        ListQuery query = BaseFilters.of(ids, prns, hrefs, q, ordering);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return PageRepresentation.of(roles.getRoles(name, locked, from, size).stream().map(RoleManager::toRepresentation).toList(),
-                roles.countRoles(name, locked), size, from);
+        return PageRepresentation.of(roles.getRoles(name, locked, query, from, size).stream().map(RoleManager::toRepresentation).toList(),
+                roles.countRoles(name, locked, query), size, from);
     }
 
     @APIResponse(responseCode = "201", description = "Rol creado.",

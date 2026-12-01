@@ -1,5 +1,9 @@
 package io.github.projectopenubl.xhandler.models.jpa;
 
+import io.github.projectopenubl.xhandler.models.jpa.filters.Filters;
+import io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery;
+import io.github.projectopenubl.xhandler.models.jpa.filters.Sql;
+import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.RoleModel;
 import io.github.projectopenubl.xhandler.models.RoleProvider;
 import io.github.projectopenubl.xhandler.utils.Times;
@@ -40,21 +44,52 @@ public class JpaRoleProvider implements RoleProvider {
     }
 
     @Override
-    public List<RoleModel> getRoles(String name, Boolean locked, int offset, int limit) {
-        return all(em.createNativeQuery(SELECT
+    public List<RoleModel> getRoles(String name, Boolean locked, ListQuery query, int offset, int limit) {
+        Sql.Params params = new Sql.Params();
+        String extra = query.where(params, (k, v) -> roleTerm(k, v, params));
+        var q = em.createNativeQuery(SELECT
                         + "WHERE (CAST(:n AS text) IS NULL OR r.name ILIKE '%' || CAST(:n AS text) || '%')"
-                        + " AND (CAST(:l AS boolean) IS NULL OR r.locked = CAST(:l AS boolean))"
-                        + " ORDER BY r.name LIMIT :limit OFFSET :offset")
+                        + " AND (CAST(:l AS boolean) IS NULL OR r.locked = CAST(:l AS boolean)) AND (" + extra + ")"
+                        + " ORDER BY " + query.orderBy(ROLE_ORDERING, "name", "r.id") + " LIMIT :limit OFFSET :offset")
                 .setParameter("n", JpaUserProvider.blankToNull(name)).setParameter("l", locked)
-                .setParameter("limit", limit).setParameter("offset", offset).getResultList());
+                .setParameter("limit", limit).setParameter("offset", offset);
+        params.values().forEach(q::setParameter);
+        return all(q.getResultList());
+    }
+
+    /** pulp's RoleViewSet ordering fields. */
+    private static final java.util.Map<String, String> ROLE_ORDERING = java.util.Map.of("name", "r.name", "description", "r.description",
+            "locked", "r.locked", "xh_created", "r.created_at", "xh_last_updated", "r.updated_at", "pk", "r.id");
+
+    /** pulp's RoleFilter (name and description lookups, locked) and the base filters, as SQL. */
+    private static String roleTerm(String key, String value, Sql.Params params) {
+        for (String field : java.util.List.of("name", "description")) {
+            if (key.equals(field) || key.startsWith(field + "__")) {
+                String sql = Filters.text("r." + field, key.substring(field.length()), value, params, field);
+                if (sql != null) {
+                    return sql;
+                }
+            }
+        }
+        return switch (key) {
+            case "locked" -> "r.locked = " + params.add(Boolean.parseBoolean(value));
+            case "xh_id__in" -> Filters.inIds("r.id", Filters.uuids(value, key), params);
+            case "prn__in" -> Filters.inIds("r.id", Filters.prns(value, "xhandler.role", key), params);
+            case "xh_href__in" -> Filters.inIds("r.id", Filters.hrefs(value, "xhandler.role", key), params);
+            default -> throw ApiException.field("q", "El filtro '" + key + "' no existe.");
+        };
     }
 
     @Override
-    public long countRoles(String name, Boolean locked) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.role r"
+    public long countRoles(String name, Boolean locked, ListQuery query) {
+        Sql.Params params = new Sql.Params();
+        String extra = query.where(params, (k, v) -> roleTerm(k, v, params));
+        var q = em.createNativeQuery("SELECT count(*) FROM xhandler.role r"
                         + " WHERE (CAST(:n AS text) IS NULL OR r.name ILIKE '%' || CAST(:n AS text) || '%')"
-                        + " AND (CAST(:l AS boolean) IS NULL OR r.locked = CAST(:l AS boolean))")
-                .setParameter("n", JpaUserProvider.blankToNull(name)).setParameter("l", locked).getSingleResult()).longValue();
+                        + " AND (CAST(:l AS boolean) IS NULL OR r.locked = CAST(:l AS boolean)) AND (" + extra + ")")
+                .setParameter("n", JpaUserProvider.blankToNull(name)).setParameter("l", locked);
+        params.values().forEach(q::setParameter);
+        return ((Number) q.getSingleResult()).longValue();
     }
 
     @Override

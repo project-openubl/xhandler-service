@@ -1,5 +1,9 @@
 package io.github.projectopenubl.xhandler.models.jpa;
 
+import io.github.projectopenubl.xhandler.models.jpa.filters.Filters;
+import io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery;
+import io.github.projectopenubl.xhandler.models.jpa.filters.Sql;
+import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.models.GroupModel;
 import io.github.projectopenubl.xhandler.models.GroupProvider;
 import io.github.projectopenubl.xhandler.models.UserModel;
@@ -43,19 +47,44 @@ public class JpaGroupProvider implements GroupProvider {
     }
 
     @Override
-    public List<GroupModel> getGroups(String name, int offset, int limit) {
-        return all(em.createNativeQuery("SELECT id, name, created_at FROM xhandler.app_group"
-                        + " WHERE CAST(:n AS text) IS NULL OR name ILIKE '%' || CAST(:n AS text) || '%'"
-                        + " ORDER BY name LIMIT :limit OFFSET :offset")
-                .setParameter("n", JpaUserProvider.blankToNull(name)).setParameter("limit", limit).setParameter("offset", offset)
-                .getResultList());
+    public List<GroupModel> getGroups(String name, ListQuery query, int offset, int limit) {
+        Sql.Params params = new Sql.Params();
+        String extra = query.where(params, (k, v) -> groupTerm(k, v, params));
+        var q = em.createNativeQuery("SELECT id, name, created_at FROM xhandler.app_group"
+                        + " WHERE (CAST(:n AS text) IS NULL OR name ILIKE '%' || CAST(:n AS text) || '%') AND (" + extra + ")"
+                        + " ORDER BY " + query.orderBy(GROUP_ORDERING, "name", "id") + " LIMIT :limit OFFSET :offset")
+                .setParameter("n", JpaUserProvider.blankToNull(name)).setParameter("limit", limit).setParameter("offset", offset);
+        params.values().forEach(q::setParameter);
+        return all(q.getResultList());
+    }
+
+    private static final java.util.Map<String, String> GROUP_ORDERING = java.util.Map.of("name", "name", "xh_created", "created_at", "pk", "id");
+
+    /** pulp's GroupFilter (name lookups) and the base filters, as SQL. */
+    private static String groupTerm(String key, String value, Sql.Params params) {
+        if (key.equals("name") || key.startsWith("name__")) {
+            String sql = Filters.text("name", key.substring("name".length()), value, params, "name");
+            if (sql != null) {
+                return sql;
+            }
+        }
+        return switch (key) {
+            case "xh_id__in" -> Filters.inIds("id", Filters.uuids(value, key), params);
+            case "prn__in" -> Filters.inIds("id", Filters.prns(value, "xhandler.group", key), params);
+            case "xh_href__in" -> Filters.inIds("id", Filters.hrefs(value, "xhandler.group", key), params);
+            default -> throw ApiException.field("q", "El filtro '" + key + "' no existe.");
+        };
     }
 
     @Override
-    public long countGroups(String name) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.app_group"
-                        + " WHERE CAST(:n AS text) IS NULL OR name ILIKE '%' || CAST(:n AS text) || '%'")
-                .setParameter("n", JpaUserProvider.blankToNull(name)).getSingleResult()).longValue();
+    public long countGroups(String name, ListQuery query) {
+        Sql.Params params = new Sql.Params();
+        String extra = query.where(params, (k, v) -> groupTerm(k, v, params));
+        var q = em.createNativeQuery("SELECT count(*) FROM xhandler.app_group"
+                        + " WHERE (CAST(:n AS text) IS NULL OR name ILIKE '%' || CAST(:n AS text) || '%') AND (" + extra + ")")
+                .setParameter("n", JpaUserProvider.blankToNull(name));
+        params.values().forEach(q::setParameter);
+        return ((Number) q.getSingleResult()).longValue();
     }
 
     @Override

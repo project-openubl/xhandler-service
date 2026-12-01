@@ -16,12 +16,12 @@ import {
   ModalHeader,
 } from "@patternfly/react-core";
 
-import type { AdminDomain } from "@app/client/xhandler-admin";
 import { ControlledTextField } from "@app/components/ControlledTextField";
 import { FormSubmitError } from "@app/components/FormSubmitError";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
-import { useAdminSuppressEmailMutation } from "@app/queries/xhandler-admin/domains";
+import type { IPlatformDomain as AdminDomain } from "@app/queries/xhandler/platformDomains";
+import { useAdminSuppressEmailMutation } from "@app/queries/xhandler/platformDomains";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
 import {

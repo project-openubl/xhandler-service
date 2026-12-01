@@ -1,4 +1,4 @@
-package io.github.projectopenubl.xhandler.resources.admin;
+package io.github.projectopenubl.xhandler.resources;
 
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.jobs.handlers.PseReportJob;
@@ -37,7 +37,6 @@ import java.util.UUID;
 import org.eclipse.microprofile.config.inject.ConfigProperty;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.enums.SchemaType;
-import org.eclipse.microprofile.openapi.annotations.extensions.Extension;
 import org.eclipse.microprofile.openapi.annotations.media.Content;
 import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
@@ -48,9 +47,8 @@ import org.jboss.resteasy.reactive.multipart.FileUpload;
  * The platform as PSE (DESIGN.md §3.2, §21 P7): its certificate, its pool of SOL users, and the
  * rejected-CDR rate SUNAT requires (≤ 10% in the first year, then ≤ 5%, measured per half-year).
  */
-@Extension(name = AdminOpenApi.PROFILE_EXTENSION, value = "")
-@Path("/api/admin/v1/pse")
-public class PseAdminResource {
+@Path("/{domain}/api/v1/pse-platform")
+public class PlatformPseResource {
 
     private final PlatformAdmin admin;
     private final PlatformKeys keys;
@@ -59,7 +57,7 @@ public class PseAdminResource {
     private final Optional<LocalDate> registeredOn;
     private final FileStore files;
 
-    public PseAdminResource(PlatformAdmin admin, PlatformKeys keys, PlatformCredentialManager credentials, PsePlatformProvider pse,
+    public PlatformPseResource(PlatformAdmin admin, PlatformKeys keys, PlatformCredentialManager credentials, PsePlatformProvider pse,
             @ConfigProperty(name = "xhandler.pse.registered-on") Optional<LocalDate> registeredOn, FileStore files) {
         this.files = files;
         this.admin = admin;
@@ -69,15 +67,15 @@ public class PseAdminResource {
         this.registeredOn = registeredOn;
     }
 
-    @Operation(operationId = "adminGetPseCertificate", summary = "El certificado PSE de la plataforma (404 si no hay)")
+    @Operation(operationId = "getPseCertificate", summary = "El certificado PSE de la plataforma (404 si no hay)")
     @GET
     @Path("/certificate")
     public PlatformCertificateRepresentation getCertificate() {
         admin.require();
-        return keys.active("pse").map(PseAdminResource::certificate).orElseThrow(ApiException::notFound);
+        return keys.active("pse").map(PlatformPseResource::certificate).orElseThrow(ApiException::notFound);
     }
 
-    @Operation(operationId = "adminImportPseCertificate", summary = "Importa el certificado PSE de la plataforma (.pfx y contraseña)")
+    @Operation(operationId = "importPseCertificate", summary = "Importa el certificado PSE de la plataforma (.pfx y contraseña)")
     @POST
     @Path("/certificate")
     @Consumes(MediaType.MULTIPART_FORM_DATA)
@@ -88,11 +86,11 @@ public class PseAdminResource {
             throw ApiException.invalid("invalid_request", "Envíe el archivo .pfx y su contraseña.", null);
         }
         PlatformKeys.Key key = keys.importKey("pse", Files.readAllBytes(file.uploadedFile()), password.toCharArray());
-        AdminLog.PLATFORM_AUDIT.infof("admin %s imported the PSE certificate %s", who, key.subject());
+        PlatformAudit.LOG.infof("admin %s imported the PSE certificate %s", who, key.subject());
         return certificate(key);
     }
 
-    @Operation(operationId = "adminAddPseSolUser", summary = "Agrega un usuario SOL al grupo PSE de la plataforma")
+    @Operation(operationId = "addPseSolUser", summary = "Agrega un usuario SOL al grupo PSE de la plataforma")
     @POST
     @Path("/sol-users")
     @Transactional
@@ -105,20 +103,20 @@ public class PseAdminResource {
         }
         String label = body.label() == null ? username : body.label();
         PlatformCredentialManager.Entry entry = credentials.add("pse_sol", label, Map.of("username", username, "password", password));
-        AdminLog.PLATFORM_AUDIT.infof("admin %s added PSE SOL user %s", who, entry.label());
+        PlatformAudit.LOG.infof("admin %s added PSE SOL user %s", who, entry.label());
         return credential(entry);
     }
 
-    @Operation(operationId = "adminListPseSolUsers", summary = "Usuarios SOL del grupo PSE")
+    @Operation(operationId = "listPseSolUsers", summary = "Usuarios SOL del grupo PSE")
     @GET
     @Path("/sol-users")
     @Transactional
     public List<PlatformCredentialRepresentation> solUsers() {
         admin.require();
-        return credentials.list("pse_sol").stream().map(PseAdminResource::credential).toList();
+        return credentials.list("pse_sol").stream().map(PlatformPseResource::credential).toList();
     }
 
-    @Operation(operationId = "adminDeactivatePseSolUser", summary = "Deja de usar un usuario SOL del grupo PSE")
+    @Operation(operationId = "deactivatePseSolUser", summary = "Deja de usar un usuario SOL del grupo PSE")
     @POST
     @Path("/sol-users/{id}/deactivate")
     @Transactional
@@ -127,11 +125,11 @@ public class PseAdminResource {
         if (!credentials.setActive(id, false)) {
             throw ApiException.notFound();
         }
-        AdminLog.PLATFORM_AUDIT.infof("admin %s deactivated PSE SOL user %s", who, id);
+        PlatformAudit.LOG.infof("admin %s deactivated PSE SOL user %s", who, id);
         return new PlatformCredentialStateRepresentation(id, false);
     }
 
-    @Operation(operationId = "adminActivatePseSolUser", summary = "Vuelve a usar un usuario SOL del grupo PSE")
+    @Operation(operationId = "activatePseSolUser", summary = "Vuelve a usar un usuario SOL del grupo PSE")
     @POST
     @Path("/sol-users/{id}/activate")
     @Transactional
@@ -140,12 +138,12 @@ public class PseAdminResource {
         if (!credentials.setActive(id, true)) {
             throw ApiException.notFound();
         }
-        AdminLog.PLATFORM_AUDIT.infof("admin %s activated PSE SOL user %s", who, id);
+        PlatformAudit.LOG.infof("admin %s activated PSE SOL user %s", who, id);
         return new PlatformCredentialStateRepresentation(id, true);
     }
 
     /** Authorizations registered by domains, waiting for a platform admin to check the evidence. */
-    @Operation(operationId = "adminListPendingPseAuthorizations", summary = "Autorizaciones PSE por revisar")
+    @Operation(operationId = "listPendingPseAuthorizations", summary = "Autorizaciones PSE por revisar")
     @GET
     @Path("/authorizations/pending")
     @Transactional
@@ -157,7 +155,7 @@ public class PseAdminResource {
                 .toList();
     }
 
-    @Operation(operationId = "adminDownloadPseAuthorizationEvidence", summary = "La evidencia de una autorización PSE (PDF o imagen)")
+    @Operation(operationId = "downloadPseAuthorizationEvidence", summary = "La evidencia de una autorización PSE (PDF o imagen)")
     @APIResponse(responseCode = "200", description = "El archivo de evidencia.",
             content = @Content(mediaType = "application/octet-stream", schema = @Schema(type = SchemaType.STRING, format = "binary")))
     @GET
@@ -166,11 +164,11 @@ public class PseAdminResource {
     public Response evidence(@PathParam("id") UUID id) {
         String who = admin.require();
         String ref = pse.getAuthorizationEvidenceRef(id).orElseThrow(ApiException::notFound);
-        AdminLog.PLATFORM_AUDIT.infof("admin %s read the evidence of PSE authorization %s", who, id);
+        PlatformAudit.LOG.infof("admin %s read the evidence of PSE authorization %s", who, id);
         return Response.ok(files.get(ref)).type("application/octet-stream").build();
     }
 
-    @Operation(operationId = "adminApprovePseAuthorization", summary = "Aprueba una autorización PSE")
+    @Operation(operationId = "approvePseAuthorization", summary = "Aprueba una autorización PSE")
     @POST
     @Path("/authorizations/{id}/approve")
     @Transactional
@@ -179,12 +177,12 @@ public class PseAdminResource {
         if (!pse.approveAuthorization(id, who)) {
             throw ApiException.notFound();
         }
-        AdminLog.PLATFORM_AUDIT.infof("admin %s approved PSE authorization %s", who, id);
+        PlatformAudit.LOG.infof("admin %s approved PSE authorization %s", who, id);
         return new PseAuthorizationApprovedRepresentation(id, true);
     }
 
     /** The rejected-CDR rate of a half-year ({@code 2027-H1}); the current one by default. */
-    @Operation(operationId = "adminGetPseRejectedRate", summary = "Tasa de CDR rechazados de un semestre (AAAA-H1 o AAAA-H2)")
+    @Operation(operationId = "getPseRejectedRate", summary = "Tasa de CDR rechazados de un semestre (AAAA-H1 o AAAA-H2)")
     @GET
     @Path("/rejected-rate")
     @Transactional

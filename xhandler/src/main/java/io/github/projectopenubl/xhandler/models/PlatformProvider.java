@@ -16,22 +16,6 @@ public interface PlatformProvider {
 
     record MigrationRow(String version, String description, boolean success, LocalDateTime installedOn) {}
 
-    record JobSummary(String name, String state, String worker, String error) {}
-
-    /** A domain as the platform sees it: account metadata, not its documents. */
-    record DomainRow(UUID id, String name, String description, String status, String createdBy, Instant createdAt, boolean sendingPaused, long companies) {}
-
-    /** The domain of a document, whichever domain it is (SECURITY DEFINER). */
-    Optional<UUID> getDocumentDomain(UUID documentId);
-
-    /** Domains of the whole platform, newest first, filtered by name, description or id prefix (SECURITY DEFINER). */
-    List<DomainRow> getDomains(String query, int limit, int offset);
-
-    long countDomains(String query);
-
-    /** One domain of the platform, deleted ones excluded (SECURITY DEFINER). */
-    Optional<DomainRow> getDomain(UUID id);
-
     List<EndpointRow> getEndpoints();
 
     EndpointRow getEndpoint(String id);
@@ -42,15 +26,10 @@ public interface PlatformProvider {
     /** Returns the number of updated rows (0: unknown endpoint). */
     int setEndpointConcurrencyCap(String id, int concurrencyCap);
 
-    /** Cancels any job; the new state, or empty when it does not exist or already finished. */
-    Optional<String> cancelJob(UUID id);
-
     List<MigrationRow> getMigrations();
 
 
     /** Makes due again the stuck non-definitive documents; returns how many. */
     int requeueStuckDocuments();
-
-    Optional<JobSummary> getJobSummary(UUID id);
 
 }

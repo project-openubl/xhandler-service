@@ -33,6 +33,11 @@ public class RoutingFileStore implements FileStore {
     }
 
     @Override
+    public Optional<java.time.Instant> lastModified(String key) {
+        return storeOf(key).lastModified(key);
+    }
+
+    @Override
     public List<String> list(String prefix) {
         return storeOf(prefix).list(prefix);
     }

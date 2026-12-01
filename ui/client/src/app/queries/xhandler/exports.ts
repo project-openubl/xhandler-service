@@ -1,5 +1,6 @@
 import type { UseQueryOptions } from "@tanstack/react-query";
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQuery,
@@ -8,21 +9,33 @@ import {
 
 import {
   type AsyncOperationResponse,
-  createExport,
-  downloadExportPart,
-  type ExportView,
-  listExports,
+  createDomainExport,
+  createDomainExporter,
+  deleteDomainExporter,
+  type DomainExport,
+  type DomainExporter,
+  downloadDomainExportFile,
+  listDomainExporters,
+  type ListDomainExportersData,
+  listDomainExports,
+  type ListDomainExportsData,
+  type PageDomainExport,
+  type PageDomainExporter,
 } from "@app/client/xhandler";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 
 import { downloadFile } from "../utils/fileDownload";
+import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
 import { taskKeys } from "./tasks";
 
-export const ExportsQueryKey = "exports";
+export const ExportsQueryKey = "exporters";
 
-/** `domain_export.status` (migration V22). */
+export type IExporterListParams = ListParams<ListDomainExportersData>;
+export type IExportListParams = ListParams<ListDomainExportsData>;
+
+/** An export is ready once its task wrote its files (`output_file_info`); pulpcore's Export has no status. */
 export const EXPORT_STATUSES = ["pending", "done", "failed"] as const;
 
 export type ExportStatus = (typeof EXPORT_STATUSES)[number];
@@ -30,107 +43,246 @@ export type ExportStatus = (typeof EXPORT_STATUSES)[number];
 export const isExportStatus = (value: string): value is ExportStatus =>
   (EXPORT_STATUSES as readonly string[]).includes(value);
 
-/** One ZIP of an export, with its position (the download addresses parts by index). */
+/** Whether the export's files are there to download. */
+export const exportStatus = (item: DomainExport): ExportStatus =>
+  Object.keys(item.output_file_info ?? {}).length > 0 ? "done" : "pending";
+
+/** The id at the end of an href (`…/exporters/xhandler/domain/<id>/`). */
+export const idOfHref = (href: string | null | undefined): string =>
+  (href ?? "").replace(/\/$/, "").split("/").pop() ?? "";
+
+/** One file of an export: its name (the key in `output_file_info`), size and documents. */
 export interface IExportPart {
-  index: number;
   name: string;
   size: number | undefined;
   documents: number | undefined;
 }
 
-/** The parts to download, the index (`indice.zip`) first, as `DomainExit.Export` writes them. */
-export const exportParts = (exportView: ExportView): IExportPart[] =>
-  (exportView.parts ?? []).map((part, index) => ({
-    index,
-    name: part.name,
-    size: part.size,
-    documents: part.documents ?? undefined,
+/** The files to download, the index (`indice.zip`) first, as the export task writes them. */
+export const exportParts = (item: DomainExport): IExportPart[] =>
+  Object.entries(item.output_file_info ?? {}).map(([name, info]) => ({
+    name,
+    size: info.size,
+    documents: info.documents ?? undefined,
   }));
 
 export const exportKeys = {
   all: () => [ExportsQueryKey] as const,
   list: (domain: string) => [...exportKeys.all(), domain, "list"] as const,
+  listQuery: (domain: string, params: IExporterListParams) =>
+    [...exportKeys.list(domain), params] as const,
+  exports: (domain: string, exporterId: string) =>
+    [...exportKeys.all(), domain, "exporters", exporterId, "exports"] as const,
+  exportsQuery: (
+    domain: string,
+    exporterId: string,
+    params: IExportListParams,
+  ) => [...exportKeys.exports(domain, exporterId), params] as const,
 };
 
-type ExportListOptions = Omit<
-  UseQueryOptions<ExportView[], XhandlerAxiosError>,
+type ExporterListOptions = Omit<
+  UseQueryOptions<PageDomainExporter, XhandlerAxiosError>,
   "queryKey" | "queryFn"
 >;
 
-/** `GET /exports`: the domain's latest 20 exports, unpaged by the API. */
-export const exportsListQueryOptions = ({
+/** `GET /exporters/xhandler/domain/`: the domain's exporters (pulpcore's exporters; superuser only). */
+export const exportersListQueryOptions = ({
   domain,
+  params,
   options,
 }: {
   domain: string;
-  options?: ExportListOptions;
+  params: IExporterListParams;
+  options?: ExporterListOptions;
 }) =>
-  queryOptions<ExportView[], XhandlerAxiosError>({
+  queryOptions<PageDomainExporter, XhandlerAxiosError>({
+    placeholderData: keepPreviousData,
     ...options,
-    queryKey: exportKeys.list(domain),
+    queryKey: exportKeys.listQuery(domain, params),
     queryFn: async () =>
-      (await listExports({ path: { domain }, throwOnError: true })).data,
-  });
-
-export const useExportsListQuery = ({
-  options,
-}: {
-  options?: ExportListOptions;
-}) => {
-  const domain = useSelectedDomain();
-  return useQuery(exportsListQueryOptions({ domain, options }));
-};
-
-/** `POST /exports`: `202` with the task that builds the ZIPs; one at a time (409 `export_in_progress`). */
-export const useExportCreateMutation = (
-  options?: IMutationCallbacks<
-    AsyncOperationResponse,
-    string,
-    XhandlerAxiosError
-  >,
-) => {
-  const domain = useSelectedDomain();
-  const queryClient = useQueryClient();
-  return useMutation<AsyncOperationResponse, XhandlerAxiosError, string>({
-    mutationFn: async (idempotencyKey) =>
       (
-        await createExport({
+        await listDomainExporters({
           path: { domain },
-          headers: { "Idempotency-Key": idempotencyKey },
+          query: params,
           throwOnError: true,
         })
       ).data,
-    onSuccess: async (data, idempotencyKey) => {
+  });
+
+export const useExportersListQuery = ({
+  params,
+  options,
+}: {
+  params: IExporterListParams;
+  options?: ExporterListOptions;
+}) => {
+  const domain = useSelectedDomain();
+  return useQuery(exportersListQueryOptions({ domain, params, options }));
+};
+
+type ExportListOptions = Omit<
+  UseQueryOptions<PageDomainExport, XhandlerAxiosError>,
+  "queryKey" | "queryFn"
+>;
+
+/** `GET /exporters/xhandler/domain/{id}/exports/`: an exporter's exports, newest first. */
+export const exportsListQueryOptions = ({
+  domain,
+  exporterId,
+  params,
+  options,
+}: {
+  domain: string;
+  exporterId: string;
+  params: IExportListParams;
+  options?: ExportListOptions;
+}) =>
+  queryOptions<PageDomainExport, XhandlerAxiosError>({
+    placeholderData: keepPreviousData,
+    ...options,
+    queryKey: exportKeys.exportsQuery(domain, exporterId, params),
+    queryFn: async () =>
+      (
+        await listDomainExports({
+          path: { domain, exporterId },
+          query: params,
+          throwOnError: true,
+        })
+      ).data,
+  });
+
+export const useExportsListQuery = ({
+  exporterId,
+  params,
+  options,
+}: {
+  exporterId: string;
+  params: IExportListParams;
+  options?: ExportListOptions;
+}) => {
+  const domain = useSelectedDomain();
+  return useQuery({
+    ...exportsListQueryOptions({ domain, exporterId, params, options }),
+    enabled: !!exporterId && (options?.enabled ?? true),
+  });
+};
+
+/** `POST /exporters/xhandler/domain/`: `201` with the new exporter (a name unique in the domain). */
+export const useExporterCreateMutation = (
+  options?: IMutationCallbacks<DomainExporter, string, XhandlerAxiosError>,
+) => {
+  const domain = useSelectedDomain();
+  const queryClient = useQueryClient();
+  return useMutation<DomainExporter, XhandlerAxiosError, string>({
+    mutationFn: async (name) =>
+      (
+        await createDomainExporter({
+          path: { domain },
+          body: { name },
+          throwOnError: true,
+        })
+      ).data,
+    onSuccess: async (data, name) => {
       await queryClient.invalidateQueries({
         queryKey: exportKeys.list(domain),
       });
-      void queryClient.invalidateQueries({ queryKey: taskKeys.list(domain) });
-      await options?.onSuccess?.(data, idempotencyKey);
+      await options?.onSuccess?.(data, name);
     },
     onError: options?.onError,
   });
 };
 
-export interface IExportPartVariables {
-  exportId: string;
+/** `DELETE /exporters/xhandler/domain/{id}/`: `202` with the task that deletes it and its exports. */
+export const useExporterDeleteMutation = (
+  options?: IMutationCallbacks<
+    AsyncOperationResponse,
+    DomainExporter,
+    XhandlerAxiosError
+  >,
+) => {
+  const domain = useSelectedDomain();
+  const queryClient = useQueryClient();
+  return useMutation<
+    AsyncOperationResponse,
+    XhandlerAxiosError,
+    DomainExporter
+  >({
+    mutationFn: async (exporter) =>
+      (
+        await deleteDomainExporter({
+          path: { domain, exporterId: idOfHref(exporter.xh_href) },
+          throwOnError: true,
+        })
+      ).data,
+    onSuccess: async (data, exporter) => {
+      void queryClient.invalidateQueries({ queryKey: taskKeys.list(domain) });
+      await options?.onSuccess?.(data, exporter);
+    },
+    onError: options?.onError,
+  });
+};
+
+/** `POST /exporters/xhandler/domain/{id}/exports/`: `202` with the task that builds the export. */
+export const useExportCreateMutation = (
+  options?: IMutationCallbacks<
+    AsyncOperationResponse,
+    DomainExporter,
+    XhandlerAxiosError
+  >,
+) => {
+  const domain = useSelectedDomain();
+  const queryClient = useQueryClient();
+  return useMutation<
+    AsyncOperationResponse,
+    XhandlerAxiosError,
+    DomainExporter
+  >({
+    mutationFn: async (exporter) =>
+      (
+        await createDomainExport({
+          path: { domain, exporterId: idOfHref(exporter.xh_href) },
+          throwOnError: true,
+        })
+      ).data,
+    onSuccess: async (data, exporter) => {
+      await queryClient.invalidateQueries({
+        queryKey: exportKeys.exports(domain, idOfHref(exporter.xh_href)),
+      });
+      void queryClient.invalidateQueries({ queryKey: taskKeys.list(domain) });
+      await options?.onSuccess?.(data, exporter);
+    },
+    onError: options?.onError,
+  });
+};
+
+export interface IExportFileVariables {
+  export: DomainExport;
   part: IExportPart;
 }
 
-/** `GET /exports/{id}/parts/{index}`: one ZIP (downloads are audited). */
-export const useExportPartDownloadMutation = (
-  options?: IMutationCallbacks<void, IExportPartVariables, XhandlerAxiosError>,
+/** `GET …/exports/{id}/files/{name}`: one ZIP of an export (downloads are audited). */
+export const useExportFileDownloadMutation = (
+  options?: IMutationCallbacks<void, IExportFileVariables, XhandlerAxiosError>,
 ) => {
   const domain = useSelectedDomain();
-  return useMutation<void, XhandlerAxiosError, IExportPartVariables>({
-    mutationFn: ({ exportId, part }) =>
-      downloadFile({
+  return useMutation<void, XhandlerAxiosError, IExportFileVariables>({
+    mutationFn: ({ export: item, part }) => {
+      // The export's href is …/exporters/xhandler/domain/<exporter>/exports/<export>/
+      const segments = (item.xh_href ?? "").replace(/\/$/, "").split("/");
+      return downloadFile({
         request: () =>
-          downloadExportPart({
-            path: { domain, exportId, index: part.index },
+          downloadDomainExportFile({
+            path: {
+              domain,
+              exporterId: segments[segments.length - 3] ?? "",
+              exportId: segments[segments.length - 1] ?? "",
+              fileName: part.name,
+            },
             throwOnError: true,
           }),
         fallbackName: part.name,
-      }),
+      });
+    },
     onSuccess: options?.onSuccess,
     onError: options?.onError,
   });

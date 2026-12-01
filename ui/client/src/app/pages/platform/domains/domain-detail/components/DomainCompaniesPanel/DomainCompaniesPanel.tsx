@@ -14,14 +14,14 @@ import {
 import { DataView, DataViewTable } from "@patternfly/react-data-view";
 import { ActionsColumn, type IAction } from "@patternfly/react-table";
 
-import type { AdminCompany } from "@app/client/xhandler-admin";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { SunatEnvLabel } from "@app/components/SunatEnvLabel";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { useNotifications } from "@app/hooks/useNotifications";
 import type { XhandlerAxiosError } from "@app/queries/utils/openapiErrorTypes";
-import { useAdminCompanySendingMutation } from "@app/queries/xhandler-admin/domains";
+import type { IPlatformCompany as AdminCompany } from "@app/queries/xhandler/platformDomains";
+import { useAdminCompanySendingMutation } from "@app/queries/xhandler/platformDomains";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 

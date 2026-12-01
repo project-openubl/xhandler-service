@@ -145,22 +145,32 @@ public class CompanyResource {
     @GET
     @Transactional
     public PageRepresentation<CompanyRepresentation> list(
-            @PathParam("domain") String domainName, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+            @PathParam("domain") String domainName, @QueryParam("ruc") String ruc, @QueryParam("ruc__contains") String rucContains,
+            @QueryParam("razon_social__icontains") String razonSocialIcontains, @QueryParam("sunat_env") String sunatEnv,
+            @QueryParam("active") String active, @QueryParam("xh_id__in") String ids, @QueryParam("prn__in") String prns,
+            @QueryParam("q") String q, @QueryParam("ordering") String ordering,
+            @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
+        java.util.Map<String, String> filters = new java.util.LinkedHashMap<>();
+        filters.put("ruc", ruc);
+        filters.put("ruc__contains", rucContains);
+        filters.put("razon_social__icontains", razonSocialIcontains);
+        filters.put("sunat_env", sunatEnv);
+        filters.put("active", active);
+        filters.put("xh_id__in", ids);
+        filters.put("prn__in", prns);
+        filters.put("q", q);
+        io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query = new io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery(
+                filters, ordering);
         // pulp's queryset scoping: every company with view_company on the model or the domain, else
         // those with it on the object
         Rbac.Scope visible = rbac.scope(Permission.VIEW_COMPANY, domainId);
-        if (!visible.all()) {
-            List<CompanyModel> mine = companyProvider.getCompanies(0, Integer.MAX_VALUE).stream().filter(c -> visible.allows(c.getId())).toList();
-            return PageRepresentation.of(mine.subList(Math.min(from, mine.size()), Math.min(from + size, mine.size())).stream()
-                    .map(modelToRepresentation::toRepresentation).toList(), mine.size(), size, from);
-        }
-        List<CompanyModel> companies = companyProvider.getCompanies(from, size);
-        return PageRepresentation.of(companies.stream().map(modelToRepresentation::toRepresentation).toList(), companyProvider.countLiveCompanies(),
-                size, from);
+        java.util.Set<UUID> only = visible.all() ? null : visible.ids();
+        return PageRepresentation.of(companyProvider.searchCompanies(query, only, from, size).stream().map(modelToRepresentation::toRepresentation)
+                .toList(), companyProvider.countCompanies(query, only), size, from);
     }
 
     @Operation(operationId = "getCompany")

@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery;
 import java.util.List;
 
 import io.github.projectopenubl.xhandler.managers.RoleAssignmentManager;
@@ -52,10 +53,13 @@ public class UserResource {
             @Parameter(description = "Parte del nombre de usuario (sin distinguir mayúsculas).") @QueryParam("username") String username,
             @Parameter(description = "Correo exacto.") @QueryParam("email") String email,
             @QueryParam("is_active") Boolean active,
+            @QueryParam("xh_id__in") String ids, @QueryParam("prn__in") String prns, @QueryParam("xh_href__in") String hrefs,
+            @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+        ListQuery query = BaseFilters.of(ids, prns, hrefs, q, ordering);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return PageRepresentation.of(users.list(username, email, active, from, size), users.count(username, email, active), size, from);
+        return PageRepresentation.of(users.list(username, email, active, query, from, size), users.count(username, email, active, query), size, from);
     }
 
     @Operation(operationId = "getUser", summary = "Un usuario con sus grupos (permiso xhandler.view_user)")

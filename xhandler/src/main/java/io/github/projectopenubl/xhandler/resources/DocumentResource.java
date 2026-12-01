@@ -146,6 +146,20 @@ public class DocumentResource {
                 start);
     }
 
+    @Path("/documents/retry")
+    @POST
+    @Transactional
+    @Operation(operationId = "retryDocuments", summary = "Reintenta en bloque los documentos del dominio que cumplan el filtro (superusuario)")
+    public io.github.projectopenubl.xhandler.representations.idm.CountRepresentation bulkRetry(@PathParam("domain") String domainName,
+            io.github.projectopenubl.xhandler.representations.idm.BulkRetryRepresentation filter) {
+        UUID domainId = access.idOf(domainName);
+        DomainScope scope = access.enter(domainId);
+        io.github.projectopenubl.xhandler.representations.idm.BulkRetryRepresentation f = filter == null
+                ? new io.github.projectopenubl.xhandler.representations.idm.BulkRetryRepresentation(null, null, null, null) : filter;
+        return new io.github.projectopenubl.xhandler.representations.idm.CountRepresentation(
+                control.retryWhere(scope, f.companyId(), f.status(), f.from(), f.to()));
+    }
+
     @GET
     @Path("/documents/{documentId}")
     @Transactional

@@ -72,7 +72,7 @@ export class AdapterTokensPage extends DataViewList {
 
 export class ExportsPage extends DataViewList {
   constructor(page: Page) {
-    super(page, "Exportaciones", "Tabla de exportaciones");
+    super(page, "Exportaciones", "Tabla de exportadores");
   }
 
   async goto(domain: string) {

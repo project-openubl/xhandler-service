@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { DetailRouteError } from "@app/components/DetailRouteError";
 import { DetailRoutePending } from "@app/components/DetailRoutePending";
 import { PlatformDomainDetailRoute } from "@app/pages/platform/domains/domain-detail/PlatformDomainDetailRoute";
-import { adminDomainDetailQueryOptions } from "@app/queries/xhandler-admin/domains";
+import { adminDomainDetailQueryOptions } from "@app/queries/xhandler/platformDomains";
 
 export const Route = createFileRoute(
   "/_authenticated/plataforma/dominios/$domain",
