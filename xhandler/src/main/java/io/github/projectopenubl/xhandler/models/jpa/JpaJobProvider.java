@@ -122,4 +122,127 @@ public class JpaJobProvider implements JobProvider {
     private static List<JobModel> wrap(List<JobEntity> entities) {
         return entities.stream().map(e -> (JobModel) new JobAdapter(e)).toList();
     }
+
+    private static final java.util.Set<String> ORDERABLE = java.util.Set.of("created_at", "updated_at", "state", "name", "logging_cid",
+            "started_at", "finished_at", "unblocked_at");
+
+    @Override
+    public List<JobModel> searchTasks(io.github.projectopenubl.xhandler.models.TaskFilter filter, int offset, int limit) {
+        java.util.Map<String, Object> params = new java.util.HashMap<>();
+        String where = where(filter, params);
+        StringBuilder order = new StringBuilder();
+        for (String term : filter.ordering()) {
+            boolean desc = term.startsWith("-");
+            String column = desc ? term.substring(1) : term;
+            if (ORDERABLE.contains(column)) {
+                order.append(order.isEmpty() ? "" : ", ").append(column).append(desc ? " DESC" : " ASC");
+            }
+        }
+        // pulp's StableOrderingFilter: newest first as the last word
+        order.append(order.isEmpty() ? "" : ", ").append("created_at DESC, id DESC");
+        var query = repository.getEntityManager().createNativeQuery(
+                "SELECT * FROM xhandler.job WHERE " + where + " ORDER BY " + order + " LIMIT :lim OFFSET :off", JobEntity.class);
+        params.forEach(query::setParameter);
+        query.setParameter("lim", limit).setParameter("off", offset);
+        @SuppressWarnings("unchecked")
+        List<JobEntity> rows = query.getResultList();
+        return wrap(rows);
+    }
+
+    @Override
+    public long countTasks(io.github.projectopenubl.xhandler.models.TaskFilter filter) {
+        java.util.Map<String, Object> params = new java.util.HashMap<>();
+        var query = repository.getEntityManager().createNativeQuery("SELECT count(*) FROM xhandler.job WHERE " + where(filter, params));
+        params.forEach(query::setParameter);
+        return ((Number) query.getSingleResult()).longValue();
+    }
+
+    private static String where(io.github.projectopenubl.xhandler.models.TaskFilter f, java.util.Map<String, Object> params) {
+        List<String> clauses = new java.util.ArrayList<>(List.of("true"));
+        if (!f.ids().isEmpty()) {
+            clauses.add("id = ANY (CAST(:ids AS uuid[]))");
+            params.put("ids", f.ids().stream().map(UUID::toString).toArray(String[]::new));
+        }
+        if (!f.states().isEmpty()) {
+            clauses.add("state = ANY (CAST(:states AS text[]))");
+            params.put("states", f.states().toArray(String[]::new));
+        }
+        if (!f.stateNot().isEmpty()) {
+            clauses.add("NOT (state = ANY (CAST(:stateNot AS text[])))");
+            params.put("stateNot", f.stateNot().toArray(String[]::new));
+        }
+        if (!f.names().isEmpty()) {
+            clauses.add("name = ANY (CAST(:names AS text[]))");
+            params.put("names", f.names().toArray(String[]::new));
+        }
+        if (f.nameContains() != null) {
+            clauses.add("strpos(name, :nameContains) > 0");
+            params.put("nameContains", f.nameContains());
+        }
+        if (!f.nameNot().isEmpty()) {
+            clauses.add("NOT (name = ANY (CAST(:nameNot AS text[])))");
+            params.put("nameNot", f.nameNot().toArray(String[]::new));
+        }
+        if (f.loggingCid() != null) {
+            clauses.add("correlation_id = :cid");
+            params.put("cid", f.loggingCid());
+        }
+        if (f.loggingCidContains() != null) {
+            clauses.add("strpos(correlation_id, :cidContains) > 0");
+            params.put("cidContains", f.loggingCidContains());
+        }
+        int i = 0;
+        for (var bound : f.bounds()) {
+            String name = "b" + i++;
+            clauses.add(bound.column() + " " + bound.op() + " :" + name);
+            params.put(name, bound.value());
+        }
+        if (!f.reservedAny().isEmpty()) {
+            // a resource reserved either way: exclusive or shared
+            List<String> both = new java.util.ArrayList<>(f.reservedAny());
+            f.reservedAny().forEach(r -> both.add("shared:" + r));
+            clauses.add("reserved_resources && CAST(:reserved AS text[])");
+            params.put("reserved", both.toArray(String[]::new));
+        }
+        if (!f.exclusiveAny().isEmpty()) {
+            clauses.add("reserved_resources && CAST(:exclusive AS text[])");
+            params.put("exclusive", f.exclusiveAny().toArray(String[]::new));
+        }
+        if (!f.sharedAny().isEmpty()) {
+            clauses.add("reserved_resources && CAST(:shared AS text[])");
+            params.put("shared", f.sharedAny().stream().map(r -> "shared:" + r).toArray(String[]::new));
+        }
+        if (f.createdResource() != null) {
+            clauses.add("created_resources @> CAST(:created AS jsonb)");
+            params.put("created", "[{\"href\": " + tools.jackson.databind.json.JsonMapper.builder().build().writeValueAsString(f.createdResource()) + "}]");
+        }
+        return String.join(" AND ", clauses);
+    }
+
+    @Override
+    public java.util.Map<UUID, List<UUID>> getChildTasks(List<UUID> parents) {
+        java.util.Map<UUID, List<UUID>> children = new java.util.HashMap<>();
+        if (parents.isEmpty()) {
+            return children;
+        }
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = repository.getEntityManager()
+                .createNativeQuery("SELECT parent_task_id, id FROM xhandler.job WHERE parent_task_id = ANY (CAST(:p AS uuid[])) ORDER BY created_at")
+                .setParameter("p", parents.stream().map(UUID::toString).toArray(String[]::new))
+                .getResultList();
+        for (Object[] r : rows) {
+            children.computeIfAbsent((UUID) r[0], k -> new java.util.ArrayList<>()).add((UUID) r[1]);
+        }
+        return children;
+    }
+
+    @Override
+    public int purgeTasks(java.time.Instant before, List<String> states) {
+        return repository.getEntityManager()
+                .createNativeQuery("DELETE FROM xhandler.job WHERE finished_at < :before AND state = ANY (CAST(:states AS text[]))"
+                        + " AND NOT EXISTS (SELECT 1 FROM xhandler.job c WHERE c.parent_task_id = job.id AND c.state IN ('waiting', 'running', 'canceling'))")
+                .setParameter("before", before)
+                .setParameter("states", states.toArray(String[]::new))
+                .executeUpdate();
+    }
 }

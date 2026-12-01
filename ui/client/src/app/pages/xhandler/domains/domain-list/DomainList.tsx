@@ -45,6 +45,7 @@ import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 import { useGlobalPermissions } from "@app/hooks/useGlobalPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
   isDomainDeleting,
   isDomainInFlight,
@@ -160,6 +161,7 @@ const DomainTable: React.FC = () => {
   const [migrateTarget, setMigrateTarget] = useState<Domain | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Domain | null>(null);
   const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { disabledProps } = useGlobalPermissions();
 
   const [pagination, setPagination] = usePersistentState({
@@ -206,9 +208,9 @@ const DomainTable: React.FC = () => {
   const data = page?.results ?? [];
 
   const deleteDomain = useDomainDeleteMutation({
-    onSuccess: (_data, deleted) => {
-      addNotification({
-        variant: "info",
+    onSuccess: (response, deleted) => {
+      reportStarted({
+        response,
         title: `Se está eliminando el dominio ${deleted.name ?? ""}`.trim(),
       });
       const lastDomain = useLastDomainStore.getState();

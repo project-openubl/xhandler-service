@@ -6,23 +6,24 @@ import CheckCircleIcon from "@patternfly/react-icons/dist/esm/icons/check-circle
 import ExclamationCircleIcon from "@patternfly/react-icons/dist/esm/icons/exclamation-circle-icon";
 import PendingIcon from "@patternfly/react-icons/dist/esm/icons/pending-icon";
 
-import type { JobState } from "@app/queries/xhandler/jobs";
+import type { TaskState } from "@app/queries/xhandler/tasks";
 
 const SPINNER = <Spinner size="sm" aria-hidden="true" />;
 
-/** Every job state has a Spanish label (ADR 0005); a `Record`, so a new state fails to compile. */
-export const JOB_STATE_PRESENTATION: Record<
-  JobState,
+/** Every task state has a Spanish label (ADR 0005); a `Record`, so a new state fails to compile. */
+export const TASK_STATE_PRESENTATION: Record<
+  TaskState,
   { label: string; color: LabelProps["color"]; icon: React.ReactNode }
 > = {
   waiting: { label: "En espera", color: "grey", icon: <PendingIcon /> },
+  skipped: { label: "Omitida", color: "grey", icon: <BanIcon /> },
   running: { label: "En ejecución", color: "blue", icon: SPINNER },
   completed: {
-    label: "Completado",
+    label: "Completada",
     color: "green",
     icon: <CheckCircleIcon />,
   },
-  failed: { label: "Fallido", color: "red", icon: <ExclamationCircleIcon /> },
+  failed: { label: "Fallida", color: "red", icon: <ExclamationCircleIcon /> },
   canceling: { label: "Cancelando", color: "orange", icon: SPINNER },
-  canceled: { label: "Cancelado", color: "grey", icon: <BanIcon /> },
+  canceled: { label: "Cancelada", color: "grey", icon: <BanIcon /> },
 };

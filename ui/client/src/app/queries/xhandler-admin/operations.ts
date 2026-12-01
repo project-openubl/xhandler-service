@@ -7,13 +7,13 @@ import {
 } from "@tanstack/react-query";
 
 import {
-  adminCancelJob,
-  adminGetJob,
+  adminCancelTask,
+  adminGetTask,
   adminHoldDocument,
   adminHoldEndpoint,
   adminListEndpoints,
   adminListMigrations,
-  adminPurgeJobs,
+  adminPurgeTasks,
   adminReleaseDocument,
   adminReleaseEndpoint,
   adminRepairPartitions,
@@ -24,11 +24,11 @@ import {
   type Count,
   type DocumentState,
   type Endpoint,
-  type JobState,
-  type JobSummary,
   type KeyRotation,
   type Migration,
   type PartitionsRepaired,
+  type TaskState,
+  type TaskSummary,
 } from "@app/client/xhandler-admin";
 
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -72,11 +72,11 @@ export const useAdminEndpointsQuery = ({
 } = {}) => useQuery(adminEndpointsQueryOptions({ options }));
 
 type AdminJobOptions = Omit<
-  UseQueryOptions<JobSummary, XhandlerAxiosError>,
+  UseQueryOptions<TaskSummary, XhandlerAxiosError>,
   "queryKey" | "queryFn"
 >;
 
-/** `GET /api/admin/v1/jobs/{id}`: a job of any domain, by id. */
+/** `GET /api/admin/v1/tasks/{id}`: a job of any domain, by id. */
 export const adminJobQueryOptions = ({
   jobId,
   options,
@@ -84,11 +84,11 @@ export const adminJobQueryOptions = ({
   jobId: string;
   options?: AdminJobOptions;
 }) =>
-  queryOptions<JobSummary, XhandlerAxiosError>({
+  queryOptions<TaskSummary, XhandlerAxiosError>({
     ...options,
     queryKey: adminOperationKeys.job(jobId),
     queryFn: async () =>
-      (await adminGetJob({ path: { id: jobId }, throwOnError: true })).data,
+      (await adminGetTask({ path: { id: jobId }, throwOnError: true })).data,
   });
 
 export const useAdminJobQuery = ({
@@ -186,12 +186,12 @@ export const useAdminEndpointCapMutation = (
 
 /** `POST …/jobs/{id}/cancel`: asks any domain's job to stop; answers its new state. */
 export const useAdminCancelJobMutation = (
-  options?: IMutationCallbacks<JobState, string, XhandlerAxiosError>,
+  options?: IMutationCallbacks<TaskState, string, XhandlerAxiosError>,
 ) => {
   const queryClient = useQueryClient();
-  return useMutation<JobState, XhandlerAxiosError, string>({
+  return useMutation<TaskState, XhandlerAxiosError, string>({
     mutationFn: async (jobId) =>
-      (await adminCancelJob({ path: { id: jobId }, throwOnError: true })).data,
+      (await adminCancelTask({ path: { id: jobId }, throwOnError: true })).data,
     onSuccess: async (data, jobId) => {
       await queryClient.invalidateQueries({
         queryKey: adminOperationKeys.job(jobId),
@@ -209,7 +209,7 @@ export const useAdminPurgeJobsMutation = (
   useMutation<Count, XhandlerAxiosError, number>({
     mutationFn: async (olderThanHours) =>
       (
-        await adminPurgeJobs({
+        await adminPurgeTasks({
           query: { older_than_hours: olderThanHours },
           throwOnError: true,
         })

@@ -1,19 +1,19 @@
 import { expect, test } from "@support/fixtures";
 
-test("lists a domain's jobs and filters them by state", async ({
+test("lists a domain's tasks and filters them by state", async ({
   page,
   domainsPage,
-  jobsPage,
+  tasksPage,
 }) => {
   const domain = await domainsPage.firstDomain();
   test.skip(!domain, "the e2e user belongs to no domain");
 
-  await jobsPage.goto(domain!);
-  await jobsPage.expectLoaded();
+  await tasksPage.goto(domain!);
+  await tasksPage.expectLoaded();
 
-  await jobsPage.chooseFilter("Nombre", "Estado");
+  await tasksPage.chooseFilter("Nombre", "Estado");
   await page.getByRole("button", { name: "Filtrar por estado" }).click();
-  await page.getByRole("option", { name: "Fallido" }).click();
+  await page.getByRole("option", { name: "Fallida" }).click();
   await expect(page).toHaveURL(/estado=failed/);
 
   // One state at a time: a second pick replaces the first.

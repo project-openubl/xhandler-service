@@ -34,6 +34,7 @@ import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentTab } from "@app/hooks/usePersistentTab";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
   useCompanyActivateMutation,
   useCompanyDeactivateMutation,
@@ -75,6 +76,7 @@ const TAB_TITLES: Record<CompanyDetailTab, string> = {
 export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { disabledProps } = useDomainPermissions();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
   const title = company.razon_social || company.ruc || companyId;
@@ -120,9 +122,9 @@ export const CompanyDetail: React.FC<ICompanyDetailProps> = ({ companyId }) => {
       }),
   });
   const deleteCompany = useCompanyDeleteMutation({
-    onSuccess: (_data, deleted) => {
-      addNotification({
-        variant: "info",
+    onSuccess: (response, deleted) => {
+      reportStarted({
+        response,
         title: `Se está eliminando la empresa ${deleted.ruc ?? ""}`.trim(),
       });
       return navigate({ to: "/dominios/$domain/empresas", params: { domain } });

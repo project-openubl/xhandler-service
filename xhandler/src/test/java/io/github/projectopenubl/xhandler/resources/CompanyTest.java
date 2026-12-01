@@ -150,7 +150,7 @@ class CompanyTest {
         as("dave").delete(base + "/companies/" + company).then().statusCode(403);
 
         // Asynchronous, as pulpcore's repository delete: 202 with the job, gone for every endpoint at once
-        as("alice").delete(base + "/companies/" + company).then().statusCode(202).body("name", equalTo("companies.delete"));
+        as("alice").delete(base + "/companies/" + company).then().statusCode(202).body("task", org.hamcrest.Matchers.containsString("/tasks/"));
         as("alice").get(base + "/companies/" + company).then().statusCode(404);
         as("alice").delete(base + "/companies/" + company).then().statusCode(404);
         // Its RUC claim is released: another company can verify the same RUC
@@ -198,7 +198,7 @@ class CompanyTest {
         // A document still waiting for SUNAT
         docs.pending(domain, company, "fake:bill", d -> d.setHoldReason("operator"));
 
-        as("alice").delete(base).then().statusCode(409).body(org.hamcrest.Matchers.containsString("La empresa tiene comprobantes esperando la respuesta de SUNAT o trabajos en curso. Elimínela cuando terminen."));
+        as("alice").delete(base).then().statusCode(409).body(org.hamcrest.Matchers.containsString("La empresa tiene comprobantes esperando la respuesta de SUNAT o tareas en curso. Elimínela cuando terminen."));
         as("alice").get(base).then().statusCode(200);
     }
 

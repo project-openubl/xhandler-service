@@ -48,11 +48,11 @@ public class RecoveryJob implements JobHandler {
             QuarkusTransaction.requiringNew().run(() -> {
                 if (p.companyId() == null) {
                     jobStore.enqueuePlatform(DomainDeletionJob.NAME, 2, Map.of("domain_id", p.domainId().toString()),
-                            List.of("domain:" + p.domainId()));
+                            List.of(io.github.projectopenubl.xhandler.utils.Prn.domain(p.domainId())));
                 } else {
                     access.enterAsPlatform(p.domainId());
                     jobs.enqueue(DomainScope.platform(p.domainId(), Actor.PLATFORM), CompanyDeletionJob.NAME, 3,
-                            Map.of("company_id", p.companyId().toString()), List.of("company:" + p.companyId()), null);
+                            Map.of("company_id", p.companyId().toString()), List.of(io.github.projectopenubl.xhandler.utils.Prn.company(p.companyId())), null);
                 }
             });
         }
@@ -62,7 +62,7 @@ public class RecoveryJob implements JobHandler {
             QuarkusTransaction.requiringNew().run(() -> {
                 access.enterAsPlatform(domainId);
                 jobs.enqueue(DomainScope.platform(domainId, Actor.PLATFORM), DomainMigrateJob.NAME, 3, Map.of(),
-                        List.of("domain:" + domainId), null);
+                        List.of(io.github.projectopenubl.xhandler.utils.Prn.domain(domainId)), null);
             });
         }
         return Map.of("enqueued", pending.size(), "migrations", migrations.size());

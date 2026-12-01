@@ -39,8 +39,8 @@ reports outcomes upward.
 - `onSave` / `onConfirm` may return the request's `Promise`/result so the component can make a
   pure-UI reaction (close on success, stay open on failure) without owning the side effect.
 - Example (confirmations): `ConfirmActionModal` takes `title`, `body`, `isConfirming` and
-  `onConfirm` / `onCancel`; each caller (`VersionList`, `JobList`) wires its own mutation
-  (`useVersionCancelMutation`, `useJobCancelMutation`, each owning its invalidation), raises its
+  `onConfirm` / `onCancel`; each caller (`VersionList`, `TaskList`) wires its own mutation
+  (`useVersionCancelMutation`, `useTaskCancelMutation`, each owning its invalidation), raises its
   toasts and closes the modal from the call-level `onSuccess`.
 
 ## The boundary (litmus)

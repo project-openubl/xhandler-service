@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.models;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -36,6 +37,17 @@ public interface JobProvider {
     List<JobModel> getJobs(String state, String name, int offset, int limit);
 
     long countJobs(String state, String name);
+
+    /** A page of the open domain's tasks matching {@code filter}, as pulpcore's task list. */
+    List<JobModel> searchTasks(TaskFilter filter, int offset, int limit);
+
+    long countTasks(TaskFilter filter);
+
+    /** The tasks each of {@code parents} dispatched (pulp's child_tasks), oldest first. */
+    java.util.Map<UUID, List<UUID>> getChildTasks(List<UUID> parents);
+
+    /** Deletes the open domain's finished tasks that finished before {@code before} in {@code states}; returns how many. */
+    int purgeTasks(Instant before, List<String> states);
 
     /** Asks a job to stop (one conditional update); returns its new state, or null. */
     String cancelDomainJob(UUID jobId);

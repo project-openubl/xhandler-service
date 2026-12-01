@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  type AsyncOperationResponse,
   downloadSireFile,
   getSirePeriod,
   listSirePeriods,
@@ -24,7 +25,7 @@ import { downloadFile } from "../utils/fileDownload";
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
-import { jobKeys } from "./jobs";
+import { taskKeys } from "./tasks";
 
 export const SireQueryKey = "sire";
 
@@ -215,26 +216,33 @@ export const useSirePeriodQuery = ({
 const useSireWriteSuccess = () => {
   const domain = useSelectedDomain();
   const queryClient = useQueryClient();
-  return async (data: SirePeriodView, path: ISirePeriodPath) => {
-    queryClient.setQueryData(sireKeys.period(domain, path), data);
+  // The write answers its task (pulp's {task}): the period is read again
+  return async (_data: AsyncOperationResponse, path: ISirePeriodPath) => {
+    await queryClient.invalidateQueries({
+      queryKey: sireKeys.period(domain, path),
+    });
     void queryClient.invalidateQueries({
       queryKey: sireKeys.list(domain, path.companyId),
     });
-    void queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
+    void queryClient.invalidateQueries({ queryKey: taskKeys.list(domain) });
   };
 };
 
 /** `POST …/proposal` (operator; admin to start over a reviewed or accepted period). */
 export const useRequestSireProposalMutation = (
   options?: IMutationCallbacks<
-    SirePeriodView,
+    AsyncOperationResponse,
     ISirePeriodPath,
     XhandlerAxiosError
   >,
 ) => {
   const domain = useSelectedDomain();
   const onWrite = useSireWriteSuccess();
-  return useMutation<SirePeriodView, XhandlerAxiosError, ISirePeriodPath>({
+  return useMutation<
+    AsyncOperationResponse,
+    XhandlerAxiosError,
+    ISirePeriodPath
+  >({
     mutationFn: async (path) =>
       (
         await requestSireProposal({
@@ -257,31 +265,33 @@ export interface ISireReplaceVariables extends ISirePeriodPath {
 /** `POST …/replace` (admin): submits the stored rows as SUNAT's replacement. */
 export const useReplaceSireProposalMutation = (
   options?: IMutationCallbacks<
-    SirePeriodView,
+    AsyncOperationResponse,
     ISireReplaceVariables,
     XhandlerAxiosError
   >,
 ) => {
   const domain = useSelectedDomain();
   const onWrite = useSireWriteSuccess();
-  return useMutation<SirePeriodView, XhandlerAxiosError, ISireReplaceVariables>(
-    {
-      mutationFn: async ({ body, ...path }) =>
-        (
-          await replaceSireProposal({
-            path: { domain, ...path },
-            body,
-            throwOnError: true,
-          })
-        ).data,
-      onSuccess: async (data, variables) => {
-        const { companyId, book, period } = variables;
-        await onWrite(data, { companyId, book, period });
-        await options?.onSuccess?.(data, variables);
-      },
-      onError: options?.onError,
+  return useMutation<
+    AsyncOperationResponse,
+    XhandlerAxiosError,
+    ISireReplaceVariables
+  >({
+    mutationFn: async ({ body, ...path }) =>
+      (
+        await replaceSireProposal({
+          path: { domain, ...path },
+          body,
+          throwOnError: true,
+        })
+      ).data,
+    onSuccess: async (data, variables) => {
+      const { companyId, book, period } = variables;
+      await onWrite(data, { companyId, book, period });
+      await options?.onSuccess?.(data, variables);
     },
-  );
+    onError: options?.onError,
+  });
 };
 
 export interface ISireFileVariables extends ISirePeriodPath {

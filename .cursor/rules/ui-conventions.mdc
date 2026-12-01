@@ -107,7 +107,7 @@ return (
 - **Never red** on row actions, header kebab items or toolbar buttons: no `isDanger: true`,
   no `variant="danger"`. Danger alerts and toasts for errors are fine.
 - `ConfirmActionModal`'s default `confirmVariant="danger"` is only for an irreversible delete;
-  every other confirmation (cancel an import or a job) passes `confirmVariant="primary"`.
+  every other confirmation (cancel an import or a task) passes `confirmVariant="primary"`.
 - **Empty states carry no actions**: title naming what is empty, only **Limpiar filtros** for
   filtered results. `EmptyStateActions` only in `RouteErrorFallback`.
 - **Disabled, not hidden** ([ADR 0004](../../../docs/adr/0004-identity-and-permissions.md)):
@@ -117,9 +117,9 @@ return (
 
 ## Status
 
-- Job, version and service states come from the server and are refreshed while they can change
+- Task, version and service states come from the server and are refreshed while they can change
   (`refetchInterval` on the list query); never local "pending" flags alone
-  ([ADR 0007](../../../docs/adr/0007-job-reporting.md)).
+  ([ADR 0007](../../../docs/adr/0007-task-reporting.md)).
 - A product whose backend is down or not deployed has no navigation
   (`useApiStatus()`, [ADR 0001](../../../docs/adr/0001-one-shell-two-backends.md)).
 

@@ -68,7 +68,7 @@ class DomainTest {
                 .extract().path("id");
         as("alice").get("/xhandler/default/api/v1/domains/" + name).then().statusCode(200)
                 .body("id", equalTo(another))
-                .body("prn", equalTo("xh:domain:" + another))
+                .body("prn", equalTo("prn:xhandler.domain:" + another))
                 .body("permissions", hasItem("xhandler.delete_domain"));
     }
 
@@ -162,8 +162,8 @@ class DomainTest {
 
         // Asynchronous, as pulpcore's AsyncUpdateMixin: 202 with the job
         String job = as("alice").body(Map.of("name", after, "description", "Después SAC")).put("/xhandler/default/api/v1/domains/" + before)
-                .then().statusCode(202).body("name", equalTo("domains.update")).extract().path("id");
-        assertEquals("completed", Api.awaitDomainJob("alice", job, after, before));
+                .then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("alice", job));
         named(domain, after);
         as("alice").get("/xhandler/default/api/v1/domains/" + after).then().statusCode(200)
                 .body("id", equalTo(domain.toString())).body("description", equalTo("Después SAC"))
@@ -179,8 +179,8 @@ class DomainTest {
 
         // PATCH changes only what it carries
         String patched = as("alice").body(Map.of("labels", Map.of("a", "b"))).patch("/xhandler/default/api/v1/domains/" + after)
-                .then().statusCode(202).extract().path("id");
-        assertEquals("completed", Api.awaitDomainJob("alice", patched, after));
+                .then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("alice", patched));
         as("alice").get("/xhandler/default/api/v1/domains/" + after).then().body("description", equalTo("Después SAC")).body("labels.a", equalTo("b"));
 
         // Taken, reserved and invalid names and bad labels are refused at once

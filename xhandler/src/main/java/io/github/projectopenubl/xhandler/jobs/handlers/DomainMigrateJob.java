@@ -46,7 +46,8 @@ public class DomainMigrateJob implements JobHandler {
 
     @Override
     public Map<String, Object> run(JobContext context) throws InterruptedException {
-        UUID domainId = context.domainId();
+        // The domain the task works on (a task runs in the request's domain, often the default one)
+        UUID domainId = context.args().hasNonNull("domain_id") ? context.uuidArg("domain_id") : context.domainId();
         stores.invalidate(domainId);
         // Another pod may route by a cached (pre-migration) entry until it expires: let those writes land first
         Thread.sleep(stores.cacheTtl().toMillis() + 1000);

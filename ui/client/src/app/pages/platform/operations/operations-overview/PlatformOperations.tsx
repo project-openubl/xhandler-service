@@ -24,8 +24,8 @@ export const PlatformOperations: React.FC = () => (
       <Content component={ContentVariants.h1}>Envío a SUNAT</Content>
       <Content component={ContentVariants.p}>
         Los servicios de SUNAT con su estado, y las herramientas de la
-        plataforma para trabajos, comprobantes y mantenimiento. Cada acción
-        queda auditada.
+        plataforma para tareas, comprobantes y mantenimiento. Cada acción queda
+        auditada.
       </Content>
     </PageSection>
     <PageSection>

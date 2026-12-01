@@ -23,8 +23,8 @@ import {
 
 import type { SirePeriodView } from "@app/client/xhandler";
 import { FormSubmitError } from "@app/components/FormSubmitError";
-import { useNotifications } from "@app/hooks/useNotifications";
 import { useSubmitError } from "@app/hooks/useSubmitError";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
   type ISirePeriodPath,
   sireReconciliation,
@@ -101,14 +101,14 @@ const SireReplaceForm: React.FC<ISireReplaceFormProps> = ({
   onClose,
 }) => {
   const formId = useId();
-  const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { submitError, setSubmitError, clearSubmitError } = useSubmitError();
   const replace = useReplaceSireProposalMutation({
-    onSuccess: () =>
-      addNotification({
-        variant: "info",
+    onSuccess: (response) =>
+      reportStarted({
+        response,
         title: "Se envió el reemplazo a SUNAT",
-        description: "Un trabajo sigue su respuesta.",
+        description: "Una tarea sigue su respuesta.",
       }),
     onError: (error) =>
       setSubmitError(

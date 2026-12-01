@@ -142,6 +142,30 @@ public class JpaJobQueueProvider implements JobQueueProvider {
     }
 
     @Override
+    public void dispatchTask(UUID id, UUID domainId, String name, int priorityClass, String args, List<String> resources, String correlationId,
+            UUID createdBy) {
+        em.createNativeQuery("SELECT xhandler.dispatch_task(:id, :domain, :name, CAST(:priority AS smallint), CAST(:args AS jsonb),"
+                        + " CAST(:resources AS text[]), CAST(:cid AS text), CAST(:by AS uuid))")
+                .setParameter("id", id)
+                .setParameter("domain", domainId)
+                .setParameter("name", name)
+                .setParameter("priority", priorityClass)
+                .setParameter("args", args)
+                .setParameter("resources", "{" + String.join(",", resources) + "}")
+                .setParameter("cid", correlationId)
+                .setParameter("by", createdBy == null ? null : createdBy.toString())
+                .getSingleResult();
+    }
+
+    @Override
+    public java.util.Optional<UUID> getDispatchedTaskDomain(UUID id, UUID userId) {
+        @SuppressWarnings("unchecked")
+        List<Object> rows = em.createNativeQuery("SELECT xhandler.dispatched_task(:id, :user)")
+                .setParameter("id", id).setParameter("user", userId).getResultList();
+        return rows.isEmpty() || rows.get(0) == null ? java.util.Optional.empty() : java.util.Optional.of((UUID) rows.get(0));
+    }
+
+    @Override
     public void notifyWakeup() {
         em.createNativeQuery("SELECT pg_notify('xhandler_job_wakeup', '')").getSingleResult();
     }

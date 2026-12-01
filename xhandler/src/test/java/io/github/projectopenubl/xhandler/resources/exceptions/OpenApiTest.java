@@ -99,9 +99,9 @@ class OpenApiTest {
         JsonNode createDomain = operation("createDomain").get("responses");
         assertEquals("#/components/schemas/Domain", createDomain.at("/201/content/application~1json/schema/$ref").asString());
         assertFalse(createDomain.has("200"), "createDomain: " + createDomain);
-        // 202 plus the job's body
+        // 202 with pulp's {task} (OperationPostponedResponse)
         JsonNode createReport = operation("createReport").get("responses");
-        assertEquals("#/components/schemas/ReportView", createReport.at("/202/content/application~1json/schema/$ref").asString());
+        assertEquals("#/components/schemas/AsyncOperationResponse", createReport.at("/202/content/application~1json/schema/$ref").asString());
         assertFalse(createReport.has("200"), "createReport: " + createReport);
         // 204 without content
         JsonNode deleteWebhook = operation("deleteWebhook").get("responses");

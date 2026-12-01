@@ -60,12 +60,12 @@ export class CompaniesPage extends DataViewList {
   }
 }
 
-export class JobsPage extends DataViewList {
+export class TasksPage extends DataViewList {
   constructor(page: Page) {
-    super(page, "Trabajos", "Tabla de trabajos");
+    super(page, "Tareas", "Tabla de tareas");
   }
 
   async goto(domain: string) {
-    await this.page.goto(`/dominios/${domain}/trabajos`);
+    await this.page.goto(`/dominios/${domain}/tareas`);
   }
 }

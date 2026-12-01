@@ -30,7 +30,7 @@ import {
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { GatedButton } from "@app/components/GatedButton";
-import { JobStateLabel } from "@app/components/JobStateLabel";
+import { TaskStateLabel } from "@app/components/TaskStateLabel";
 import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
@@ -40,11 +40,11 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
   documentIdOfResource,
-  isJobCancelable,
-  isTerminalJobState,
-  useJobCancelMutation,
-  useSuspenseJobDetailQuery,
-} from "@app/queries/xhandler/jobs";
+  isTaskCancelable,
+  isTerminalTaskState,
+  useSuspenseTaskDetailQuery,
+  useTaskCancelMutation,
+} from "@app/queries/xhandler/tasks";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
 const formatTime = (value: string | undefined): string =>
@@ -53,42 +53,42 @@ const formatTime = (value: string | undefined): string =>
 const hasEntries = (value: Record<string, unknown> | undefined) =>
   !!value && Object.keys(value).length > 0;
 
-interface IJobDetailProps {
-  jobId: string;
+interface ITaskDetailProps {
+  taskId: string;
 }
 
 /**
- * One job as the server reports it (ADR 0007): state, times, worker, resources, result and
- * error, refreshed while it can still change.
+ * One task as pulpcore shows it (ADR 0007): state, times, resources, result and error,
+ * refreshed while it can still change.
  */
-export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
+export const TaskDetail: React.FC<ITaskDetailProps> = ({ taskId }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
   const { can, disabledProps } = useDomainPermissions();
   const [isCancelOpen, setIsCancelOpen] = useState(false);
 
-  const { data: job } = useSuspenseJobDetailQuery({
-    jobId,
+  const { data: task } = useSuspenseTaskDetailQuery({
+    taskId,
     options: {
       refetchInterval: (query) =>
-        isTerminalJobState(query.state.data?.state)
+        isTerminalTaskState(query.state.data?.state)
           ? false
           : DEFAULT_REFETCH_INTERVAL,
     },
   });
 
-  const cancelJob = useJobCancelMutation({
+  const cancelTask = useTaskCancelMutation({
     onSuccess: (data) =>
       addNotification({
         variant: "info",
-        title: `Se solicitó cancelar el trabajo ${data.name ?? ""}`.trim(),
+        title: `Se solicitó cancelar la tarea ${data.name ?? ""}`.trim(),
       }),
     onError: (error) =>
       addNotification({
         variant: "danger",
         ...getMutationErrorMessage({
           error,
-          fallback: "No se pudo cancelar el trabajo",
+          fallback: "No se pudo cancelar la tarea",
         }),
       }),
   });
@@ -119,49 +119,49 @@ export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
     );
 
   const fields: { label: string; value: React.ReactNode }[] = [
-    { label: "Estado", value: <JobStateLabel state={job.state} /> },
-    { label: "Identificador", value: job.prn ?? job.id ?? "-" },
-    {
-      label: "Prioridad",
-      value:
-        job.priority_class !== undefined ? String(job.priority_class) : "-",
-    },
-    { label: "Creado", value: formatTime(job.created_at) },
-    { label: "En cola desde", value: formatTime(job.unblocked_at) },
-    { label: "Iniciado", value: formatTime(job.started_at) },
-    { label: "Finalizado", value: formatTime(job.finished_at) },
-    { label: "Worker", value: job.worker || "-" },
-    { label: "Intento", value: job.attempt ? String(job.attempt) : "-" },
-    { label: "Correlación", value: job.correlation_id || "-" },
+    { label: "Estado", value: <TaskStateLabel state={task.state} /> },
+    { label: "Identificador", value: task.prn ?? "-" },
+    { label: "Creada", value: formatTime(task.xh_created) },
+    { label: "En cola desde", value: formatTime(task.unblocked_at) },
+    { label: "Iniciada", value: formatTime(task.started_at) },
+    { label: "Terminada", value: formatTime(task.finished_at) },
+    { label: "Correlación", value: task.logging_cid || "-" },
     {
       label: "Recursos reservados",
-      value: resourceList(job.reserved_resources),
+      value: resourceList(task.reserved_resources_record),
     },
-    { label: "Recursos creados", value: resourceList(job.created_resources) },
+    {
+      label: "Recursos creados",
+      value: resourceList(task.created_resource_prns),
+    },
+    {
+      label: "Tareas hijas",
+      value: task.child_tasks?.length ? String(task.child_tasks.length) : "-",
+    },
   ];
 
-  const cancelReason = !can("xhandler.cancel_job")
-    ? disabledProps("xhandler.cancel_job")
-    : isJobCancelable(job.state)
+  const cancelReason = !can("xhandler.change_task")
+    ? disabledProps("xhandler.change_task")
+    : isTaskCancelable(task.state)
       ? {}
       : {
           isAriaDisabled: true,
           tooltipProps: {
-            content: "Solo se cancela un trabajo en espera o en ejecución.",
+            content: "Solo se cancela una tarea en espera o en ejecución.",
           },
         };
 
   return (
     <>
-      <DocumentTitle title={`Trabajo ${job.name ?? ""}`.trim()} />
+      <DocumentTitle title={`Tarea ${task.name ?? ""}`.trim()} />
       <PageSection>
         <Breadcrumb>
           <BreadcrumbItem>
-            <Link to="/dominios/$domain/trabajos" params={{ domain }}>
-              Trabajos
+            <Link to="/dominios/$domain/tareas" params={{ domain }}>
+              Tareas
             </Link>
           </BreadcrumbItem>
-          <BreadcrumbItem isActive>{job.name ?? "Trabajo"}</BreadcrumbItem>
+          <BreadcrumbItem isActive>{task.name ?? "Tarea"}</BreadcrumbItem>
         </Breadcrumb>
         <Flex
           justifyContent={{ default: "justifyContentSpaceBetween" }}
@@ -169,7 +169,7 @@ export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
         >
           <FlexItem>
             <Content component={ContentVariants.h1}>
-              {job.name ?? "Trabajo"}
+              {task.name ?? "Tarea"}
             </Content>
           </FlexItem>
           <FlexItem>
@@ -190,7 +190,7 @@ export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
               <CardTitle component="h2">Detalle</CardTitle>
               <CardBody>
                 <DescriptionList
-                  aria-label="Detalle del trabajo"
+                  aria-label="Detalle de la tarea"
                   isCompact
                   isHorizontal
                 >
@@ -206,28 +206,28 @@ export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
               </CardBody>
             </Card>
           </StackItem>
-          {hasEntries(job.error) ? (
+          {hasEntries(task.error) ? (
             <StackItem>
               <Card>
                 <CardTitle component="h2">Error</CardTitle>
                 <CardBody>
                   <CodeBlock>
                     <CodeBlockCode>
-                      {JSON.stringify(job.error, null, 2)}
+                      {JSON.stringify(task.error, null, 2)}
                     </CodeBlockCode>
                   </CodeBlock>
                 </CardBody>
               </Card>
             </StackItem>
           ) : null}
-          {hasEntries(job.result) ? (
+          {hasEntries(task.result) ? (
             <StackItem>
               <Card>
                 <CardTitle component="h2">Resultado</CardTitle>
                 <CardBody>
                   <CodeBlock>
                     <CodeBlockCode>
-                      {JSON.stringify(job.result, null, 2)}
+                      {JSON.stringify(task.result, null, 2)}
                     </CodeBlockCode>
                   </CodeBlock>
                 </CardBody>
@@ -238,15 +238,15 @@ export const JobDetail: React.FC<IJobDetailProps> = ({ jobId }) => {
       </PageSection>
       <ConfirmActionModal
         isOpen={isCancelOpen}
-        title="¿Cancelar el trabajo?"
-        body={`El trabajo ${job.name ?? ""} se detendrá; si ya está en ejecución, terminará su paso actual.`}
-        confirmLabel="Cancelar trabajo"
+        title="¿Cancelar la tarea?"
+        body={`La tarea ${task.name ?? ""} se detendrá; si ya está en ejecución, terminará su paso actual.`}
+        confirmLabel="Cancelar tarea"
         cancelLabel="Volver"
         confirmVariant="primary"
         titleIconVariant="warning"
-        isConfirming={cancelJob.isPending}
+        isConfirming={cancelTask.isPending}
         onConfirm={() =>
-          cancelJob.mutate(job, { onSuccess: () => setIsCancelOpen(false) })
+          cancelTask.mutate(task, { onSuccess: () => setIsCancelOpen(false) })
         }
         onCancel={() => setIsCancelOpen(false)}
       />

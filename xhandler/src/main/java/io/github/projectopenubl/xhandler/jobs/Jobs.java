@@ -1,5 +1,7 @@
 package io.github.projectopenubl.xhandler.jobs;
 
+import io.github.projectopenubl.xhandler.utils.Prn;
+import java.util.ArrayList;
 import io.github.projectopenubl.xhandler.models.JobProvider;
 import io.github.projectopenubl.xhandler.models.JobModel;
 
@@ -28,17 +30,37 @@ public class Jobs {
         this.store = store;
     }
 
-    /** Enqueues a job in the open domain; it runs after this transaction commits. */
+    /** Enqueues a task in the open domain reserving {@code resources} exclusively; see {@link #dispatch}. */
     @Transactional(Transactional.TxType.MANDATORY)
     public JobModel enqueue(DomainScope scope, String name, int priorityClass, Map<String, Object> args, List<String> resources,
             String correlationId) {
+        return dispatch(scope, name, priorityClass, args, resources, List.of(), correlationId);
+    }
+
+    /**
+     * pulpcore's {@code dispatch}: a task in the open domain that runs after this transaction
+     * commits, once its exclusive resources are free of every holder and its shared ones of
+     * exclusive holders. The domain's PRN is added as a shared resource (the database does it for
+     * every task) unless it is reserved exclusively, so a task exclusive on a domain waits for its
+     * other tasks. The dispatching user is recorded (pulp's task_user_dispatcher).
+     */
+    @Transactional(Transactional.TxType.MANDATORY)
+    public JobModel dispatch(DomainScope scope, String name, int priorityClass, Map<String, Object> args, List<String> exclusive,
+            List<String> shared, String correlationId) {
         JobModel job = jobProvider.newJob(Ids.newId());
         job.setDomainId(scope.domainId());
         job.setName(name);
         job.setPriorityClass((short) priorityClass);
         job.setArgs(args);
+        List<String> resources = new ArrayList<>(exclusive);
+        shared.forEach(r -> resources.add(Prn.shared(r)));
+        String domain = Prn.domain(scope.domainId());
+        if (!resources.contains(domain) && !resources.contains(Prn.shared(domain))) {
+            resources.add(Prn.shared(domain));
+        }
         job.setReservedResources(resources.toArray(String[]::new));
         job.setCorrelationId(correlationId);
+        job.setCreatedBy(scope.actor() == null ? null : scope.actor().userId());
         job.setRunAt(Instant.now());
         job.setCreatedAt(job.getRunAt());
         job.setUpdatedAt(job.getRunAt());

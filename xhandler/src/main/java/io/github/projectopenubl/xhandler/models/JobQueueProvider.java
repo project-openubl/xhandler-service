@@ -56,6 +56,13 @@ public interface JobQueueProvider {
     /** A platform job (no domain); {@code args} as JSON text. */
     void enqueuePlatformJob(UUID id, String name, int priorityClass, String args, List<String> resources);
 
+    /** A task in {@code domainId}, inserted outside the open domain ({@code xhandler.dispatch_task}). */
+    void dispatchTask(UUID id, UUID domainId, String name, int priorityClass, String args, List<String> resources, String correlationId,
+            UUID createdBy);
+
+    /** The domain of task {@code id} if {@code userId} dispatched it ({@code xhandler.dispatched_task}). */
+    java.util.Optional<UUID> getDispatchedTaskDomain(UUID id, UUID userId);
+
     void notifyWakeup();
 
     void notifyReconcile();

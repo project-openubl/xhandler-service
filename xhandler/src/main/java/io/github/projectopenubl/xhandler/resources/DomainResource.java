@@ -20,7 +20,7 @@ import io.github.projectopenubl.xhandler.models.utils.ModelToRepresentation;
 import io.github.projectopenubl.xhandler.models.utils.RepresentationToModel;
 import io.github.projectopenubl.xhandler.representations.idm.CreateDomainRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.JobRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.AsyncOperationResponse;
 import io.github.projectopenubl.xhandler.representations.idm.PageRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.PatchDomainRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.SetLabelRepresentation;
@@ -58,6 +58,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import org.eclipse.microprofile.openapi.annotations.Operation;
@@ -261,8 +262,10 @@ public class DomainResource {
      * default domain) and answers the job that applies it. As in pulpcore the name can change:
      * once the job runs the old name stops resolving, so clients follow the new path.
      */
-    @APIResponse(responseCode = "202", description = "Actualización encargada a un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
+    @APIResponse(responseCode = "200", description = "Nada que cambiar: el dominio, sin tarea (como el AsyncUpdateMixin de pulpcore).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "Actualización encargada a una tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AsyncOperationResponse.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "400", description = "Nombre o etiquetas inválidos.",
@@ -271,19 +274,22 @@ public class DomainResource {
     @PUT
     @Path("/domains/{name}")
     @Transactional
-    public Response update(@PathParam("name") String current, @Valid UpdateDomainRepresentation request) {
+    public Response update(@PathParam("domain") String requestDomain, @PathParam("name") String current,
+            @Valid UpdateDomainRepresentation request) {
         Map<String, Object> changes = new LinkedHashMap<>();
         changes.put("name", request.name());
         changes.put("description", RepresentationToModel.description(request.description()));
         changes.put("labels", request.labels() == null ? Map.of() : request.labels());
         // Storage absent stays as it is: a PUT without it must not drop a bucket that holds files
-        return Response.accepted(requestUpdate(current, changes, request.storageClass(), request.storageSettings(),
-                request.redirectToObjectStorage())).build();
+        return requestUpdate(requestDomain, current, changes, request.storageClass(), request.storageSettings(),
+                request.redirectToObjectStorage());
     }
 
     /** Changes some of the domain's name, description and labels, asynchronously (see {@link #update}). */
-    @APIResponse(responseCode = "202", description = "Actualización encargada a un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
+    @APIResponse(responseCode = "200", description = "Nada que cambiar: el dominio, sin tarea (como el AsyncUpdateMixin de pulpcore).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "Actualización encargada a una tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AsyncOperationResponse.class)))
     @APIResponse(responseCode = "409", description = "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "400", description = "Nombre o etiquetas inválidos.",
@@ -292,7 +298,8 @@ public class DomainResource {
     @PATCH
     @Path("/domains/{name}")
     @Transactional
-    public Response partialUpdate(@PathParam("name") String current, @Valid PatchDomainRepresentation request) {
+    public Response partialUpdate(@PathParam("domain") String requestDomain, @PathParam("name") String current,
+            @Valid PatchDomainRepresentation request) {
         Map<String, Object> changes = new LinkedHashMap<>();
         if (request.name() != null) {
             changes.put("name", request.name());
@@ -303,11 +310,11 @@ public class DomainResource {
         if (request.labels() != null) {
             changes.put("labels", request.labels());
         }
-        return Response.accepted(requestUpdate(current, changes, request.storageClass(), request.storageSettings(),
-                request.redirectToObjectStorage())).build();
+        return requestUpdate(requestDomain, current, changes, request.storageClass(), request.storageSettings(),
+                request.redirectToObjectStorage());
     }
 
-    private JobRepresentation requestUpdate(String current, Map<String, Object> changes, String storageClass,
+    private Response requestUpdate(String requestDomain, String current, Map<String, Object> changes, String storageClass,
             StorageSettingsRepresentation storageSettings, Boolean redirectToObjectStorage) {
         DomainScope scope = access.enter(current, Permission.CHANGE_DOMAIN);
         UUID domainId = scope.domainId();
@@ -337,9 +344,43 @@ public class DomainResource {
             Map<String, String> labels = (Map<String, String>) changes.get("labels");
             Labels.validate(labels);
         }
-        JobModel job = jobs.enqueue(scope, DomainUpdateJob.NAME, 2, changes, List.of("domain:" + domainId), null);
+        if (unchanged(domain, changes)) {
+            // pulpcore's AsyncUpdateMixin: nothing to change answers the object, no task
+            return Response.ok(modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(domainId))).build();
+        }
+        Response accepted = dispatch(requestDomain, scope, DomainUpdateJob.NAME, 2, changes, domainId);
         auditor.record(scope, "domain.update_requested", "domain", domainId, Map.of("fields", List.copyOf(changes.keySet())));
-        return modelToRepresentation.toRepresentation(job);
+        return accepted;
+    }
+
+    /** Whether the requested changes leave the domain as it is (a storage change always counts). */
+    private boolean unchanged(DomainModel domain, Map<String, Object> changes) {
+        for (Map.Entry<String, Object> change : changes.entrySet()) {
+            Object current = switch (change.getKey()) {
+                case "name" -> domain.getName();
+                case "description" -> domain.getDescription();
+                case "labels" -> domain.getLabels() == null ? Map.of() : domain.getLabels();
+                case "redirect_to_object_storage" -> domain.isRedirectToObjectStorage();
+                default -> new Object();
+            };
+            if (!Objects.equals(current, change.getValue())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * pulpcore's dispatch for a domain operation: a task in the request's domain (usually the
+     * default one, so a rename never moves it) reserving the target domain exclusively; answers
+     * 202 {@code {"task": href}}.
+     */
+    private Response dispatch(String requestDomain, DomainScope scope, String name, int priority, Map<String, Object> args, UUID target) {
+        Map<String, Object> withTarget = new LinkedHashMap<>(args);
+        withTarget.put("domain_id", target.toString());
+        UUID task = jobStore.dispatchIn(access.idOf(requestDomain), name, priority, withTarget,
+                List.of(io.github.projectopenubl.xhandler.utils.Prn.domain(target)), null, scope.actor() == null ? null : scope.actor().userId());
+        return Response.accepted(new AsyncOperationResponse(ApiPaths.taskHref(requestDomain, task))).build();
     }
 
     /** pulpcore's LabelsMixin.set_label: one label set to a value, at once; answers the label. */
@@ -407,15 +448,15 @@ public class DomainResource {
      * deleting domain grants no permission (its pages are 404s at once); only its members' list
      * still shows it, marked.
      */
-    @APIResponse(responseCode = "202", description = "El dominio se está eliminando; lo borra un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = DomainRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "El dominio se está eliminando; lo borra una tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AsyncOperationResponse.class)))
     @APIResponse(responseCode = "409", description = "El dominio aún tiene empresas, o es el dominio predeterminado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "deleteDomain")
     @DELETE
     @Path("/domains/{name}")
     @Transactional
-    public Response delete(@PathParam("name") String name) {
+    public Response delete(@PathParam("domain") String requestDomain, @PathParam("name") String name) {
         DomainScope scope = access.enter(name, Permission.DELETE_DOMAIN);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
@@ -424,12 +465,9 @@ public class DomainResource {
             throw migrating();
         }
         exits.markForDeletion(domainId);
-        // A platform job: a job of the domain would be among the rows it deletes
-        jobStore.enqueuePlatform(DomainDeletionJob.NAME, 2, Map.of("domain_id", domainId.toString()), List.of("domain:" + domainId));
-        jobStore.notifyWakeup();
         auditor.record(scope, "domain.deleted", "domain", domainId, Map.of("name", domain.getName()));
-        domainProvider.refresh(domain);
-        return Response.accepted(modelToRepresentation.toRepresentation(domain, scope.permissions(), storage.view(domainId))).build();
+        // The task runs in the request's domain: one of the deleted domain would be among the rows it deletes
+        return dispatch(requestDomain.equals(name) ? DomainsConfig.DEFAULT : requestDomain, scope, DomainDeletionJob.NAME, 2, Map.of(), domainId);
     }
 
     /**
@@ -439,8 +477,8 @@ public class DomainResource {
      * domain shows {@code migrating}: new files go to the target and reads fall back to the
      * current storage, so nothing is refused. The old files stay (as pulp's).
      */
-    @APIResponse(responseCode = "202", description = "Migración encargada a un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = JobRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "Migración encargada a una tarea.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = AsyncOperationResponse.class)))
     @APIResponse(responseCode = "409", description = "Es el dominio predeterminado, o ya se está migrando.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @APIResponse(responseCode = "400", description = "Almacenamiento inválido o inaccesible.",
@@ -449,7 +487,8 @@ public class DomainResource {
     @POST
     @Path("/domains/{name}/migrate")
     @Transactional
-    public Response migrate(@PathParam("name") String name, @Valid MigrateDomainStorageRepresentation request) {
+    public Response migrate(@PathParam("domain") String requestDomain, @PathParam("name") String name,
+            @Valid MigrateDomainStorageRepresentation request) {
         DomainScope scope = access.enter(name, Permission.CHANGE_DOMAIN);
         UUID domainId = scope.domainId();
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElseThrow(ApiException::notFound);
@@ -461,9 +500,8 @@ public class DomainResource {
         }
         DomainStorageManager.Spec spec = storage.prepare(domainId, request.storageClass(), request.storageSettings());
         storage.setTarget(domainId, spec);
-        JobModel job = jobs.enqueue(scope, DomainMigrateJob.NAME, 3, Map.of(), List.of("domain:" + domainId), null);
         auditor.record(scope, "domain.migrate_requested", "domain", domainId, Map.of("storage_class", spec.storageClass()));
-        return Response.accepted(modelToRepresentation.toRepresentation(job)).build();
+        return dispatch(requestDomain, scope, DomainMigrateJob.NAME, 3, Map.of(), domainId);
     }
 
     private static ApiException migrating() {

@@ -95,7 +95,7 @@ export const describeApiError = (
 
 /**
  * Turns a failed request into what the UI shows: `fallback` names what failed ("No se pudo
- * cancelar el trabajo"), the server's messages follow as returned.
+ * cancelar la tarea"), the server's messages follow as returned.
  */
 export const getMutationErrorMessage = ({
   error,

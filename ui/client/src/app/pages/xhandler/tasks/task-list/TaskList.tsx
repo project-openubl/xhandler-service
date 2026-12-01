@@ -19,19 +19,19 @@ import {
 } from "@patternfly/react-data-view";
 import { ActionsColumn, type IAction } from "@patternfly/react-table";
 
-import type { JobView } from "@app/client/xhandler";
+import type { Task } from "@app/client/xhandler";
 import { ClearFiltersButton } from "@app/components/ClearFiltersButton";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
 import { DocumentTitle } from "@app/components/DocumentTitle";
 import { DomainContextSelector } from "@app/components/DomainContextSelector";
-import {
-  JOB_STATE_PRESENTATION,
-  JobStateLabel,
-} from "@app/components/JobStateLabel";
 import { ListPagination } from "@app/components/ListPagination";
 import { SingleSelectFilter } from "@app/components/SingleSelectFilter";
 import { TableEmptyState } from "@app/components/TableEmptyState";
+import {
+  TASK_STATE_PRESENTATION,
+  TaskStateLabel,
+} from "@app/components/TaskStateLabel";
 import {
   DEFAULT_REFETCH_INTERVAL,
   RENDER_DATETIME_FORMAT,
@@ -42,137 +42,163 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import {
-  isJobCancelable,
-  isTerminalJobState,
-  JOB_STATES,
-  useJobCancelMutation,
-  useJobsListQuery,
-} from "@app/queries/xhandler/jobs";
+  isTaskCancelable,
+  isTerminalTaskState,
+  TASK_STATES,
+  taskErrorText,
+  taskIdOf,
+  useTaskCancelMutation,
+  useTaskDeleteMutation,
+  useTasksListQuery,
+} from "@app/queries/xhandler/tasks";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { toPageParams } from "@app/utils/listState";
 
-import { JOB_LIST_STATE } from "./jobListState";
+import { TASK_LIST_STATE } from "./taskListState";
 
-const STATE_OPTIONS = JOB_STATES.map((state) => ({
+const STATE_OPTIONS = TASK_STATES.map((state) => ({
   value: state,
-  label: JOB_STATE_PRESENTATION[state].label,
+  label: TASK_STATE_PRESENTATION[state].label,
 }));
 
 const formatTime = (value: string | undefined): string =>
   value ? dayjs(value).format(RENDER_DATETIME_FORMAT) : "-";
 
-/** A failed job's error as the server wrote it (`message`, else `description`). */
-const jobErrorText = (job: JobView): string | undefined => {
-  const message = job.error?.message ?? job.error?.description;
-  return typeof message === "string" ? message : undefined;
-};
-
-/** The domain's background jobs, shaped like Pulp's tasks (ADR 0007). */
-export const JobList: React.FC = () => {
+/** The domain's tasks, as pulp-ui-2's task list (ADR 0007). */
+export const TaskList: React.FC = () => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
   const { can, disabledProps } = useDomainPermissions();
-  const [cancelTarget, setCancelTarget] = useState<JobView | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<Task | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
 
   const [pagination, setPagination] = usePersistentState({
-    ...JOB_LIST_STATE.pagination,
+    ...TASK_LIST_STATE.pagination,
     storage: "url",
   });
   const [filters, setFilters] = usePersistentState({
-    ...JOB_LIST_STATE.filters,
+    ...TASK_LIST_STATE.filters,
     storage: "url",
   });
   const toFirstPage = () => setPagination((prev) => ({ ...prev, page: 1 }));
   const clearAllFilters = () => {
-    setFilters(JOB_LIST_STATE.filters.defaultValue);
+    setFilters(TASK_LIST_STATE.filters.defaultValue);
     toFirstPage();
   };
 
   const debouncedNombre = useDebouncedValue({ value: filters.nombre.trim() });
 
-  const { data, isLoading, error } = useJobsListQuery({
+  const { data, isLoading, error } = useTasksListQuery({
     params: {
       ...toPageParams(pagination),
       state: filters.estado[0],
-      name: debouncedNombre || undefined,
+      name__contains: debouncedNombre || undefined,
     },
     options: {
-      // Server-derived state: poll while a job on the page can still change.
+      // Server-derived state: poll while a task on the page can still change.
       refetchInterval: (query) =>
-        query.state.data?.results?.some((job) => !isTerminalJobState(job.state))
+        query.state.data?.results?.some(
+          (task) => !isTerminalTaskState(task.state),
+        )
           ? DEFAULT_REFETCH_INTERVAL
           : false,
     },
   });
-  const jobs = data?.results ?? [];
+  const tasks = data?.results ?? [];
 
-  const cancelJob = useJobCancelMutation({
-    onSuccess: (job) =>
+  const cancelTask = useTaskCancelMutation({
+    onSuccess: (task) =>
       addNotification({
         variant: "info",
-        title: `Se solicitó cancelar el trabajo ${job.name ?? ""}`.trim(),
+        title: `Se solicitó cancelar la tarea ${task.name ?? ""}`.trim(),
       }),
     onError: (err) =>
       addNotification({
         variant: "danger",
         ...getMutationErrorMessage({
           error: err,
-          fallback: "No se pudo cancelar el trabajo",
+          fallback: "No se pudo cancelar la tarea",
+        }),
+      }),
+  });
+  const deleteTask = useTaskDeleteMutation({
+    onSuccess: (_data, task) =>
+      addNotification({
+        variant: "success",
+        title: `Se eliminó la tarea ${task.name ?? ""}`.trim(),
+      }),
+    onError: (err) =>
+      addNotification({
+        variant: "danger",
+        ...getMutationErrorMessage({
+          error: err,
+          fallback: "No se pudo eliminar la tarea",
         }),
       }),
   });
 
-  const actionsFor = (job: JobView): IAction[] => [
+  const actionsFor = (task: Task): IAction[] => [
     {
       title: "Cancelar",
-      onClick: () => setCancelTarget(job),
+      onClick: () => setCancelTarget(task),
       isAriaDisabled:
-        !can("xhandler.cancel_job") || !isJobCancelable(job.state),
-      tooltipProps: !can("xhandler.cancel_job")
-        ? disabledProps("xhandler.cancel_job").tooltipProps
-        : !isJobCancelable(job.state)
-          ? { content: "Solo se cancela un trabajo en espera o en ejecución." }
+        !can("xhandler.change_task") || !isTaskCancelable(task.state),
+      tooltipProps: !can("xhandler.change_task")
+        ? disabledProps("xhandler.change_task").tooltipProps
+        : !isTaskCancelable(task.state)
+          ? { content: "Solo se cancela una tarea en espera o en ejecución." }
+          : undefined,
+    },
+    {
+      title: "Eliminar",
+      onClick: () => setDeleteTarget(task),
+      isAriaDisabled:
+        !can("xhandler.delete_task") || !isTerminalTaskState(task.state),
+      tooltipProps: !can("xhandler.delete_task")
+        ? disabledProps("xhandler.delete_task").tooltipProps
+        : !isTerminalTaskState(task.state)
+          ? { content: "Solo se elimina una tarea terminada." }
           : undefined,
     },
   ];
 
   const columns: DataViewTh[] = [
-    { cell: "Trabajo", props: { width: 25 } },
+    { cell: "Tarea", props: { width: 25 } },
     { cell: "Estado", props: { width: 15 } },
-    { cell: "Creado", props: { width: 15 } },
-    { cell: "Finalizado", props: { width: 15 } },
+    { cell: "Creada", props: { width: 15 } },
+    { cell: "Terminada", props: { width: 15 } },
     { cell: "Error", props: { width: 30 } },
     { cell: "" },
   ];
 
-  const rows = jobs.map((job) => ({
-    id: job.id ?? "",
+  const rows = tasks.map((task) => ({
+    id: taskIdOf(task),
     row: [
       {
-        cell: job.id ? (
+        cell: taskIdOf(task) ? (
           <Link
-            to="/dominios/$domain/trabajos/$jobId"
-            params={{ domain, jobId: job.id }}
+            to="/dominios/$domain/tareas/$taskId"
+            params={{ domain, taskId: taskIdOf(task) }}
           >
-            {job.name ?? job.id}
+            {task.name ?? taskIdOf(task)}
           </Link>
         ) : (
-          (job.name ?? "-")
+          (task.name ?? "-")
         ),
         props: { modifier: "truncate" as const },
       },
-      { cell: <JobStateLabel state={job.state} /> },
-      { cell: formatTime(job.created_at) },
-      { cell: formatTime(job.finished_at) },
+      { cell: <TaskStateLabel state={task.state} /> },
+      { cell: formatTime(task.xh_created) },
+      { cell: formatTime(task.finished_at) },
       {
-        cell: jobErrorText(job) ?? "-",
+        cell: taskErrorText(task) ?? "-",
         props: { modifier: "truncate" as const },
       },
       {
         cell: (
           <ActionsColumn
-            items={actionsFor(job)}
+            items={actionsFor(task)}
             popperProps={{ position: "right" }}
           />
         ),
@@ -190,7 +216,7 @@ export const JobList: React.FC = () => {
     isEmpty: rows.length === 0,
     emptyState: (
       <TableEmptyState
-        title="No hay trabajos"
+        title="No hay tareas"
         body="Los envíos a SUNAT, reportes y otras tareas en segundo plano aparecerán aquí."
         isFiltered={isFiltered}
         onClearFilters={clearAllFilters}
@@ -209,10 +235,10 @@ export const JobList: React.FC = () => {
 
   return (
     <>
-      <DocumentTitle title="Trabajos" />
+      <DocumentTitle title="Tareas" />
       <DomainContextSelector />
       <PageSection>
-        <Content component={ContentVariants.h1}>Trabajos</Content>
+        <Content component={ContentVariants.h1}>Tareas</Content>
         <Content component={ContentVariants.p}>
           Las tareas en segundo plano de este dominio y su estado.
         </Content>
@@ -249,7 +275,7 @@ export const JobList: React.FC = () => {
             pagination={pager(PaginationVariant.top)}
           />
           <DataViewTable
-            aria-label="Tabla de trabajos"
+            aria-label="Tabla de tareas"
             columns={columns}
             rows={rows}
             bodyStates={bodyStates}
@@ -260,20 +286,34 @@ export const JobList: React.FC = () => {
 
       <ConfirmActionModal
         isOpen={cancelTarget !== null}
-        title="¿Cancelar el trabajo?"
-        body={`El trabajo ${cancelTarget?.name ?? ""} se detendrá; si ya está en ejecución, terminará su paso actual.`}
-        confirmLabel="Cancelar trabajo"
+        title="¿Cancelar la tarea?"
+        body={`La tarea ${cancelTarget?.name ?? ""} se detendrá; si ya está en ejecución, terminará su paso actual.`}
+        confirmLabel="Cancelar tarea"
         cancelLabel="Volver"
         confirmVariant="primary"
         titleIconVariant="warning"
-        isConfirming={cancelJob.isPending}
+        isConfirming={cancelTask.isPending}
         onConfirm={() =>
           cancelTarget &&
-          cancelJob.mutate(cancelTarget, {
+          cancelTask.mutate(cancelTarget, {
             onSuccess: () => setCancelTarget(null),
           })
         }
         onCancel={() => setCancelTarget(null)}
+      />
+      <ConfirmActionModal
+        isOpen={deleteTarget !== null}
+        title="¿Eliminar la tarea?"
+        body={`Se borra el registro de la tarea ${deleteTarget?.name ?? ""}; no cambia lo que hizo.`}
+        confirmLabel="Eliminar"
+        isConfirming={deleteTask.isPending}
+        onConfirm={() =>
+          deleteTarget &&
+          deleteTask.mutate(deleteTarget, {
+            onSuccess: () => setDeleteTarget(null),
+          })
+        }
+        onCancel={() => setDeleteTarget(null)}
       />
     </>
   );

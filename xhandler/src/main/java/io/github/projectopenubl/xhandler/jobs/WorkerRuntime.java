@@ -353,8 +353,7 @@ public class WorkerRuntime {
             finished = finish(job, "completed", result, null);
         } catch (Throwable e) {
             LOG.errorf(e, "job %s (%s) failed", job.id(), job.name());
-            String message = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            finished = finish(job, "failed", null, Map.of("kind", e.getClass().getSimpleName(), "message", message));
+            finished = finish(job, "failed", null, taskError(e));
         } finally {
             // Only release the ownership lock once the end is recorded; otherwise keep it, so the
             // job stays owned until this process (and its lock connection) goes away
@@ -490,5 +489,19 @@ public class WorkerRuntime {
         } catch (java.io.IOException e) {
             return "worker";
         }
+    }
+
+    /**
+     * A failed task's error, as pulpcore's: {@code {description, traceback, error_code}}, the code
+     * only for known failures ({@link XhException}); the traceback stays in the logs.
+     */
+    static Map<String, Object> taskError(Throwable e) {
+        Map<String, Object> error = new java.util.LinkedHashMap<>();
+        error.put("description", e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+        error.put("traceback", null);
+        if (e instanceof XhException xh) {
+            error.put("error_code", xh.errorCode());
+        }
+        return error;
     }
 }

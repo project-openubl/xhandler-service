@@ -53,8 +53,8 @@ public class DomainExit {
         this.auditor = auditor;
     }
 
-    @APIResponse(responseCode = "202", description = "Exportación solicitada; la genera un trabajo.",
-            content = @Content(mediaType = "application/json", schema = @Schema(implementation = ExportRepresentation.class)))
+    @APIResponse(responseCode = "202", description = "Exportación solicitada; la genera una tarea (sus created_resources nombran la exportación).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = io.github.projectopenubl.xhandler.representations.idm.AsyncOperationResponse.class)))
     @Operation(operationId = "createExport")
     @POST
     @Path("/exports")
@@ -69,8 +69,10 @@ public class DomainExit {
         exits.addExport(id, domainId, scope.actor().auditName());
         JobModel job = jobs.enqueue(scope, DomainExportJob.NAME, 4, Map.of("export_id", id.toString()), List.of("export:" + domainId), null);
         exits.setExportJob(id, job.getId());
+        job.setCreatedResources(List.of(Map.of("href", ApiPaths.domainApi(domainName) + "exports/" + id + "/",
+                "prn", io.github.projectopenubl.xhandler.utils.Prn.of("domainexport", id))));
         auditor.record(scope, "domain.export_requested", "domain", domainId, Map.of());
-        return Response.status(202).entity(view(id)).build();
+        return TaskResource.accepted(domainName, job);
     }
 
     @Operation(operationId = "listExports")

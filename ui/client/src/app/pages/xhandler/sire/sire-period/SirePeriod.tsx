@@ -51,6 +51,7 @@ import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import { useSuspenseCompanyDetailQuery } from "@app/queries/xhandler/companies";
 import {
   type ISirePeriodPath,
@@ -112,6 +113,7 @@ const requestBlocker = (
 export const SirePeriod: React.FC<ISirePeriodProps> = ({ companyId }) => {
   const domain = useSelectedDomain();
   const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { can, disabledProps } = useDomainPermissions();
   const { data: company } = useSuspenseCompanyDetailQuery({ companyId });
 
@@ -144,11 +146,11 @@ export const SirePeriod: React.FC<ISirePeriodProps> = ({ companyId }) => {
   );
 
   const requestProposal = useRequestSireProposalMutation({
-    onSuccess: (_period, variables) =>
-      addNotification({
-        variant: "info",
+    onSuccess: (response, variables) =>
+      reportStarted({
+        response,
         title: `Se solicitó a SUNAT la propuesta ${variables.book.toUpperCase()} ${variables.period}`,
-        description: "Un trabajo la traerá y la conciliará.",
+        description: "Una tarea la traerá y la conciliará.",
       }),
     onError: (err) =>
       addNotification({

@@ -226,12 +226,12 @@ public class JobAdapter implements JobModel, JpaModel<JobEntity> {
     }
 
     @Override
-    public List<String> getCreatedResources() {
+    public List<Map<String, String>> getCreatedResources() {
         return entity.getCreatedResources();
     }
 
     @Override
-    public void setCreatedResources(List<String> createdResources) {
+    public void setCreatedResources(List<Map<String, String>> createdResources) {
         entity.setCreatedResources(createdResources);
     }
 
@@ -253,5 +253,25 @@ public class JobAdapter implements JobModel, JpaModel<JobEntity> {
     @Override
     public void setUpdatedAt(Instant updatedAt) {
         entity.setUpdatedAt(updatedAt);
+    }
+
+    @Override
+    public UUID getParentTaskId() {
+        return entity.getParentTaskId();
+    }
+
+    @Override
+    public void setParentTaskId(UUID parentTaskId) {
+        entity.setParentTaskId(parentTaskId);
+    }
+
+    @Override
+    public UUID getCreatedBy() {
+        return entity.getCreatedBy();
+    }
+
+    @Override
+    public void setCreatedBy(UUID createdBy) {
+        entity.setCreatedBy(createdBy);
     }
 }

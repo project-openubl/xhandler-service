@@ -40,6 +40,7 @@ import { useDomainPermissions } from "@app/hooks/useDomainPermissions";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import { useSubmitError } from "@app/hooks/useSubmitError";
+import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
   isDomainMigrating,
   useDomainDeleteMutation,
@@ -318,14 +319,15 @@ interface IDeleteDomainCardProps {
 const DeleteDomainCard: React.FC<IDeleteDomainCardProps> = ({ domain }) => {
   const navigate = useNavigate();
   const { addNotification } = useNotifications();
+  const { reportStarted } = useTaskReporter();
   const { disabledProps } = useDomainPermissions();
   const [isOpen, setIsOpen] = useState(false);
   const name = domain.name ?? "";
 
   const deleteDomain = useDomainDeleteMutation({
-    onSuccess: (_data, deleted) => {
-      addNotification({
-        variant: "info",
+    onSuccess: (response, deleted) => {
+      reportStarted({
+        response,
         title: `Se está eliminando el dominio ${deleted.name ?? ""}`.trim(),
       });
       const lastDomain = useLastDomainStore.getState();

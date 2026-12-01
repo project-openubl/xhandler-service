@@ -39,9 +39,9 @@ test.describe("app shell", () => {
   }) => {
     const domain = await domainsPage.firstDomain();
     test.skip(!domain, "the e2e user belongs to no domain");
-    await page.goto(`/dominios/${domain}/trabajos`);
+    await page.goto(`/dominios/${domain}/tareas`);
     const nav = page.getByRole("navigation", { name: "Navegación" });
-    await expect(nav.getByRole("link", { name: "Trabajos" })).toBeVisible();
+    await expect(nav.getByRole("link", { name: "Tareas" })).toBeVisible();
     await expect(
       nav.getByRole("link", { name: "Estado del servicio" }),
     ).toBeVisible();

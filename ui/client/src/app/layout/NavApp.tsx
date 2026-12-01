@@ -50,7 +50,7 @@ const documentLinks = [
   { to: "/dominios/$domain/borradores", label: "Emisión manual" },
 ] as const;
 const monitoringLinks = [
-  { to: "/dominios/$domain/trabajos", label: "Trabajos" },
+  { to: "/dominios/$domain/tareas", label: "Tareas" },
 ] as const;
 type DomainLink = (
   typeof systemLinks | typeof documentLinks | typeof monitoringLinks

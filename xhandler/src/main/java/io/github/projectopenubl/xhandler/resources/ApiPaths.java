@@ -33,6 +33,16 @@ public final class ApiPaths {
         return domainApi(DomainsConfig.DEFAULT) + "domains/" + name + "/";
     }
 
+    /** A task's href, under its own domain as pulpcore renders an object's href. */
+    public static String taskHref(String domain, java.util.UUID id) {
+        return domainApi(domain) + "tasks/" + id + "/";
+    }
+
+    /** A user's href (users are global: under the default domain). */
+    public static String userHref(java.util.UUID id) {
+        return domainApi(DomainsConfig.DEFAULT) + "users/" + id + "/";
+    }
+
     /** Endpoints anyone can call: status and the public ones (keep in step with the auth paths in the config). */
     public static boolean isPublic(String path) {
         return !path.startsWith(root()) || path.equals(api() + "status") || path.startsWith(api() + "public/");

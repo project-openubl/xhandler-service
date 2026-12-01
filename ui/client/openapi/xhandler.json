@@ -32,6 +32,15 @@
           }
         }
       },
+      "AsyncOperationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "task" : {
+            "type" : "string",
+            "description" : "Href de la tarea despachada."
+          }
+        }
+      },
       "Authorization" : {
         "type" : "object",
         "required" : [ "authorized_at", "evidence_base64" ],
@@ -472,7 +481,7 @@
           },
           "prn" : {
             "type" : "string",
-            "description" : "Identificador de la plataforma (`xh:domain:<uuid>`), como el PRN de pulpcore."
+            "description" : "PRN del dominio (`prn:xhandler.domain:<uuid>`), como el de pulpcore."
           },
           "href" : {
             "type" : "string",
@@ -953,69 +962,6 @@
         "format" : "date-time",
         "examples" : [ "2022-03-10T16:15:50Z" ]
       },
-      "JobView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "prn" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "state" : {
-            "type" : "string"
-          },
-          "priority_class" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "created_at" : {
-            "$ref" : "#/components/schemas/Instant"
-          },
-          "unblocked_at" : {
-            "$ref" : "#/components/schemas/Instant"
-          },
-          "started_at" : {
-            "$ref" : "#/components/schemas/Instant"
-          },
-          "finished_at" : {
-            "$ref" : "#/components/schemas/Instant"
-          },
-          "worker" : {
-            "type" : "string"
-          },
-          "attempt" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "reserved_resources" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "created_resources" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            }
-          },
-          "result" : {
-            "type" : "object",
-            "additionalProperties" : { }
-          },
-          "error" : {
-            "type" : "object",
-            "additionalProperties" : { }
-          },
-          "correlation_id" : {
-            "type" : "string"
-          }
-        }
-      },
       "JsonNode" : {
         "type" : "object",
         "additionalProperties" : true,
@@ -1332,17 +1278,6 @@
           },
           "oldest_unblocked" : {
             "$ref" : "#/components/schemas/Instant"
-          }
-        }
-      },
-      "Queued" : {
-        "type" : "object",
-        "properties" : {
-          "job_id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "job_prn" : {
-            "type" : "string"
           }
         }
       },
@@ -2035,6 +1970,127 @@
           }
         }
       },
+      "Task" : {
+        "type" : "object",
+        "properties" : {
+          "xh_href" : {
+            "type" : "string"
+          },
+          "prn" : {
+            "type" : "string",
+            "description" : "PRN de la tarea (`prn:xhandler.task:<uuid>`)."
+          },
+          "xh_created" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "xh_last_updated" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "waiting, skipped, running, completed, failed, canceled o canceling."
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "logging_cid" : {
+            "type" : "string",
+            "description" : "Identificador de correlación de los registros de la tarea."
+          },
+          "created_by" : {
+            "type" : "string",
+            "description" : "Href del usuario que despachó la tarea; null para tareas del sistema."
+          },
+          "unblocked_at" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "started_at" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "finished_at" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/TaskError"
+          },
+          "worker" : {
+            "type" : "string",
+            "description" : "Siempre null, como en pulpcore."
+          },
+          "parent_task" : {
+            "type" : "string"
+          },
+          "child_tasks" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "created_resources" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "created_resource_prns" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "reserved_resources_record" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            },
+            "description" : "Recursos reservados; los compartidos llevan el prefijo `shared:`."
+          },
+          "result" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          },
+          "xh_domain" : {
+            "type" : "string",
+            "description" : "Href del dominio de la tarea."
+          }
+        }
+      },
+      "TaskCancelRequest" : {
+        "type" : "object",
+        "properties" : {
+          "state" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TaskError" : {
+        "type" : "object",
+        "properties" : {
+          "description" : {
+            "type" : "string"
+          },
+          "traceback" : {
+            "type" : "string"
+          },
+          "error_code" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TaskPurgeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "finished_before" : {
+            "type" : "string"
+          },
+          "states" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
       "TokenRequest" : {
         "type" : "object",
         "required" : [ "label" ],
@@ -2520,33 +2576,6 @@
           }
         }
       },
-      "PageJobView" : {
-        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
-        "type" : "object",
-        "required" : [ "count", "results" ],
-        "properties" : {
-          "count" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
-          },
-          "next" : {
-            "type" : [ "string", "null" ],
-            "description" : "La página siguiente (URL absoluta), o null si es la última."
-          },
-          "previous" : {
-            "type" : [ "string", "null" ],
-            "description" : "La página anterior (URL absoluta), o null si es la primera."
-          },
-          "results" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/JobView"
-            },
-            "description" : "Los elementos de la página, como mucho `limit`."
-          }
-        }
-      },
       "PageNotificationView" : {
         "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
         "type" : "object",
@@ -2704,6 +2733,33 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SirePeriodSummary"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          }
+        }
+      },
+      "PageTask" : {
+        "description" : "Una página de resultados, como las de pulpcore (`?limit=&offset=`): el total de lo que seleccionan los filtros y los enlaces a la página siguiente y anterior.",
+        "type" : "object",
+        "required" : [ "count", "results" ],
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Cuántos elementos seleccionan los filtros, en todas las páginas."
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página siguiente (URL absoluta), o null si es la última."
+          },
+          "previous" : {
+            "type" : [ "string", "null" ],
+            "description" : "La página anterior (URL absoluta), o null si es la primera."
+          },
+          "results" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Task"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
           }
@@ -3242,7 +3298,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/JobView"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -6028,11 +6084,11 @@
         },
         "responses" : {
           "202" : {
-            "description" : "Reporte solicitado; lo genera un trabajo (job_id).",
+            "description" : "Reporte solicitado; lo genera una tarea (sus created_resources nombran el reporte).",
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ReportView"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -6812,7 +6868,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SirePeriodView"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -6896,7 +6952,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SirePeriodView"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -7454,7 +7510,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Queued"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -8163,17 +8219,16 @@
       "put" : {
         "operationId" : "updateDomain",
         "parameters" : [ {
-          "name" : "name",
+          "name" : "domain",
           "in" : "path",
           "required" : true,
           "schema" : {
             "type" : "string"
           }
         }, {
-          "name" : "domain",
+          "name" : "name",
           "in" : "path",
           "required" : true,
-          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
           "schema" : {
             "type" : "string"
           }
@@ -8194,7 +8249,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/JobView"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -8252,17 +8307,16 @@
       "patch" : {
         "operationId" : "partialUpdateDomain",
         "parameters" : [ {
-          "name" : "name",
+          "name" : "domain",
           "in" : "path",
           "required" : true,
           "schema" : {
             "type" : "string"
           }
         }, {
-          "name" : "domain",
+          "name" : "name",
           "in" : "path",
           "required" : true,
-          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
           "schema" : {
             "type" : "string"
           }
@@ -8283,7 +8337,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/JobView"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -8400,17 +8454,16 @@
       "delete" : {
         "operationId" : "deleteDomain",
         "parameters" : [ {
-          "name" : "name",
+          "name" : "domain",
           "in" : "path",
           "required" : true,
           "schema" : {
             "type" : "string"
           }
         }, {
-          "name" : "domain",
+          "name" : "name",
           "in" : "path",
           "required" : true,
-          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
           "schema" : {
             "type" : "string"
           }
@@ -8421,7 +8474,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Domain"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -8471,17 +8524,16 @@
       "post" : {
         "operationId" : "migrateDomainStorage",
         "parameters" : [ {
-          "name" : "name",
+          "name" : "domain",
           "in" : "path",
           "required" : true,
           "schema" : {
             "type" : "string"
           }
         }, {
-          "name" : "domain",
+          "name" : "name",
           "in" : "path",
           "required" : true,
-          "description" : "El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).",
           "schema" : {
             "type" : "string"
           }
@@ -8502,7 +8554,7 @@
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/JobView"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -9733,11 +9785,11 @@
         } ],
         "responses" : {
           "202" : {
-            "description" : "Exportación solicitada; la genera un trabajo.",
+            "description" : "Exportación solicitada; la genera una tarea (sus created_resources nombran la exportación).",
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ExportView"
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
                 }
               }
             }
@@ -10643,205 +10695,6 @@
           }
         },
         "tags" : [ "Group Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/xhandler/{domain}/api/v1/jobs" : {
-      "get" : {
-        "operationId" : "listJobs",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "limit",
-          "in" : "query",
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }, {
-          "name" : "name",
-          "in" : "query",
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "offset",
-          "in" : "query",
-          "schema" : {
-            "type" : "integer",
-            "format" : "int32"
-          }
-        }, {
-          "name" : "state",
-          "in" : "query",
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/PageJobView"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "List",
-        "tags" : [ "Job Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/xhandler/{domain}/api/v1/jobs/{jobId}" : {
-      "get" : {
-        "operationId" : "getJob",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "jobId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JobView"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "Get",
-        "tags" : [ "Job Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/xhandler/{domain}/api/v1/jobs/{jobId}/cancel" : {
-      "post" : {
-        "operationId" : "cancelJob",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "jobId",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/UUID"
-          }
-        } ],
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/JobView"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "Cancel",
-        "tags" : [ "Job Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
@@ -11986,6 +11839,541 @@
         },
         "summary" : "Status",
         "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/tasks" : {
+      "get" : {
+        "operationId" : "listTasks",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "created_resources",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "exclusive_resources",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "exclusive_resources__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "finished_at__gt",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "finished_at__gte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "finished_at__lt",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "finished_at__lte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "logging_cid",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "logging_cid__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__ne",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "reserved_resources",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "reserved_resources__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "shared_resources",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "shared_resources__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "started_at__gt",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "started_at__gte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "started_at__lt",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "started_at__lte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state__ne",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "unblocked_at__gt",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "unblocked_at__gte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "unblocked_at__lt",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "unblocked_at__lte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_created__gt",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_created__gte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_created__lt",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_created__lte",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageTask"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "List",
+        "tags" : [ "Task Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/tasks/purge" : {
+      "post" : {
+        "operationId" : "purgeTasks",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TaskPurgeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Purga despachada.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Purge",
+        "tags" : [ "Task Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/tasks/{taskId}" : {
+      "get" : {
+        "operationId" : "getTask",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Get",
+        "tags" : [ "Task Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "delete" : {
+        "operationId" : "deleteTask",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "Tarea eliminada."
+          },
+          "409" : {
+            "description" : "La tarea aún no termina."
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Delete",
+        "tags" : [ "Task Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "patch" : {
+        "operationId" : "cancelTask",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TaskCancelRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "La tarea, cancelándose o cancelada.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "La tarea ya terminó o no se puede cancelar; responde la tarea.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Task"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Cancel",
+        "tags" : [ "Task Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]

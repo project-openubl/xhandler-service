@@ -269,11 +269,11 @@ public class AdminResource {
         return endpointUpdated(id, platform.setEndpointConcurrencyCap(id, update.concurrencyCap()));
     }
 
-    // --- jobs (cancel-job, purge-jobs) ------------------------------------------------
+    // --- tasks (cancel-task, purge-tasks) ------------------------------------------------
 
-    @Operation(operationId = "adminGetJob", summary = "Un trabajo de cualquier dominio")
+    @Operation(operationId = "adminGetTask", summary = "Una tarea de cualquier dominio")
     @GET
-    @Path("/jobs/{id}")
+    @Path("/tasks/{id}")
     @Transactional
     public JobSummaryRepresentation job(@PathParam("id") UUID id) {
         admin.require();
@@ -281,20 +281,20 @@ public class AdminResource {
         return new JobSummaryRepresentation(id, r.name(), r.state(), r.worker(), r.error());
     }
 
-    @Operation(operationId = "adminCancelJob", summary = "Cancela un trabajo de cualquier dominio")
+    @Operation(operationId = "adminCancelTask", summary = "Cancela una tarea de cualquier dominio")
     @POST
-    @Path("/jobs/{id}/cancel")
+    @Path("/tasks/{id}/cancel")
     @Transactional
     public JobStateRepresentation cancelJob(@PathParam("id") UUID id) {
         admin.require();
         String state = platform.cancelJob(id)
-                .orElseThrow(() -> ApiException.conflict("job_not_cancelable", "El trabajo no existe o ya terminó."));
+                .orElseThrow(() -> ApiException.conflict("task_not_cancelable", "La tarea no existe o ya terminó."));
         return new JobStateRepresentation(id, state);
     }
 
-    @Operation(operationId = "adminPurgeJobs", summary = "Borra los trabajos terminados más antiguos que older_than_hours (7 días por defecto)")
+    @Operation(operationId = "adminPurgeTasks", summary = "Borra las tareas terminadas más antiguas que older_than_hours (7 días por defecto)")
     @POST
-    @Path("/jobs/purge")
+    @Path("/tasks/purge")
     @Transactional
     public CountRepresentation purgeJobs(@QueryParam("older_than_hours") Integer hours) {
         admin.require();

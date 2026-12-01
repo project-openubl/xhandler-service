@@ -85,8 +85,9 @@ class TaxComplianceTest {
     }
 
     Map<String, Object> report(String register, String format) {
-        String id = as("alice").body(Map.of("register", register, "format", format, "period", period)).post(base + "/reports").then()
-                .statusCode(202).body("status", equalTo("pending")).extract().path("id");
+        String task = as("alice").body(Map.of("register", register, "format", format, "period", period)).post(base + "/reports").then()
+                .statusCode(202).extract().path("task");
+        String id = io.github.projectopenubl.xhandler.Api.createdResourceId("alice", task);
         await().atMost(Duration.ofSeconds(20)).until(() -> "done".equals(as("alice").get(base + "/reports/" + id).then().extract().path("status")));
         return as("alice").get(base + "/reports/" + id).then().extract().as(Map.class);
     }
@@ -137,7 +138,8 @@ class TaxComplianceTest {
         String sireBase = base + "/sire/rvie/" + period;
 
         // Without the API credentials the period waits for them
-        String id = as("alice").post(sireBase + "/proposal").then().statusCode(202).body("status", equalTo("requested")).extract().path("id");
+        as("alice").post(sireBase + "/proposal").then().statusCode(202).body("task", org.hamcrest.Matchers.notNullValue());
+        String id = as("alice").get(sireBase).then().statusCode(200).extract().path("id");
         await().atMost(Duration.ofSeconds(20)).until(() -> "credentials".equals(as("alice").get(sireBase).then().extract().path("status")));
 
         // Saving them resumes the period by itself
@@ -173,7 +175,7 @@ class TaxComplianceTest {
         // The answer to the replacement is lost: unknown, and nothing is resent without confirmation
         EngineStub.on("/v1/sire/replace", body -> EngineStub.Reply.ok("{\"state\":\"unknown\",\"ticket\":null,\"description\":\"timeout\"}"));
         as("alice").body(Map.of("acknowledge_differences", true)).post(sireBase + "/replace").then().statusCode(202)
-                .body("status", equalTo("submitting"));
+                .body("task", org.hamcrest.Matchers.notNullValue());
         await().atMost(Duration.ofSeconds(20)).until(() -> "unknown".equals(as("alice").get(sireBase).then().extract().path("status")));
         as("alice").body(Map.of("acknowledge_differences", true)).post(sireBase + "/replace").then().statusCode(409)
                 .body(org.hamcrest.Matchers.containsString("No sabemos si SUNAT recibió el último reemplazo."));
@@ -182,7 +184,7 @@ class TaxComplianceTest {
         // Checked in SOL that SUNAT didn't get it: an admin sends it again and SUNAT accepts it
         EngineStub.on("/v1/sire/replace", body -> EngineStub.Reply.ok("{\"state\":\"ok\",\"ticket\":\"REPLACE-1\",\"description\":null}"));
         as("alice").body(Map.of("acknowledge_differences", true, "confirm_not_received", true)).post(sireBase + "/replace").then()
-                .statusCode(202).body("status", equalTo("submitting"));
+                .statusCode(202).body("task", org.hamcrest.Matchers.notNullValue());
         await().atMost(Duration.ofSeconds(20)).until(() -> "submitted".equals(as("alice").get(sireBase).then().extract().path("status")));
         String replacement = EngineStub.lastBody("/v1/sire/replace");
         assertTrue(replacement.contains("\"book\":\"rvie\"") && replacement.contains("\"period\":\"" + period + "\""), replacement);
