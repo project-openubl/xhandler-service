@@ -19,7 +19,7 @@ import javax.crypto.spec.SecretKeySpec;
  * A minimal S3 client (PUT, GET, HEAD, DELETE with AWS Signature V4), enough for immutable,
  * content-addressed objects. Thread-safe: {@link HttpClient} is, and nothing else is shared.
  */
-public class S3FileStore implements FileStore {
+public class S3FileStore implements FileStore, DirectDownloads {
 
     private static final DateTimeFormatter AMZ_DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -53,6 +53,12 @@ public class S3FileStore implements FileStore {
      * pulpcore's redirect_to_object_storage: the browser downloads straight from the bucket, with
      * the file name and type it would have had from the API.
      */
+    @Override
+    public java.util.Optional<Duration> downloadTtl() {
+        return java.util.Optional.of(config.downloadTtl());
+    }
+
+    @Override
     public URI presign(String key, Duration ttl, String fileName, String contentType) {
         ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
         String amzDate = AMZ_DATE.format(now);

@@ -1,5 +1,9 @@
-import { readFixtures, randomDomainName } from "@support/helpers/domains";
 import { expect, test } from "@support/fixtures";
+import {
+  E2E_DOMAIN_LOCATION,
+  readFixtures,
+  randomDomainName,
+} from "@support/helpers/domains";
 
 test("lists the domains the user may view, with their storage", async ({
   domainsPage,
@@ -33,10 +37,13 @@ test("creates a domain with a label, finds it by name and label, edits and delet
     dialog.getByText("Usa solo letras, números, guiones y guiones bajos"),
   ).toBeVisible();
 
-  // Names are unique and the stack outlives the run: a random one. The installation's storage
-  // (the stack has no second S3 for a bucket of its own)
+  // Names are unique and the stack outlives the run: a random one. pulp's storage_class is
+  // required: a directory on the stack's machine (it has no second S3 or Azure)
   const domain = randomDomainName();
   await name.fill(domain);
+  await dialog
+    .getByRole("textbox", { name: "Ubicación", exact: true })
+    .fill(`${E2E_DOMAIN_LOCATION}/${domain}`);
   await dialog
     .getByRole("textbox", { name: "Descripción", exact: true })
     .fill("Dominio de prueba E2E");
@@ -49,7 +56,7 @@ test("creates a domain with a label, finds it by name and label, edits and delet
   // Stays on the list, as Pulp's, with the new row in it
   await expect(page.getByText(`Se creó el dominio ${domain}`)).toBeVisible();
   await expect(page).toHaveURL(/\/dominios$/);
-  // Found by its label (pulp_label_select)…
+  // Found by its label (xh_label_select)…
   await domainsPage.chooseFilter("Nombre", "Etiqueta");
   await page
     .getByPlaceholder("clave, clave=valor, !clave…")
@@ -58,7 +65,7 @@ test("creates a domain with a label, finds it by name and label, edits and delet
   await expect(
     row.getByRole("link", { name: domain, exact: true }),
   ).toBeVisible();
-  await expect(row).toContainText("Predeterminado");
+  await expect(row).toContainText("Sistema de archivos");
   // …and by its name
   await page.getByRole("button", { name: "Limpiar filtros" }).first().click();
   await domainsPage.chooseFilter("Etiqueta", "Nombre");
@@ -77,7 +84,7 @@ test("creates a domain with a label, finds it by name and label, edits and delet
   await edit.getByRole("button", { name: "Guardar" }).click();
   await expect(row).toContainText("Editado por E2E", { timeout: 30_000 });
 
-  // Deleted in the background, as pulpcore's: the row goes once the job ends
+  // Deleted by a task, as pulpcore's: the row goes once the task ends
   await row.getByRole("button", { name: /acciones|kebab/i }).click();
   await page.getByRole("menuitem", { name: "Eliminar" }).click();
   await page.getByRole("dialog").getByRole("textbox").fill(domain);
@@ -106,6 +113,9 @@ test("refuses a name already taken, in the form", async ({
   await dialog
     .getByRole("textbox", { name: "Nombre", exact: true })
     .fill(taken!);
+  await dialog
+    .getByRole("textbox", { name: "Ubicación", exact: true })
+    .fill(`${E2E_DOMAIN_LOCATION}/taken`);
   await dialog.getByRole("button", { name: "Crear" }).click();
 
   // The server's name_taken message shows under the field; the dialog stays

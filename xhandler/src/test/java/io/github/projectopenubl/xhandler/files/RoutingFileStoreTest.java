@@ -24,7 +24,7 @@ class RoutingFileStoreTest {
     @Test
     void a_presigned_link_carries_the_name_type_and_signature() {
         S3FileStore store = new S3FileStore(new S3Settings("https://s3.example.pe", "bucket", "us-east-1", Optional.of("AK"), Optional.of("SK"),
-                Duration.ofSeconds(5)), HttpClient.newHttpClient());
+                Duration.ofSeconds(5), Duration.ofMinutes(5)), HttpClient.newHttpClient());
         String url = store.presign("domain/x/abc", Duration.ofMinutes(5), "F001-1.xml", "application/xml").toString();
         assertTrue(url.startsWith("https://s3.example.pe/bucket/domain/x/abc?"), url);
         assertTrue(url.contains("X-Amz-Signature=") && url.contains("X-Amz-Expires=300") && url.contains("X-Amz-Credential=AK"), url);
@@ -35,7 +35,7 @@ class RoutingFileStoreTest {
     @Test
     void the_settings_never_print_the_keys() {
         S3Settings settings = new S3Settings("https://s3.example.pe", "bucket", "us-east-1", Optional.of("AK"), Optional.of("TOPSECRET"),
-                Duration.ofSeconds(5));
+                Duration.ofSeconds(5), Duration.ofMinutes(5));
         assertTrue(!settings.toString().contains("TOPSECRET") && !settings.toString().contains("AK"), settings.toString());
     }
 }

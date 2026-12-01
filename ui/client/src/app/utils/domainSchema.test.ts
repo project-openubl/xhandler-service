@@ -13,32 +13,20 @@ describe("domainFormSchema", () => {
       domainFormSchema.validate({ name: "apis" }),
     ).resolves.toMatchObject({
       name: "apis",
-      storage_class: "default",
+      storage_class: "xhandler.storage.FileSystem",
     });
   });
 
-  it("asks for the bucket only with an S3 storage", async () => {
+  it("takes only pulp's storage backends", async () => {
     await expect(
-      domainFormSchema.validate({ name: "bodega", storage_class: "default" }),
-    ).resolves.toBeTruthy();
-    await expect(
-      domainFormSchema.validate({ name: "bodega", storage_class: "s3" }),
-    ).rejects.toThrow("Ingresa el bucket");
-  });
-
-  it("wants both keys or none", async () => {
+      migrateSchema.validate({ storage_class: "s3", storage_settings: {} }),
+    ).rejects.toThrow("Elige un almacenamiento");
     await expect(
       migrateSchema.validate({
-        storage_class: "s3",
-        storage_settings: {
-          endpoint: "https://s3.example.pe",
-          bucket: "bodega",
-          access_key: "AKID",
-        },
+        storage_class: "xhandler.storage.Azure",
+        storage_settings: {},
       }),
-    ).rejects.toThrow(
-      "Escribe la clave de acceso y la clave secreta, o ninguna",
-    );
+    ).resolves.toBeTruthy();
   });
 });
 

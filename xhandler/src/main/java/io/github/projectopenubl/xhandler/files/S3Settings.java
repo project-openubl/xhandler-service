@@ -8,10 +8,11 @@ import java.util.Optional;
  * domain's own (pulpcore's per-domain storage_settings). Path-style URLs: {@code endpoint/bucket/key}.
  */
 public record S3Settings(String endpoint, String bucket, String region, Optional<String> accessKey, Optional<String> secretKey,
-        Duration timeout) {
+        Duration timeout, Duration downloadTtl) {
 
     public static S3Settings of(S3Config config) {
-        return new S3Settings(config.endpoint(), config.bucket(), config.region(), config.accessKey(), config.secretKey(), config.timeout());
+        return new S3Settings(config.endpoint(), config.bucket(), config.region(), config.accessKey(), config.secretKey(), config.timeout(),
+                Duration.ofMinutes(5));
     }
 
     /** Never the keys: settings appear in logs and errors. */

@@ -47,7 +47,8 @@ class RbacTest {
     }
 
     private static String domainHref(UUID domain) {
-        return API + "/domains/" + nameOf(domain) + "/";
+        // pulp's pulp_href: by pk
+        return io.github.projectopenubl.xhandler.Api.domainHref(domain);
     }
 
     private static String roleId(String name) {
@@ -67,7 +68,7 @@ class RbacTest {
                 .body("results.role", hasItem("xhandler.domain_owner"));
         // A stranger: the domain isn't listed (scoped by view_domain) and its detail is a 404
         as("bob").get(API + "/domains").then().statusCode(200).body("results.name", not(hasItem(nameOf(domain))));
-        as("bob").get(API + "/domains/" + nameOf(domain)).then().statusCode(404);
+        as("bob").get(domainHref(domain)).then().statusCode(404);
         // The domain exists: acting inside it without permission is a 403 (pulp's DomainMiddleware 404s only unknown names)
         as("bob").body(Map.of("ruc", randomRuc(), "razon_social", "X")).post(base(domain) + "/companies").then().statusCode(403);
         as("bob").get(base(domain) + "/companies").then().statusCode(200).body("count", equalTo(0));
@@ -82,7 +83,7 @@ class RbacTest {
         as("bob").get(base(domain) + "/companies/" + company).then().statusCode(200);
         as("bob").body(Map.of("ruc", randomRuc(), "razon_social", "X")).post(base(domain) + "/companies").then().statusCode(403);
         // Domain-level roles never grant permissions about the domain itself
-        as("bob").body(Map.of("name", nameOf(domain))).patch(API + "/domains/" + nameOf(domain)).then().statusCode(403);
+        as("bob").body(Map.of("name", nameOf(domain))).patch(domainHref(domain)).then().statusCode(403);
         // and nothing in another domain
         UUID other = Api.createDomain("alice", "RBAC");
         as("bob").get(base(other) + "/companies").then().statusCode(200).body("count", equalTo(0));
@@ -179,7 +180,7 @@ class RbacTest {
             UUID domain = Api.createDomain("alice", "RBAC");
             assign("bob", Map.of("role", name, "domain", domainHref(domain)));
             as("bob").get(base(domain) + "/companies").then().statusCode(200);
-            as("bob").get(API + "/domains/" + nameOf(domain) + "/my_permissions").then().statusCode(404);
+            as("bob").get(domainHref(domain) + "my_permissions").then().statusCode(404);
             as("olga").body(Map.of("permissions", List.of("xhandler.view_task"))).patch(API + "/roles/" + id).then().statusCode(200);
             as("bob").body(Map.of("ruc", randomRuc(), "razon_social", "X")).post(base(domain) + "/companies").then().statusCode(403);
         } finally {
@@ -192,14 +193,14 @@ class RbacTest {
         UUID domain = Api.createDomain("alice", "RBAC");
         as("olga").body(Map.of("ruc", randomRuc(), "razon_social", "X")).post(base(domain) + "/companies").then().statusCode(201);
         as("olga").get(API + "/domains").then().statusCode(200).body("results.name", hasItem(nameOf(domain)));
-        as("olga").get(API + "/domains/" + nameOf(domain) + "/my_permissions").then().statusCode(200)
+        as("olga").get(domainHref(domain) + "my_permissions").then().statusCode(200)
                 .body("permissions", hasItem("xhandler.delete_domain"));
     }
 
     @Test
     void a_dispatched_task_belongs_to_its_dispatcher() {
         UUID domain = Api.createDomain("alice", "RBAC");
-        String task = as("alice").body(Map.of("description", "otra")).patch(API + "/domains/" + nameOf(domain))
+        String task = as("alice").body(Map.of("description", "otra")).patch(domainHref(domain))
                 .then().statusCode(202).extract().path("task");
         String id = task.replaceAll(".*/tasks/([^/]+)/", "$1");
         as("olga").queryParam("content_object", "prn:xhandler.task:" + id).get(API + "/users/" + userId("alice") + "/roles").then().statusCode(200)

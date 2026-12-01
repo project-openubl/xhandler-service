@@ -16,7 +16,9 @@ public class ApiExceptionMappers {
     public Response api(ApiException e) {
         // DRF has no 422: a validation error is a 400
         int status = e.status() == 422 ? 400 : e.status();
-        Object body = status == 400
+        Object body = status == 400 && ApiException.LIST.equals(e.field())
+                ? List.of(e.getMessage())
+                : status == 400
                 ? DrfErrors.validation(e.field(), e.getMessage(), e.field() == null ? e.detail() : null)
                 : DrfErrors.detail(e.getMessage(), e.detail());
         return Response.status(status).type(MediaType.APPLICATION_JSON_TYPE).entity(body).build();

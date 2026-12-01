@@ -118,11 +118,8 @@ public class CompanyResource {
         UUID domainId = access.idOf(domainName);
         return idempotency.create(domainId, idempotencyKey, idempotency.hash("company", domainId, request), () -> {
             DomainScope scope = access.enter(domainId);
-            // Share-locks the domain: a domain deletion (FOR UPDATE) can't miss a new company
-            DomainModel domain = domainProvider.getDomainForShare(domainId).orElseThrow(ApiException::notFound);
-            if ("deleting".equals(domain.getStatus())) {
-                throw ApiException.conflict("domain_deleting", "El dominio se está eliminando: no puede registrar empresas.");
-            }
+            // Share-locks the domain: a domain deletion can't miss a new company
+            domainProvider.getDomainForShare(domainId).orElseThrow(ApiException::notFound);
             CompanyModel company = companyProvider.newCompany(Ids.newId());
             company.setDomainId(domainId);
             representationToModel.updateCompany(request, company);

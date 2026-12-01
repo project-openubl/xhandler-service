@@ -27,52 +27,48 @@ const setUp = () => {
 };
 
 describe("DomainMigrateModal", () => {
-  it("moves a domain on the installation's storage to its own bucket", async () => {
+  it("moves a domain on a directory to an S3 bucket", async () => {
     const migrate = setUp();
-    const domain: Domain = { name: "bodega", storage_class: "default" };
+    const domain: Domain = {
+      name: "bodega",
+      storage_class: "xhandler.storage.FileSystem",
+    };
     const screen = await render(
       <DomainMigrateModal domain={domain} onClose={vi.fn()} />,
     );
 
-    await screen
-      .getByRole("textbox", { name: "URL del servicio S3" })
-      .fill("https://s3.example.pe");
     await screen.getByRole("textbox", { name: "Bucket" }).fill("bodega-files");
+    await screen.getByLabelText("Clave de acceso").fill("AKID");
+    await screen.getByLabelText("Clave secreta").fill("SECRET");
     await screen.getByRole("button", { name: "Migrar" }).click();
 
     await expect.poll(() => migrate.mock.calls.length).toBe(1);
     expect(migrate.mock.calls[0][0]).toEqual({
       domain: "bodega",
       body: {
-        storage_class: "s3",
+        storage_class: "xhandler.storage.S3",
         storage_settings: {
-          endpoint: "https://s3.example.pe",
-          bucket: "bodega-files",
-          region: undefined,
-          access_key: undefined,
-          secret_key: undefined,
+          bucket_name: "bodega-files",
+          access_key: "AKID",
+          secret_key: "SECRET",
         },
       },
     });
   });
 
-  it("offers moving a domain with its own bucket back to the installation's storage", async () => {
+  it("asks for the target backend's required settings", async () => {
     const migrate = setUp();
     const domain: Domain = {
       name: "bodega",
-      storage_class: "s3",
-      storage_settings: { endpoint: "https://s3.example.pe", bucket: "b1" },
+      storage_class: "xhandler.storage.S3",
     };
     const screen = await render(
       <DomainMigrateModal domain={domain} onClose={vi.fn()} />,
     );
 
+    // A domain on S3 is offered a directory first
     await screen.getByRole("button", { name: "Migrar" }).click();
-
-    await expect.poll(() => migrate.mock.calls.length).toBe(1);
-    expect(migrate.mock.calls[0][0]).toEqual({
-      domain: "bodega",
-      body: { storage_class: "default", storage_settings: undefined },
-    });
+    await expect.element(screen.getByText("Ingresa ubicación")).toBeVisible();
+    expect(migrate).not.toHaveBeenCalled();
   });
 });

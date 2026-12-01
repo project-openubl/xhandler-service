@@ -24,7 +24,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
  * storage and key vault health, and queue depth. Public (rate limited at the gateway), and free of
  * domain data and pod names.
  */
-@Path("/api/v1/status")
+@Path("/")
 public class StatusResource {
 
 
@@ -57,8 +57,21 @@ public class StatusResource {
         this.version = version;
     }
 
+    /**
+     * pulpcore's status inside each domain ({@code /pulp/{domain}/api/v3/status/}): the same body,
+     * public as pulp's; an unknown domain is a 404 (pulp's DomainMiddleware).
+     */
+    @Operation(operationId = "getDomainStatus")
+    @GET
+    @Path("{domain}/api/v1/status")
+    @jakarta.transaction.Transactional
+    public StatusRepresentation domainStatus(@jakarta.ws.rs.PathParam("domain") String domain) {
+        return status();
+    }
+
     @Operation(operationId = "getStatus")
     @GET
+    @Path("api/v1/status")
     @Transactional
     public StatusRepresentation status() {
         List<StatusProvider.WorkerCount> workers = statusProvider.getOnlineWorkers();

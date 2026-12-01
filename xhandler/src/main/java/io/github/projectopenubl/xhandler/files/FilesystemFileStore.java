@@ -9,13 +9,58 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.UUID;
 
-/** Files in a local directory: development and tests only (production uses S3). */
+/**
+ * Files in a directory: the installation's in development and tests, or a domain's own (pulpcore's
+ * FileSystem backend: {@code location}, file and directory permission modes).
+ */
 public class FilesystemFileStore implements FileStore {
 
     private final Path root;
+    private final Integer fileMode;
+    private final Integer directoryMode;
 
     public FilesystemFileStore(Path root) {
+        this(root, null, null);
+    }
+
+    public FilesystemFileStore(Path root, Integer fileMode, Integer directoryMode) {
         this.root = root;
+        this.fileMode = fileMode;
+        this.directoryMode = directoryMode;
+    }
+
+    /** Proves the directory can hold files (pulpcore builds the backend to validate it). */
+    public void check() {
+        try {
+            Files.createDirectories(root);
+            Path probe = Files.createTempFile(root, ".check", null);
+            Files.delete(probe);
+        } catch (IOException | RuntimeException e) {
+            throw new S3FileStore.StorageException("the directory can't be written: " + e.getMessage());
+        }
+    }
+
+    private void mode(Path path, Integer mode) {
+        if (mode == null) {
+            return;
+        }
+        try {
+            java.util.Set<java.nio.file.attribute.PosixFilePermission> perms = java.util.EnumSet.noneOf(java.nio.file.attribute.PosixFilePermission.class);
+            java.nio.file.attribute.PosixFilePermission[] order = {
+                java.nio.file.attribute.PosixFilePermission.OTHERS_EXECUTE, java.nio.file.attribute.PosixFilePermission.OTHERS_WRITE,
+                java.nio.file.attribute.PosixFilePermission.OTHERS_READ, java.nio.file.attribute.PosixFilePermission.GROUP_EXECUTE,
+                java.nio.file.attribute.PosixFilePermission.GROUP_WRITE, java.nio.file.attribute.PosixFilePermission.GROUP_READ,
+                java.nio.file.attribute.PosixFilePermission.OWNER_EXECUTE, java.nio.file.attribute.PosixFilePermission.OWNER_WRITE,
+                java.nio.file.attribute.PosixFilePermission.OWNER_READ};
+            for (int bit = 0; bit < order.length; bit++) {
+                if ((mode & (1 << bit)) != 0) {
+                    perms.add(order[bit]);
+                }
+            }
+            Files.setPosixFilePermissions(path, perms);
+        } catch (IOException | UnsupportedOperationException e) {
+            // Best effort, as Django's FileSystemStorage on systems without POSIX modes
+        }
     }
 
     @Override
@@ -26,8 +71,10 @@ public class FilesystemFileStore implements FileStore {
         try {
             if (!Files.exists(target)) {
                 Files.createDirectories(target.getParent());
+                mode(target.getParent(), directoryMode);
                 Path temp = Files.createTempFile(target.getParent(), ".upload", null);
                 Files.write(temp, content);
+                mode(temp, fileMode);
                 try {
                     Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE);
                 } catch (FileAlreadyExistsException | AtomicMoveNotSupportedException e) {

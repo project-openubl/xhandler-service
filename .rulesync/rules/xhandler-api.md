@@ -28,7 +28,10 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 - Paths are pulpcore's: `/xhandler/{domain}/api/v1/…` (the generated client strips `/xhandler`; its
   base URL is `/api/xhandler`), called through the generated client; never a hand-built URL.
   Global resources (domains, users, groups, roles, permissions, `me`) also take a `domain`: pass
-  `DEFAULT_DOMAIN`, as pulp-ui-2 does.
+  `DEFAULT_DOMAIN`, as pulp-ui-2 does. A domain itself is addressed by pk (`domainPk(domain)`, from
+  its `xh_href`), as pulpcore's DomainViewSet; migrate is sent on the domain's own prefix. With
+  domains disabled the axios interceptor drops the domain segment (pulp's `find_api_root`): never
+  build paths around it.
 - JSON is **snake_case** in both directions. The spec documents the snake_case names, so the
   generated types match the wire; don't convert names by hand.
 - Domain data lives under `/{domain}/api/v1/…`, where `{domain}` is the domain's unique name
@@ -72,7 +75,7 @@ objects) or on one object, and each endpoint's access policy decides.
 - Gate a domain action with the permission its endpoint's access policy requires (the
   condition in `DefaultAccessPolicies`, or the operation's summary):
   `useDomainPermissions().can("xhandler.emit_document")` / `disabledProps(…)`, read from
-  `GET /domains/{name}/my_permissions`. A list spanning domains gates each row with that domain's
+  `GET /domains/{pk}/my_permissions`. A list spanning domains gates each row with that domain's
   `my_permissions`. Never infer access from a role's name.
 - Gate a platform action with `useGlobalPermissions()` (`GET /me`: the global permissions, and
   `is_platform_admin`, the superuser, who may do anything). Users, roles and role assignments are

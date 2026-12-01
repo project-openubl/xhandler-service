@@ -18,7 +18,7 @@ export const DOMAIN_LIST_STATE = defineListState({
   }),
   filters: definePersistentState({
     key: "filters",
-    // `name__icontains` and `pulp_label_select`, as pulpcore's DomainFilter.
+    // `name__icontains` and `xh_label_select`, as pulpcore's DomainFilter.
     schema: z.object({ nombre: z.string(), etiqueta: z.string() }),
     defaultValue: { nombre: "", etiqueta: "" },
   }),

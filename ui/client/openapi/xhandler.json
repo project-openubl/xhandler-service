@@ -222,7 +222,7 @@
       },
       "CreateDomain" : {
         "type" : "object",
-        "required" : [ "name" ],
+        "required" : [ "name", "storage_class", "storage_settings" ],
         "properties" : {
           "name" : {
             "type" : "string",
@@ -234,7 +234,7 @@
             "type" : "string",
             "maxLength" : 200
           },
-          "labels" : {
+          "xh_labels" : {
             "type" : "object",
             "additionalProperties" : {
               "type" : "string"
@@ -243,14 +243,17 @@
           },
           "storage_class" : {
             "type" : "string",
-            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore."
+            "description" : "`xhandler.storage.FileSystem`, `xhandler.storage.S3` o `xhandler.storage.Azure`.",
+            "pattern" : "\\S"
           },
           "storage_settings" : {
-            "$ref" : "#/components/schemas/StorageSettings"
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "Configuración según el backend (pulp's storage_settings)."
           },
           "redirect_to_object_storage" : {
             "type" : "boolean",
-            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión sí."
+            "description" : "Si las descargas redirigen al almacenamiento de objetos; por omisión sí."
           }
         }
       },
@@ -476,52 +479,50 @@
       "Domain" : {
         "type" : "object",
         "properties" : {
-          "id" : {
-            "$ref" : "#/components/schemas/UUID"
+          "xh_href" : {
+            "type" : "string",
+            "description" : "Ruta del dominio en la API (`/xhandler/default/api/v1/domains/<id>/`), como el pulp_href de pulpcore."
           },
           "prn" : {
             "type" : "string",
             "description" : "PRN del dominio (`prn:xhandler.domain:<uuid>`), como el de pulpcore."
           },
-          "href" : {
+          "xh_created" : {
+            "description" : "Cuándo se creó, como pulp_created.",
             "type" : "string",
-            "description" : "Ruta del dominio en la API (`/api/v1/domains/<nombre>/`), como el pulp_href de pulpcore."
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "xh_last_updated" : {
+            "description" : "Cuándo cambió por última vez, como pulp_last_updated.",
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
           },
           "name" : {
-            "type" : "string"
+            "type" : "string",
+            "description" : "Nombre único del dominio: va en las rutas de la API."
           },
           "description" : {
             "type" : "string"
           },
-          "labels" : {
+          "xh_labels" : {
             "type" : "object",
             "additionalProperties" : {
               "type" : "string"
             },
             "description" : "Etiquetas libres (clave → valor), como pulp_labels."
           },
-          "status" : {
-            "type" : "string",
-            "description" : "active; migrating mientras una tarea mueve sus archivos a otro almacenamiento (POST …/migrate); deleting mientras una tarea borra sus datos (DELETE /domains/{domain})."
-          },
           "storage_class" : {
             "type" : "string",
-            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore."
+            "description" : "Backend del almacenamiento: `xhandler.storage.FileSystem`, `xhandler.storage.S3` o `xhandler.storage.Azure`, como storage_class de pulpcore."
           },
           "storage_settings" : {
-            "description" : "El bucket propio, sin las claves; null con `default`.",
             "type" : "object",
-            "$ref" : "#/components/schemas/StorageSettingsView"
+            "additionalProperties" : { },
+            "description" : "Configuración del almacenamiento según el backend, como storage_settings de pulpcore: los campos secretos no se devuelven; `hidden_fields` dice cuáles están puestos."
           },
           "redirect_to_object_storage" : {
             "type" : "boolean",
-            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal, como redirect_to_object_storage de pulpcore."
-          },
-          "created_at" : {
-            "$ref" : "#/components/schemas/Instant"
-          },
-          "updated_at" : {
-            "$ref" : "#/components/schemas/Instant"
+            "description" : "Si las descargas redirigen al almacenamiento de objetos propio con un enlace temporal, como el de pulpcore."
           }
         }
       },
@@ -1002,15 +1003,15 @@
       },
       "MigrateDomainStorage" : {
         "type" : "object",
-        "required" : [ "storage_class" ],
+        "required" : [ "storage_class", "storage_settings" ],
         "properties" : {
           "storage_class" : {
             "type" : "string",
-            "description" : "`s3` (un bucket propio) o `default` (el almacenamiento de la instalación).",
             "pattern" : "\\S"
           },
           "storage_settings" : {
-            "$ref" : "#/components/schemas/StorageSettings"
+            "type" : "object",
+            "additionalProperties" : { }
           }
         }
       },
@@ -1085,30 +1086,27 @@
           "name" : {
             "type" : "string",
             "maxLength" : 50,
-            "pattern" : "^[-a-zA-Z0-9_]+$",
-            "description" : "Nuevo nombre; omitido, no cambia."
+            "pattern" : "^[-a-zA-Z0-9_]+$"
           },
           "description" : {
             "type" : "string",
             "maxLength" : 200
           },
-          "labels" : {
+          "xh_labels" : {
             "type" : "object",
             "additionalProperties" : {
               "type" : "string"
-            },
-            "description" : "Reemplaza todas las etiquetas; omitidas, no cambian."
+            }
           },
           "storage_class" : {
-            "type" : "string",
-            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore. Omitido, no cambia."
+            "type" : "string"
           },
           "storage_settings" : {
-            "$ref" : "#/components/schemas/StorageSettings"
+            "type" : "object",
+            "additionalProperties" : { }
           },
           "redirect_to_object_storage" : {
-            "type" : "boolean",
-            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión no cambia."
+            "type" : "boolean"
           }
         }
       },
@@ -1811,57 +1809,6 @@
           }
         }
       },
-      "StorageSettings" : {
-        "type" : "object",
-        "description" : "Un bucket S3 propio del dominio (con `s3`); sus claves no se devuelven.",
-        "properties" : {
-          "endpoint" : {
-            "type" : "string",
-            "description" : "URL del servicio S3 (https, dirección pública), p. ej. `https://s3.us-east-1.amazonaws.com`.",
-            "maxLength" : 500
-          },
-          "bucket" : {
-            "type" : "string",
-            "description" : "Bucket donde se guardan los archivos del dominio.",
-            "maxLength" : 255
-          },
-          "region" : {
-            "type" : "string",
-            "description" : "Región; por omisión `us-east-1`.",
-            "maxLength" : 100
-          },
-          "access_key" : {
-            "type" : "string",
-            "description" : "Clave de acceso; solo escritura.",
-            "writeOnly" : true,
-            "maxLength" : 500
-          },
-          "secret_key" : {
-            "type" : "string",
-            "description" : "Clave secreta; solo escritura.",
-            "writeOnly" : true,
-            "maxLength" : 500
-          }
-        }
-      },
-      "StorageSettingsView" : {
-        "type" : "object",
-        "properties" : {
-          "endpoint" : {
-            "type" : "string"
-          },
-          "bucket" : {
-            "type" : "string"
-          },
-          "region" : {
-            "type" : "string"
-          },
-          "has_credentials" : {
-            "type" : "boolean",
-            "description" : "Si hay claves de acceso guardadas (nunca se devuelven)."
-          }
-        }
-      },
       "SunatEndpoint" : {
         "type" : "object",
         "properties" : {
@@ -2068,37 +2015,34 @@
       },
       "UpdateDomain" : {
         "type" : "object",
-        "required" : [ "name" ],
+        "required" : [ "name", "storage_class", "storage_settings" ],
         "properties" : {
           "name" : {
             "type" : "string",
             "maxLength" : 50,
-            "pattern" : "^[-a-zA-Z0-9_]+$",
-            "description" : "Nombre del dominio en las rutas de la API: letras, números, guiones y guiones bajos; hasta 50 caracteres; no puede ser `api` ni `content`."
+            "pattern" : "^[-a-zA-Z0-9_]+$"
           },
           "description" : {
             "type" : "string",
             "maxLength" : 200
           },
-          "labels" : {
+          "xh_labels" : {
             "type" : "object",
             "additionalProperties" : {
               "type" : "string"
             },
-            "description" : "Etiquetas libres (clave → valor); omitidas, quedan vacías."
+            "description" : "Etiquetas libres; omitidas, quedan vacías."
           },
           "storage_class" : {
             "type" : "string",
-            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore. Omitido, no cambia."
+            "pattern" : "\\S"
           },
           "storage_settings" : {
-            "description" : "El bucket propio con `s3`; sus claves no se devuelven.",
             "type" : "object",
-            "$ref" : "#/components/schemas/StorageSettings"
+            "additionalProperties" : { }
           },
           "redirect_to_object_storage" : {
-            "type" : "boolean",
-            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión no cambia."
+            "type" : "boolean"
           }
         }
       },
@@ -7979,8 +7923,38 @@
             "type" : "string"
           }
         }, {
+          "name" : "name__iexact",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "description" : "Nombres separados por comas.",
           "name" : "name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__iregex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__istartswith",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__regex",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__startswith",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -7993,15 +7967,43 @@
             "format" : "int32"
           }
         }, {
-          "description" : "`name`, `created_at` o `updated_at`; con `-` delante, descendente.",
+          "description" : "`name`, `description`, `xh_created`, `xh_last_updated` o `pk`; con `-` delante, descendente.",
           "name" : "ordering",
           "in" : "query",
           "schema" : {
             "type" : "string"
           }
         }, {
+          "description" : "PRN separados por comas.",
+          "name" : "prn__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Filtros combinados con NOT, AND y OR, como el `q` de pulpcore.",
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Rutas (o PRN) separadas por comas.",
+          "name" : "xh_href__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "UUIDs separados por comas.",
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "description" : "Filtro de etiquetas de pulpcore: `clave`, `!clave`, `clave=valor`, `clave!=valor`, `clave~texto`, separados por comas.",
-          "name" : "pulp_label_select",
+          "name" : "xh_label_select",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -8079,28 +8081,8 @@
               }
             }
           },
-          "403" : {
-            "description" : "Sin permiso para crear dominios.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "Ya existe un dominio con ese nombre, o los dominios están desactivados.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "400" : {
-            "description" : "Nombre o etiquetas inválidos.",
+            "description" : "Datos inválidos.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8149,7 +8131,80 @@
         } ]
       }
     },
-    "/xhandler/{domain}/api/v1/domains/{name}" : {
+    "/xhandler/{domain}/api/v1/domains/migrate" : {
+      "post" : {
+        "operationId" : "migrateDomainStorage",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MigrateDomainStorage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Migración encargada a una tarea.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AsyncOperationResponse"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Almacenamiento inválido o inaccesible, o es el dominio predeterminado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Migrate",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/xhandler/{domain}/api/v1/domains/{pk}" : {
       "put" : {
         "operationId" : "updateDomain",
         "parameters" : [ {
@@ -8160,11 +8215,11 @@
             "type" : "string"
           }
         }, {
-          "name" : "name",
+          "name" : "pk",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/UUID"
           }
         } ],
         "requestBody" : {
@@ -8179,7 +8234,7 @@
         },
         "responses" : {
           "200" : {
-            "description" : "Nada que cambiar: el dominio, sin tarea (como el AsyncUpdateMixin de pulpcore).",
+            "description" : "Nada que cambiar: el dominio, sin tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8198,18 +8253,8 @@
               }
             }
           },
-          "409" : {
-            "description" : "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "400" : {
-            "description" : "Nombre o etiquetas inválidos.",
+            "description" : "Datos inválidos, o es el dominio predeterminado.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8258,11 +8303,11 @@
             "type" : "string"
           }
         }, {
-          "name" : "name",
+          "name" : "pk",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/UUID"
           }
         } ],
         "requestBody" : {
@@ -8277,7 +8322,7 @@
         },
         "responses" : {
           "200" : {
-            "description" : "Nada que cambiar: el dominio, sin tarea (como el AsyncUpdateMixin de pulpcore).",
+            "description" : "Nada que cambiar: el dominio, sin tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8296,18 +8341,8 @@
               }
             }
           },
-          "409" : {
-            "description" : "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
           "400" : {
-            "description" : "Nombre o etiquetas inválidos.",
+            "description" : "Datos inválidos, o es el dominio predeterminado.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8349,11 +8384,11 @@
       "get" : {
         "operationId" : "getDomain",
         "parameters" : [ {
-          "name" : "name",
+          "name" : "pk",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/UUID"
           }
         }, {
           "name" : "domain",
@@ -8415,16 +8450,16 @@
             "type" : "string"
           }
         }, {
-          "name" : "name",
+          "name" : "pk",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/UUID"
           }
         } ],
         "responses" : {
           "202" : {
-            "description" : "El dominio se está eliminando; lo borra una tarea.",
+            "description" : "La eliminación está encargada a una tarea.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8433,8 +8468,8 @@
               }
             }
           },
-          "409" : {
-            "description" : "El dominio aún tiene empresas, o es el dominio predeterminado.",
+          "400" : {
+            "description" : "Es el dominio predeterminado.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -8474,105 +8509,15 @@
         } ]
       }
     },
-    "/xhandler/{domain}/api/v1/domains/{name}/migrate" : {
-      "post" : {
-        "operationId" : "migrateDomainStorage",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        }, {
-          "name" : "name",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/MigrateDomainStorage"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "202" : {
-            "description" : "Migración encargada a una tarea.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/AsyncOperationResponse"
-                }
-              }
-            }
-          },
-          "409" : {
-            "description" : "Es el dominio predeterminado, o ya se está migrando.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Almacenamiento inválido o inaccesible.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "Migrate",
-        "tags" : [ "Domain Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
-    "/xhandler/{domain}/api/v1/domains/{name}/my_permissions" : {
+    "/xhandler/{domain}/api/v1/domains/{pk}/my_permissions" : {
       "get" : {
         "operationId" : "getMyDomainPermissions",
         "parameters" : [ {
-          "name" : "name",
+          "name" : "pk",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/UUID"
           }
         }, {
           "name" : "domain",
@@ -8625,15 +8570,15 @@
         } ]
       }
     },
-    "/xhandler/{domain}/api/v1/domains/{name}/set_label" : {
+    "/xhandler/{domain}/api/v1/domains/{pk}/set_label" : {
       "post" : {
         "operationId" : "setDomainLabel",
         "parameters" : [ {
-          "name" : "name",
+          "name" : "pk",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/UUID"
           }
         }, {
           "name" : "domain",
@@ -8699,15 +8644,15 @@
         } ]
       }
     },
-    "/xhandler/{domain}/api/v1/domains/{name}/unset_label" : {
+    "/xhandler/{domain}/api/v1/domains/{pk}/unset_label" : {
       "post" : {
         "operationId" : "unsetDomainLabel",
         "parameters" : [ {
-          "name" : "name",
+          "name" : "pk",
           "in" : "path",
           "required" : true,
           "schema" : {
-            "type" : "string"
+            "$ref" : "#/components/schemas/UUID"
           }
         }, {
           "name" : "domain",
@@ -11525,9 +11470,6 @@
               }
             }
           },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
           "4XX" : {
             "description" : "Error de la solicitud, como en pulpcore: 400 con los mensajes por campo (o en `non_field_errors`), y `{detail}` en los demás; en español.",
             "content" : {
@@ -11549,11 +11491,8 @@
             }
           }
         },
-        "summary" : "Status",
-        "tags" : [ "Domain Resource" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
+        "summary" : "Domain Status",
+        "tags" : [ "Status Resource" ]
       }
     },
     "/xhandler/{domain}/api/v1/tasks" : {

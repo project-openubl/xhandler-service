@@ -43,8 +43,6 @@ vi.mock(import("@app/queries/xhandler/notifications"), () => ({
   useNotificationSettingsMutation: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/domains"), () => ({
-  isDomainMigrating: (domain: { status?: string }) =>
-    domain.status === "migrating",
   useDomainDeleteMutation: vi.fn(),
   useDomainDetailQuery: vi.fn(),
 }));
@@ -107,12 +105,15 @@ const setUp = ({
   } as unknown as ReturnType<typeof useNotifications>);
   vi.mocked(useDomainDetailQuery).mockReturnValue({
     data: {
-      id: "t1",
+      xh_href: "/xhandler/default/api/v1/domains/t1/",
       name,
       description: "Bodega SAC",
-      status: "active",
-      labels: { env: "prod" },
-      storage_class: "default",
+      xh_labels: { env: "prod" },
+      storage_class: "xhandler.storage.FileSystem",
+      storage_settings: {
+        location: "/var/lib/xhandler/bodega",
+        hidden_fields: [],
+      },
     },
     isLoading: false,
     error: null,
@@ -138,7 +139,7 @@ describe("DomainSettings", () => {
       .toHaveTextContent("Bodega SAC");
     await expect.element(screen.getByText("env=prod")).toBeVisible();
     await expect
-      .element(screen.getByText("El de la instalación"))
+      .element(screen.getByText("/var/lib/xhandler/bodega"))
       .toBeVisible();
     await expect
       .element(screen.getByRole("textbox", { name: "Correo", exact: true }))

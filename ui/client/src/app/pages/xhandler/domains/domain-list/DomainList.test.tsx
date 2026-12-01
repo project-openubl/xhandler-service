@@ -9,6 +9,7 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import {
   useDomainDeleteMutation,
   useDomainsListQuery,
+  useDomainsTasksQuery,
   useMyDomainsPermissionsQueries,
 } from "@app/queries/xhandler/domains";
 
@@ -46,12 +47,12 @@ vi.mock(import("@app/hooks/useNotifications"), () => ({
   useNotifications: vi.fn(),
 }));
 vi.mock(import("@app/queries/xhandler/domains"), () => ({
-  isDomainDeleting: (domain: { status?: string }) =>
-    domain.status === "deleting",
-  isDomainInFlight: (domain: { status?: string }) =>
-    domain.status === "deleting" || domain.status === "migrating",
+  domainPk: (domain: { xh_href?: string }) =>
+    (domain.xh_href ?? "").replace(/\/+$/, "").split("/").pop() ?? "",
+  domainPrn: (domain: { prn?: string }) => domain.prn ?? "",
   useDomainDeleteMutation: vi.fn(),
   useDomainsListQuery: vi.fn(),
+  useDomainsTasksQuery: vi.fn(),
   useMyDomainsPermissionsQueries: vi.fn(),
 }));
 // The modals have tests of their own
@@ -67,10 +68,11 @@ vi.mock(import("./components/EditDomainLabelsModal"), () => ({
 
 interface ITestDomain {
   name: string;
-  status: string;
-  labels?: Record<string, string>;
+  /** The name of a task in flight on it (pulp's resource task status). */
+  task?: string;
+  xh_labels?: Record<string, string>;
   storage_class?: string;
-  storage_settings?: { endpoint?: string; bucket?: string; region?: string };
+  storage_settings?: Record<string, unknown>;
   permissions?: string[];
 }
 
@@ -99,12 +101,25 @@ const setUp = (
       ]),
     ),
   );
+  vi.mocked(useDomainsTasksQuery).mockReturnValue(
+    Object.fromEntries(
+      domains
+        .filter((domain) => domain.task)
+        .map((domain) => [
+          `prn:xhandler.domain:${domain.name}`,
+          [{ name: domain.task, state: "running" }],
+        ]),
+    ),
+  );
   vi.mocked(useDomainsListQuery).mockReturnValue({
     data: {
-      results: domains.map(({ permissions: _permissions, ...domain }) => ({
-        ...domain,
-        id: domain.name,
-      })),
+      results: domains.map(
+        ({ permissions: _permissions, task: _task, ...domain }) => ({
+          ...domain,
+          xh_href: `/xhandler/default/api/v1/domains/${domain.name}/`,
+          prn: `prn:xhandler.domain:${domain.name}`,
+        }),
+      ),
       count: 3,
       next: null,
       previous: null,
@@ -126,11 +141,11 @@ const openActions = async (
 };
 
 describe("DomainList", () => {
-  it("shows an operation in flight in a status column, as pulp-ui-2's task status", async () => {
+  it("shows a task in flight in a status column, as pulp-ui-2's task status", async () => {
     setUp([
-      { name: "bodega", status: "active" },
-      { name: "antiguo", status: "deleting" },
-      { name: "mudanza", status: "migrating" },
+      { name: "bodega" },
+      { name: "antiguo", task: "domains.delete" },
+      { name: "mudanza", task: "domains.migrate" },
     ]);
     const screen = await render(<DomainList />);
 
@@ -141,17 +156,15 @@ describe("DomainList", () => {
     await expect
       .element(screen.getByText("Migrando almacenamiento…"))
       .toBeVisible();
-    // A deleting domain's pages are gone: no link
+    // A domain with a task in flight can't be acted on meanwhile
+    await openActions(screen, "antiguo");
     await expect
-      .element(screen.getByRole("link", { name: "bodega" }))
-      .toBeVisible();
-    expect(
-      screen.getByRole("link", { name: "antiguo" }).elements(),
-    ).toHaveLength(0);
+      .element(screen.getByRole("menuitem", { name: "Eliminar" }))
+      .toBeDisabled();
   });
 
   it("has no status column while nothing is in flight", async () => {
-    setUp([{ name: "bodega", status: "active" }]);
+    setUp([{ name: "bodega" }]);
     const screen = await render(<DomainList />);
 
     await expect
@@ -166,28 +179,31 @@ describe("DomainList", () => {
     setUp([
       {
         name: "bodega",
-        status: "active",
-        labels: { env: "prod" },
-        storage_class: "s3",
+        xh_labels: { env: "prod" },
+        storage_class: "xhandler.storage.S3",
         storage_settings: {
-          endpoint: "https://s3.example.pe",
-          bucket: "bodega-files",
-          region: "us-east-1",
+          bucket_name: "bodega-files",
+          endpoint_url: "https://s3.example.pe",
+          hidden_fields: [
+            { name: "access_key", is_set: true },
+            { name: "secret_key", is_set: false },
+          ],
         },
       },
     ]);
     const screen = await render(<DomainList />);
 
     await expect.element(screen.getByText("env=prod")).toBeVisible();
-    await screen.getByRole("button", { name: "S3: bodega-files" }).click();
+    await screen.getByRole("button", { name: "Amazon S3" }).click();
     await expect
       .element(screen.getByText("https://s3.example.pe"))
       .toBeVisible();
-    await expect.element(screen.getByText("Sin credenciales")).toBeVisible();
+    await expect.element(screen.getByText("Guardado")).toBeVisible();
+    await expect.element(screen.getByText("Sin valor")).toBeVisible();
   });
 
   it("says domains are disabled instead of listing them", async () => {
-    setUp([{ name: "bodega", status: "active" }], { enabled: false });
+    setUp([{ name: "bodega" }], { enabled: false });
     const screen = await render(<DomainList />);
 
     await expect
@@ -200,31 +216,30 @@ describe("DomainList", () => {
     expect(useDomainsListQuery).not.toHaveBeenCalled();
   });
 
-  it("doesn't let the default domain be edited, migrated or deleted", async () => {
-    setUp([{ name: "default", status: "active" }]);
+  it("doesn't let the default domain be edited, migrated or deleted (its labels, yes)", async () => {
+    setUp([{ name: "default" }]);
     const screen = await render(<DomainList />);
 
     await openActions(screen, "default");
-    for (const name of [
-      "Editar",
-      "Editar etiquetas",
-      "Migrar almacenamiento",
-      "Eliminar",
-    ]) {
+    for (const name of ["Editar", "Migrar almacenamiento", "Eliminar"]) {
       await expect
         .element(screen.getByRole("menuitem", { name, exact: true }))
         .toHaveAttribute("aria-disabled", "true");
     }
+    await expect
+      .element(
+        screen.getByRole("menuitem", { name: "Editar etiquetas", exact: true }),
+      )
+      .not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("gates each row's actions by that row's own permissions", async () => {
     setUp([
       {
         name: "ajeno",
-        status: "active",
         permissions: ["xhandler.view_domain"],
       },
-      { name: "propio", status: "active" },
+      { name: "propio" },
     ]);
     const screen = await render(<DomainList />);
 

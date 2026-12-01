@@ -388,57 +388,6 @@
           }
         }
       },
-      "StorageSettings" : {
-        "type" : "object",
-        "description" : "Un bucket S3 propio del dominio (con `s3`); sus claves no se devuelven.",
-        "properties" : {
-          "endpoint" : {
-            "type" : "string",
-            "description" : "URL del servicio S3 (https, dirección pública), p. ej. `https://s3.us-east-1.amazonaws.com`.",
-            "maxLength" : 500
-          },
-          "bucket" : {
-            "type" : "string",
-            "description" : "Bucket donde se guardan los archivos del dominio.",
-            "maxLength" : 255
-          },
-          "region" : {
-            "type" : "string",
-            "description" : "Región; por omisión `us-east-1`.",
-            "maxLength" : 100
-          },
-          "access_key" : {
-            "type" : "string",
-            "description" : "Clave de acceso; solo escritura.",
-            "writeOnly" : true,
-            "maxLength" : 500
-          },
-          "secret_key" : {
-            "type" : "string",
-            "description" : "Clave secreta; solo escritura.",
-            "writeOnly" : true,
-            "maxLength" : 500
-          }
-        }
-      },
-      "StorageSettingsView" : {
-        "type" : "object",
-        "properties" : {
-          "endpoint" : {
-            "type" : "string"
-          },
-          "bucket" : {
-            "type" : "string"
-          },
-          "region" : {
-            "type" : "string"
-          },
-          "has_credentials" : {
-            "type" : "boolean",
-            "description" : "Si hay claves de acceso guardadas (nunca se devuelven)."
-          }
-        }
-      },
       "TaskState" : {
         "type" : "object",
         "properties" : {

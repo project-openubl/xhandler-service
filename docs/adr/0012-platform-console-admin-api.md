@@ -26,7 +26,7 @@ document and the SDKs are unchanged.
       platform admins.
 - [ ] Its pages carry what they act on in the address (`/plataforma/dominios/<name>`), like
       domain pages (ADR 0002).
-- [ ] It reads domains as the platform sees them (name, status, holds, number of companies);
+- [ ] It reads domains as the platform sees them (name, holds, number of companies; domains have no status, as Pulp's);
       it never shows a domain's documents. Listing a domain's companies is audited, and the
       screen says so.
 - [ ] Destructive or wide actions (holding a domain, a company or a SUNAT endpoint, key rotation,

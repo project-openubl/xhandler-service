@@ -9,8 +9,9 @@ import java.util.UUID;
 
 /**
  * Deletes one domain for good (pulpcore's domain delete task): enqueued by {@code DELETE
- * /domains/{domain}} as a platform job, since a job of the domain would be among the rows it
- * deletes, with the domain as its exclusive resource.
+ * /domains/{pk}} as a task in the request's domain (the default domain when asked from the domain
+ * itself, since a task of the domain would be among the rows it
+ * deletes), with the domain as its exclusive resource. Fails with XH0029 while it has companies.
  */
 @ApplicationScoped
 public class DomainDeletionJob implements JobHandler {

@@ -63,8 +63,8 @@ class DataProtectionTest {
     /** A fresh domain with alice as owner. */
     UUID newDomain(String name) {
         Api.canCreateDomains("alice");
-        UUID domain = UUID.fromString(as("alice").body(Map.of("name", name)).post("/xhandler/default/api/v1/domains").then().statusCode(201)
-                .extract().path("id"));
+        UUID domain = Api.idOfHref(as("alice").body(DomainTest.domain(name, Map.of())).post("/xhandler/default/api/v1/domains").then().statusCode(201)
+                .extract().path("xh_href"));
         Api.named(domain, name);
         Api.assignRoles("alice", domain, Api.INSIDE_OWNER);
         return domain;
@@ -106,7 +106,7 @@ class DataProtectionTest {
     }
 
     @Test
-    void an_empty_domain_is_deleted_at_once_as_in_pulpcore() {
+    void an_empty_domain_is_deleted_by_a_task_as_in_pulpcore() {
         String name = randomDomainName();
         UUID domain = newDomain(name);
         String base = "/xhandler/" + nameOf(domain) + "/api/v1";
@@ -116,60 +116,31 @@ class DataProtectionTest {
         Api.grant("alice", domain, "xhandler.domain_admin", "dave");
         as("dave").delete(Api.self(base)).then().statusCode(403);
 
-        // Refused while it has companies (pulpcore's protected repositories); deleting them first lets it go
-        String ruc = Api.randomRuc();
-        UUID company = Api.createCompany("alice", domain, ruc);
-        as("alice").delete(Api.self(base)).then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio aún tiene empresas: elimínelas primero."));
-        as("alice").delete(base + "/companies/" + company).then().statusCode(202);
+        // Always a task, as pulp's AsyncRemoveMixin: while companies remain it fails (pulp's PROTECT foreign keys)
+        UUID company = Api.createCompany("alice", domain, Api.randomRuc());
+        String refused = as("alice").delete(Api.self(base)).then().statusCode(202).extract().path("task");
+        assertEquals("failed", Api.awaitTask("alice", refused));
+        as("alice").get(refused).then().body("error.error_code", equalTo("XH0029"))
+                .body("error.description", org.hamcrest.Matchers.containsString("aún tiene empresas"));
+        as("alice").get(Api.self(base)).then().statusCode(200);
+        String companyTask = as("alice").delete(base + "/companies/" + company).then().statusCode(202).extract().path("task");
+        assertEquals("completed", Api.awaitTask("alice", companyTask));
 
-        // Asynchronous, as pulpcore: 202 while a job deletes it, and its pages are gone at once
-        as("alice").delete(Api.self(base)).then().statusCode(202).body("task", org.hamcrest.Matchers.notNullValue());
-        as("alice").delete(Api.self(base)).then().statusCode(404);
-        await().atMost(Duration.ofSeconds(30)).until(() -> as("alice").get(Api.self(base)).then().extract().statusCode() == 404);
+        // Without companies the task deletes it for good, as pulpcore: no row of it is left, the domain's own included
+        String task = as("alice").delete(Api.self(base)).then().statusCode(202).body("task", org.hamcrest.Matchers.notNullValue()).extract().path("task");
+        assertEquals("completed", Api.awaitTask("alice", task));
+        as("alice").get(Api.self(base)).then().statusCode(404);
         as("alice").queryParam("name", name).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("results.name", not(hasItem(name)));
-        // For good, as pulpcore: no row of it is left, the domain's own included
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain));
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.company WHERE domain_id = :p", domain));
         assertTrue(files.list(io.github.projectopenubl.xhandler.files.FileStore.keyOf(domain, "")).isEmpty(), "every file of the domain is gone");
         // Its name is released
-        as("alice").body(Map.of("name", name)).post("/xhandler/default/api/v1/domains").then().statusCode(201);
+        as("alice").body(DomainTest.domain(name, Map.of())).post("/xhandler/default/api/v1/domains").then().statusCode(201);
     }
 
     @Test
-    void a_deleting_domain_is_listed_as_such_and_its_pages_are_gone() {
-        String name = randomDomainName();
-        UUID domain = newDomain(name);
-        // Marked deleting without a job, so nothing removes it under the test
-        sql("UPDATE xhandler.domain SET status = 'deleting' WHERE id = :t", Map.of("t", domain));
-
-        as("alice").queryParam("name", name).get("/xhandler/default/api/v1/domains").then().statusCode(200)
-                .body("results[0].status", equalTo("deleting"));
-        as("alice").get("/xhandler/default/api/v1/domains/" + name).then().statusCode(404);
-        as("alice").body(Map.of("ruc", Api.randomRuc(), "razon_social", "X")).post("/xhandler/" + name + "/api/v1/companies")
-                .then().statusCode(404);
-    }
-
-    @Test
-    void a_domain_with_companies_is_not_deleted() {
-        UUID domain = newDomain(randomDomainName());
-        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
-        UUID company = companies.verified(domain, "fake");
-        docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
-        // A deactivated company still holds the domain
-        as("alice").post(base + "/companies/" + company + "/deactivate").then().statusCode(200);
-        as("alice").delete(Api.self(base)).then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio aún tiene empresas: elimínelas primero."));
-        // Once its company (with its documents) is deleted, the domain can go too
-        as("alice").delete(base + "/companies/" + company).then().statusCode(202);
-        as("alice").delete(Api.self(base)).then().statusCode(202).body("task", org.hamcrest.Matchers.notNullValue());
-        await().atMost(Duration.ofSeconds(30)).until(() -> count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain) == 0);
-
-    }
-
-    @Test
-    void deletions_whose_job_is_gone_are_enqueued_again() {
-        // A deleting domain and a deleted company with no job (it failed, or the pod died)
-        UUID domain = newDomain(randomDomainName());
-        sql("UPDATE xhandler.domain SET status = 'deleting' WHERE id = :t", Map.of("t", domain));
+    void company_deletions_whose_task_is_gone_are_enqueued_again() {
+        // A deleted company with no task (it failed, or the pod died); domains have no recovery, as pulpcore
         UUID kept = newDomain(randomDomainName());
         UUID company = companies.verified(kept, "fake");
         sql("UPDATE xhandler.company SET deleted_at = now(), active = false WHERE id = :c AND domain_id = :t", Map.of("t", kept, "c", company));
@@ -177,8 +148,7 @@ class DataProtectionTest {
         recovery.run(new io.github.projectopenubl.xhandler.jobs.JobContext(UUID.randomUUID(), null, "operations.recover", 1,
                 new tools.jackson.databind.json.JsonMapper().createObjectNode(), null, () -> false));
 
-        await().atMost(Duration.ofSeconds(30)).until(() -> count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain) == 0
-                && count(kept, "SELECT count(*) FROM xhandler.company WHERE id = :p", company) == 0);
+        await().atMost(Duration.ofSeconds(30)).until(() -> count(kept, "SELECT count(*) FROM xhandler.company WHERE id = :p", company) == 0);
         assertEquals(1, count(kept, "SELECT count(*) FROM xhandler.domain WHERE id = :p", kept));
     }
 

@@ -13,6 +13,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import io.github.projectopenubl.xhandler.models.PlatformSecretProvider;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.jboss.logging.Logger;
 
@@ -100,11 +101,9 @@ public class KeyRotationManager {
         for (CredentialModel credential : credentials) {
             credential.seal(box.rewrap(credential.sealed()));
         }
-        // The keys of the domain's own storage bucket(s), current and migration target
-        List<DomainStorageProvider.Slot> slots = domainStorageProvider.getSlotsToRewrapForUpdate(current);
-        for (DomainStorageProvider.Slot slot : slots) {
-            domainStorageProvider.setSlotSecret(slot.slot(), box.rewrap(slot.secret().orElseThrow()));
-        }
+        // The secret settings of the domain's own storage (S3 or Azure keys)
+        Optional<DomainStorageProvider.Stored> storage = domainStorageProvider.getToRewrapForUpdate(current);
+        storage.ifPresent(s -> domainStorageProvider.setSecret(box.rewrap(s.secret().orElseThrow())));
         int keys = 0;
         // Every key, not only active ones: replaced keys stay readable for retention
         for (SigningKeyModel key : signingKeyProvider.getSigningKeysForUpdate()) {
@@ -114,6 +113,6 @@ public class KeyRotationManager {
                 keys++;
             }
         }
-        return new int[] {credentials.size() + slots.size(), keys};
+        return new int[] {credentials.size() + (storage.isPresent() ? 1 : 0), keys};
     }
 }

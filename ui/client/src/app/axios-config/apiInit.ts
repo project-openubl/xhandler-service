@@ -126,7 +126,28 @@ export const addAuthInterceptors = (
   );
 };
 
+/** Whether xhandler runs with domains (`/status` `domain_enabled`); unknown until the status answers. */
+let domainsEnabled = true;
+
+/** Called with `/status`'s `domain_enabled`: with domains disabled, as pulp's, paths carry no domain. */
+export const setDomainsEnabled = (enabled: boolean) => {
+  domainsEnabled = enabled;
+};
+
+/**
+ * pulpcore's find_api_root: with domains disabled the API has no domain segment, so the
+ * generated client's `/{domain}/api/v1/…` becomes `/api/v1/…`.
+ */
+export const withoutDomainSegment = (url: string): string =>
+  url.replace(/^\/[^/]+\/api\/v1\//, "/api/v1/");
+
 export const initInterceptors = () => {
+  xhandlerAxios.interceptors.request.use((config) => {
+    if (!domainsEnabled && config.url && !config.url.startsWith("/api/")) {
+      config.url = withoutDomainSegment(config.url);
+    }
+    return config;
+  });
   addAuthInterceptors(xhandlerAxios, { onRenewalFailure: "login" });
   addAuthInterceptors(searchpeAxios, { onRenewalFailure: "reject" });
   xhandlerClient.setConfig({

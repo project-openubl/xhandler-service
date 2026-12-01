@@ -22,11 +22,11 @@ vice versa, and `npm run spec:links:fix -w e2e` regenerates the blocks and title
 
 Cover the **main** cases, not every permutation.
 
-| File                                 | Prefix | Covers                                                  |
-| ------------------------------------ | ------ | ------------------------------------------------------- |
-| [users.md](users.md)                 | `USR`  | Users list, activation, detail, Roles tab, Administración |
-| [groups.md](groups.md)               | `GRP`  | Groups list, create/rename/delete, Users and Roles tabs |
-| [roles.md](roles.md)                 | `ROL`  | Roles list, locked roles, create/edit/delete            |
+| File                   | Prefix | Covers                                                    |
+| ---------------------- | ------ | --------------------------------------------------------- |
+| [users.md](users.md)   | `USR`  | Users list, activation, detail, Roles tab, Administración |
+| [groups.md](groups.md) | `GRP`  | Groups list, create/rename/delete, Users and Roles tabs   |
+| [roles.md](roles.md)   | `ROL`  | Roles list, locked roles, create/edit/delete              |
 
 ## Writing a scenario
 

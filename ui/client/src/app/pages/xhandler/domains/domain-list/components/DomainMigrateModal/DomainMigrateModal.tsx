@@ -25,19 +25,14 @@ import { useSubmitError } from "@app/hooks/useSubmitError";
 import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import { useDomainMigrateMutation } from "@app/queries/xhandler/domains";
 import { getMutationErrorMessage } from "@app/utils/apiError";
+import { type IMigrateValues, migrateSchema } from "@app/utils/domainSchema";
 import {
-  type IMigrateValues,
   isStorageClass,
-  migrateSchema,
-  type StorageClass,
-} from "@app/utils/domainSchema";
+  missingSettings,
+  STORAGE_BACKENDS,
+} from "@app/utils/storageBackends";
 
 import { toMigrateBody } from "./migrateBody";
-
-const TARGET_LABELS: Record<StorageClass, string> = {
-  s3: "Un bucket S3 propio",
-  default: "El almacenamiento de la instalación",
-};
 
 interface IDomainMigrateModalProps {
   domain: Domain;
@@ -60,14 +55,11 @@ export const DomainMigrateModal: React.FC<IDomainMigrateModalProps> = ({
   const form = useForm<IMigrateValues>({
     resolver: yupResolver(migrateSchema),
     defaultValues: {
-      storage_class: domain.storage_class === "s3" ? "default" : "s3",
-      storage_settings: {
-        endpoint: "",
-        bucket: "",
-        region: "",
-        access_key: "",
-        secret_key: "",
-      },
+      storage_class:
+        domain.storage_class === "xhandler.storage.S3"
+          ? "xhandler.storage.FileSystem"
+          : "xhandler.storage.S3",
+      storage_settings: {},
     },
     mode: "onTouched",
   });
@@ -94,6 +86,19 @@ export const DomainMigrateModal: React.FC<IDomainMigrateModalProps> = ({
 
   const onSubmit = form.handleSubmit((values) => {
     clearSubmitError();
+    const missing = missingSettings({
+      storageClass: values.storage_class,
+      values: values.storage_settings,
+      set: new Set(),
+    });
+    if (missing.length > 0) {
+      missing.forEach((field) =>
+        form.setError(`storage_settings.${field.key}` as never, {
+          message: `Ingresa ${field.label.toLowerCase()}`,
+        }),
+      );
+      return;
+    }
     migrate.mutate(
       { domain: domain.name ?? "", body: toMigrateBody(values) },
       { onSuccess: onClose },
@@ -123,8 +128,7 @@ export const DomainMigrateModal: React.FC<IDomainMigrateModalProps> = ({
           <Content component={ContentVariants.p}>
             Una tarea copia todos los archivos del dominio al nuevo
             almacenamiento y luego lo usa; los archivos del anterior no se
-            borran. Mientras tanto el dominio sigue funcionando, pero no se
-            puede editar ni eliminar.
+            borran. Mientras tanto las demás tareas del dominio esperan.
           </Content>
           <FormGroup
             label="Nuevo almacenamiento"
@@ -139,21 +143,19 @@ export const DomainMigrateModal: React.FC<IDomainMigrateModalProps> = ({
                 storage.field.onChange(value);
               }}
             >
-              {(Object.keys(TARGET_LABELS) as StorageClass[]).map((value) => (
+              {STORAGE_BACKENDS.map((backend) => (
                 <FormSelectOption
-                  key={value}
-                  value={value}
-                  label={TARGET_LABELS[value]}
+                  key={backend.value}
+                  value={backend.value}
+                  label={backend.label}
                 />
               ))}
             </FormSelect>
           </FormGroup>
-          {storage.field.value === "s3" ? (
-            <StorageSettingsFields
-              control={form.control}
-              keysHelper="Opcional: sin claves, el bucket debe permitir el acceso anónimo."
-            />
-          ) : null}
+          <StorageSettingsFields
+            control={form.control}
+            storageClass={storage.field.value}
+          />
         </Form>
       </ModalBody>
       <ModalFooter>

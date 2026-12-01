@@ -18,7 +18,7 @@ export const domainDeniedProps = (
 });
 
 /**
- * The user's permissions in the domain in the URL, from `GET /domains/{domain}/my_permissions`
+ * The user's permissions in the domain in the URL, from `GET /domains/{pk}/my_permissions`
  * (pulpcore's roles: global, on the domain's objects and on the Domain itself; ADR 0004): gate an
  * action with the permission its endpoint requires. `can` is `true` until they load (or when they
  * can't be read): the server still enforces every call.

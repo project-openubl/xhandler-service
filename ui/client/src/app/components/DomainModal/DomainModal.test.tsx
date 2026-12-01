@@ -42,16 +42,22 @@ const setUp = () => {
 };
 
 const s3Domain: Domain = {
-  id: "d1",
+  xh_href: "/xhandler/default/api/v1/domains/01a2-d1/",
+  prn: "prn:xhandler.domain:01a2-d1",
   name: "bodega",
   description: "Bodega SAC",
-  labels: { env: "prod" },
-  storage_class: "s3",
+  xh_labels: { env: "prod" },
+  storage_class: "xhandler.storage.S3",
   storage_settings: {
-    endpoint: "https://s3.example.pe",
-    bucket: "bodega-files",
-    region: "us-east-1",
-    has_credentials: true,
+    bucket_name: "bodega-files",
+    region_name: "us-east-1",
+    endpoint_url: "https://s3.example.pe",
+    querystring_auth: true,
+    querystring_expire: 3600,
+    hidden_fields: [
+      { name: "access_key", is_set: true },
+      { name: "secret_key", is_set: true },
+    ],
   },
   redirect_to_object_storage: true,
 };
@@ -70,29 +76,47 @@ describe("DomainModal", () => {
     await screen.getByRole("button", { name: "Agregar etiqueta" }).click();
     await screen
       .getByRole("combobox", { name: "Almacenamiento" })
-      .selectOptions("Un bucket S3 propio");
-    await screen
-      .getByRole("textbox", { name: "URL del servicio S3" })
-      .fill("https://s3.example.pe");
+      .selectOptions("Amazon S3");
     await screen.getByRole("textbox", { name: "Bucket" }).fill("bodega-files");
-    await screen.getByRole("textbox", { name: "Clave de acceso" }).fill("AKID");
+    await screen.getByLabelText("Clave de acceso").fill("AKID");
     await screen.getByLabelText("Clave secreta").fill("SECRET");
+    await screen
+      .getByRole("textbox", { name: "URL del servicio" })
+      .fill("https://s3.example.pe");
     await screen.getByRole("button", { name: "Crear" }).click();
 
     await expect.poll(() => create.mock.calls.length).toBe(1);
     expect(create.mock.calls[0][0]).toEqual({
       name: "bodega",
       description: undefined,
-      labels: { env: "prod" },
-      storage_class: "s3",
+      xh_labels: { env: "prod" },
+      storage_class: "xhandler.storage.S3",
       storage_settings: {
-        endpoint: "https://s3.example.pe",
-        bucket: "bodega-files",
-        region: undefined,
+        bucket_name: "bodega-files",
         access_key: "AKID",
         secret_key: "SECRET",
+        endpoint_url: "https://s3.example.pe",
       },
       redirect_to_object_storage: true,
+    });
+  });
+
+  it("creates a domain on a directory (pulp's FileSystem)", async () => {
+    const { create } = setUp();
+    const screen = await render(<DomainModal isOpen onClose={vi.fn()} />);
+
+    await screen
+      .getByRole("textbox", { name: "Nombre", exact: true })
+      .fill("bodega");
+    await screen
+      .getByRole("textbox", { name: "Ubicación" })
+      .fill("/var/lib/xhandler/bodega");
+    await screen.getByRole("button", { name: "Crear" }).click();
+
+    await expect.poll(() => create.mock.calls.length).toBe(1);
+    expect(create.mock.calls[0][0]).toMatchObject({
+      storage_class: "xhandler.storage.FileSystem",
+      storage_settings: { location: "/var/lib/xhandler/bodega" },
     });
   });
 
@@ -111,7 +135,7 @@ describe("DomainModal", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("asks for the bucket of an S3 storage", async () => {
+  it("asks for the backend's required settings", async () => {
     const { create } = setUp();
     const screen = await render(<DomainModal isOpen onClose={vi.fn()} />);
 
@@ -120,13 +144,10 @@ describe("DomainModal", () => {
       .fill("bodega");
     await screen
       .getByRole("combobox", { name: "Almacenamiento" })
-      .selectOptions("Un bucket S3 propio");
-    await screen
-      .getByRole("textbox", { name: "URL del servicio S3" })
-      .fill("https://s3.example.pe");
+      .selectOptions("Amazon S3");
     await screen.getByRole("button", { name: "Crear" }).click();
 
-    await expect.element(screen.getByText("Ingresa el bucket")).toBeVisible();
+    await expect.element(screen.getByText("Ingresa bucket")).toBeVisible();
     expect(create).not.toHaveBeenCalled();
   });
 
@@ -138,14 +159,15 @@ describe("DomainModal", () => {
       .toBeVisible();
 
     captured.create?.onError?.(
-      new AxiosError("Conflict", "409", undefined, undefined, {
-        status: 409,
-        data: {
-          kind: "name_taken",
-          message: "Ya existe un dominio con ese nombre.",
-        },
+      new AxiosError("Bad Request", "400", undefined, undefined, {
+        status: 400,
+        data: { name: ["Ya existe un dominio con ese nombre."] },
       } as AxiosResponse),
-      { name: "bodega" },
+      {
+        name: "bodega",
+        storage_class: "xhandler.storage.FileSystem",
+        storage_settings: {},
+      },
     );
 
     await expect
@@ -153,15 +175,15 @@ describe("DomainModal", () => {
       .toBeVisible();
   });
 
-  it("edits only what changed, without sending the write-only keys", async () => {
+  it("edits only what changed, without sending the stored secrets", async () => {
     const { update } = setUp();
     const screen = await render(
       <DomainModal isOpen domain={s3Domain} onClose={vi.fn()} />,
     );
 
-    // The keys start empty: they are never returned
+    // Secrets start empty: they are never returned (hidden_fields says they are set)
     await expect
-      .element(screen.getByRole("textbox", { name: "Clave de acceso" }))
+      .element(screen.getByLabelText("Clave de acceso"))
       .toHaveValue("");
     await screen
       .getByRole("textbox", { name: "Descripción", exact: true })
@@ -170,12 +192,12 @@ describe("DomainModal", () => {
 
     await expect.poll(() => update.mock.calls.length).toBe(1);
     expect(update.mock.calls[0][0]).toEqual({
-      domain: "bodega",
+      domain: s3Domain,
       body: { description: "Bodega Norte SAC" },
     });
   });
 
-  it("sends the whole storage, keys included, when it changes", async () => {
+  it("sends only the changed settings, as pulpcore merges them", async () => {
     const { update } = setUp();
     const screen = await render(
       <DomainModal isOpen domain={s3Domain} onClose={vi.fn()} />,
@@ -186,17 +208,8 @@ describe("DomainModal", () => {
 
     await expect.poll(() => update.mock.calls.length).toBe(1);
     expect(update.mock.calls[0][0]).toEqual({
-      domain: "bodega",
-      body: {
-        storage_class: "s3",
-        storage_settings: {
-          endpoint: "https://s3.example.pe",
-          bucket: "bodega-nuevo",
-          region: "us-east-1",
-          access_key: undefined,
-          secret_key: undefined,
-        },
-      },
+      domain: s3Domain,
+      body: { storage_settings: { bucket_name: "bodega-nuevo" } },
     });
   });
 });

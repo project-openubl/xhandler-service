@@ -87,10 +87,10 @@ public final class DefaultAccessPolicies {
     }
 
     static {
-        // pulpcore's DomainViewSet (viewsets/domain.py); "status" and "myPermissions" are the domain's
-        // status and the caller's permissions in it
-        policy("domains", DomainResource.class, Model.DOMAIN, "name")
-                .allow(List.of("list", "get", "myPermissions", "status"))
+        // pulpcore's DomainViewSet (viewsets/domain.py); "myPermissions" is the caller's permissions in
+        // the domain; "migrate" acts on the request's domain
+        policy("domains", DomainResource.class, Model.DOMAIN, "pk")
+                .allow(List.of("list", "get", "myPermissions"))
                 .allow(List.of("create"), "has_model_perms:xhandler.add_domain")
                 .allow(List.of("update", "partialUpdate", "migrate", "setLabel", "unsetLabel"), "has_model_or_obj_perms:xhandler.change_domain")
                 .allow(List.of("delete"), "has_model_or_obj_perms:xhandler.delete_domain")

@@ -63,7 +63,7 @@ class ConsoleApiTest {
         UUID domain = newDomain();
         String renamed = Api.randomDomainName();
         String before = nameOf(domain);
-        String job = as("alice").body(Map.of("name", renamed, "description", "  Nombre nuevo  ")).put("/xhandler/default/api/v1/domains/" + before).then()
+        String job = as("alice").body(DomainTest.domain(renamed, Map.of("description", "  Nombre nuevo  "))).put(Api.domainHref(domain)).then()
                 .statusCode(202).extract().path("task");
         org.junit.jupiter.api.Assertions.assertEquals("completed", Api.awaitTask("alice", job));
         Api.named(domain, renamed);

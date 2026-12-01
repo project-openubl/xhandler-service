@@ -12,10 +12,7 @@ import { useDomainsEnabled } from "@app/hooks/useDomainsEnabled";
 import { useGlobalPermissions } from "@app/hooks/useGlobalPermissions";
 import { usePlatformRoles } from "@app/hooks/usePlatformRoles";
 import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
-import {
-  isDomainDeleting,
-  useDomainsListQuery,
-} from "@app/queries/xhandler/domains";
+import { useDomainsListQuery } from "@app/queries/xhandler/domains";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 
 import { type NavGroup, navGroupOf } from "./navGroup";
@@ -137,12 +134,11 @@ export const NavApp: React.FC<INavAppProps> = ({ onSelect }) => {
     params: { limit: DROPDOWN_PAGE_SIZE, offset: 0, ordering: "name" },
     options: { enabled: needsFallback },
   });
-  // A deleting domain's pages are gone: never a fallback
   const domain = !domainsEnabled
     ? DEFAULT_DOMAIN
     : selectedDomain ||
-      last?.results?.find((item) => !isDomainDeleting(item))?.name ||
-      firstByName?.results?.find((item) => !isDomainDeleting(item))?.name ||
+      last?.results?.[0]?.name ||
+      firstByName?.results?.[0]?.name ||
       "";
 
   const companyMatch = matchRoute({

@@ -28,7 +28,7 @@ import {
 import CubesIcon from "@patternfly/react-icons/dist/esm/icons/cubes-icon";
 import { ActionsColumn } from "@patternfly/react-table";
 
-import type { Domain } from "@app/client/xhandler";
+import type { Domain, Task } from "@app/client/xhandler";
 import { ClearFiltersButton } from "@app/components/ClearFiltersButton";
 import { ConfirmActionModal } from "@app/components/ConfirmActionModal";
 import { dataViewBodyStates } from "@app/components/dataViewStates";
@@ -47,10 +47,11 @@ import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
 import { useTaskReporter } from "@app/hooks/useTaskReporter";
 import {
-  isDomainDeleting,
-  isDomainInFlight,
+  domainPk,
+  domainPrn,
   useDomainDeleteMutation,
   useDomainsListQuery,
+  useDomainsTasksQuery,
   useMyDomainsPermissionsQueries,
 } from "@app/queries/xhandler/domains";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
@@ -59,6 +60,7 @@ import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { toPageParams } from "@app/utils/listState";
 import type { DomainPermission } from "@app/utils/permissions";
 import { columnSort } from "@app/utils/sortHelpers";
+import { storageClassLabel } from "@app/utils/storageBackends";
 
 import { DomainMigrateModal } from "./components/DomainMigrateModal";
 import { EditDomainLabelsModal } from "./components/EditDomainLabelsModal";
@@ -129,15 +131,19 @@ const DomainLabelsCell: React.FC<IDomainLabelsCellProps> = ({ labels }) => {
 };
 
 interface IDomainStatusCellProps {
-  domain: Domain;
+  tasks: Task[];
 }
 
-/** An operation in flight on the domain, as pulp-ui-2's ResourceTaskStatus. */
-const DomainStatusCell: React.FC<IDomainStatusCellProps> = ({ domain }) => {
-  if (!isDomainInFlight(domain)) return "-";
-  const text = isDomainDeleting(domain)
-    ? "Eliminando…"
-    : "Migrando almacenamiento…";
+const TASK_TEXT: Record<string, string> = {
+  "domains.delete": "Eliminando…",
+  "domains.migrate": "Migrando almacenamiento…",
+  "domains.update": "Guardando cambios…",
+};
+
+/** The tasks in flight on the domain, as pulp-ui-2's ResourceTaskStatus (by reserved resource). */
+const DomainStatusCell: React.FC<IDomainStatusCellProps> = ({ tasks }) => {
+  if (tasks.length === 0) return "-";
+  const text = TASK_TEXT[tasks[0].name ?? ""] ?? `${tasks[0].name ?? "Tarea"}…`;
   return (
     <Label
       color="orange"
@@ -203,7 +209,7 @@ const DomainTable: React.FC = () => {
       ...toPageParams(pagination),
       ordering: `${sort.direction === "desc" ? "-" : ""}${sort.sortBy}`,
       name__icontains: debouncedNombre || undefined,
-      pulp_label_select: debouncedEtiqueta || undefined,
+      xh_label_select: debouncedEtiqueta || undefined,
     },
   });
   const data = page?.results ?? [];
@@ -230,8 +236,10 @@ const DomainTable: React.FC = () => {
       }),
   });
 
-  // A status column only while an operation runs, so it isn't a column of dashes
-  const hasInFlight = data.some(isDomainInFlight);
+  // A status column only while a task runs on some row, so it isn't a column of dashes
+  const tasksByDomain = useDomainsTasksQuery({ domains: data });
+  const inFlight = (domain: Domain) => tasksByDomain[domainPrn(domain)] ?? [];
+  const hasInFlight = data.some((domain) => inFlight(domain).length > 0);
   const columns: DataViewTh[] = [
     { cell: "Dominio", props: { sort: sortProps("name"), width: 20 } },
     {
@@ -249,7 +257,7 @@ const DomainTable: React.FC = () => {
 
   const isSuperuser = !!me?.is_platform_admin;
   const rowPermissions = useMyDomainsPermissionsQueries({
-    domains: data.map((d) => d.name ?? "").filter(Boolean),
+    domains: data,
     enabled: !!me && !isSuperuser,
   });
 
@@ -257,12 +265,16 @@ const DomainTable: React.FC = () => {
   const gate = ({
     domain,
     permission,
+    allowDefault = false,
   }: {
     domain: Domain;
     permission: DomainPermission;
+    /** pulp's LabelsMixin doesn't block the default domain. */
+    allowDefault?: boolean;
   }) => {
-    if (isDomainInFlight(domain)) return { isDisabled: true };
-    if (domain.name === DEFAULT_DOMAIN) return DEFAULT_DOMAIN_REASON;
+    if (inFlight(domain).length > 0) return { isDisabled: true };
+    if (domain.name === DEFAULT_DOMAIN && !allowDefault)
+      return DEFAULT_DOMAIN_REASON;
     // The row's own permissions (my_permissions per domain): the list spans domains. The superuser
     // may do anything; until they load nothing is disabled, the server still enforces
     const permissions = rowPermissions[domain.name ?? ""];
@@ -272,21 +284,19 @@ const DomainTable: React.FC = () => {
   };
 
   const rows: DataViewTr[] = data.map((domain) => ({
-    id: domain.id ?? domain.name ?? "",
+    id: domainPk(domain),
     row: [
       {
-        cell:
-          domain.name && !isDomainDeleting(domain) ? (
-            <Link
-              to="/dominios/$domain/empresas"
-              params={{ domain: domain.name }}
-            >
-              {domain.name}
-            </Link>
-          ) : (
-            // A deleting domain's pages are gone: its name, without a link
-            domain.name || "-"
-          ),
+        cell: domain.name ? (
+          <Link
+            to="/dominios/$domain/empresas"
+            params={{ domain: domain.name }}
+          >
+            {domain.name}
+          </Link>
+        ) : (
+          "-"
+        ),
         props: { modifier: "truncate" as const, dataLabel: "Dominio" },
       },
       {
@@ -294,20 +304,17 @@ const DomainTable: React.FC = () => {
         props: { modifier: "truncate" as const, dataLabel: "Descripción" },
       },
       {
-        cell: <DomainLabelsCell labels={domain.labels} />,
+        cell: <DomainLabelsCell labels={domain.xh_labels} />,
         props: { dataLabel: "Etiquetas" },
       },
       {
-        cell:
-          domain.storage_class === "s3"
-            ? `S3: ${domain.storage_settings?.bucket ?? "-"}`
-            : "Predeterminado",
+        cell: storageClassLabel(domain.storage_class),
         props: { dataLabel: "Almacenamiento" },
       },
       ...(hasInFlight
         ? [
             {
-              cell: <DomainStatusCell domain={domain} />,
+              cell: <DomainStatusCell tasks={inFlight(domain)} />,
               props: { dataLabel: "Estado" },
             },
           ]
@@ -324,7 +331,11 @@ const DomainTable: React.FC = () => {
               {
                 title: "Editar etiquetas",
                 onClick: () => setLabelsTarget(domain),
-                ...gate({ domain, permission: "xhandler.change_domain" }),
+                ...gate({
+                  domain,
+                  permission: "xhandler.change_domain",
+                  allowDefault: true,
+                }),
               },
               {
                 title: "Migrar almacenamiento",
@@ -347,7 +358,7 @@ const DomainTable: React.FC = () => {
 
   // The storage cell expands into the domain's storage details (compound expansion)
   const expandedRows: ExpandableContent[] = data.map((domain) => ({
-    rowId: domain.id ?? domain.name ?? "",
+    rowId: domainPk(domain),
     columnId: STORAGE_COLUMN_INDEX,
     content: <DomainStorageDetails domain={domain} />,
   }));
@@ -472,7 +483,7 @@ const DomainTable: React.FC = () => {
         isOpen={deleteTarget !== null}
         title="¿Eliminar el dominio?"
         titleIconVariant="warning"
-        body="Solo se puede eliminar un dominio sin empresas. Se borran para siempre sus datos, accesos y archivos, y su nombre queda libre; si necesitas conservar sus comprobantes, descarga antes una exportación. No se puede deshacer."
+        body="Una tarea lo elimina: falla si el dominio aún tiene empresas. Se borran para siempre sus datos, accesos y archivos, y su nombre queda libre; si necesitas conservar sus comprobantes, descarga antes una exportación. No se puede deshacer."
         confirmText={deleteTarget?.name ?? ""}
         confirmLabel="Eliminar"
         confirmVariant="danger"

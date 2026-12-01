@@ -50,6 +50,14 @@ public class ApiException extends RuntimeException {
         return new ApiException(400, "invalid_" + field, message, null, field);
     }
 
+    /** A validation error raised with a plain message, as DRF's {@code ValidationError("…")}: a 400 whose body is {@code ["message"]}. */
+    public static ApiException list(String message) {
+        return new ApiException(400, "invalid", message, null, LIST);
+    }
+
+    /** The marker {@link #field()} carries for a list-bodied validation error. */
+    public static final String LIST = "__list__";
+
     /** A validation error about the request as a whole (400 {@code {non_field_errors: [message]}}). */
     public static ApiException nonField(String message) {
         return new ApiException(400, "invalid_request", message, null, null);

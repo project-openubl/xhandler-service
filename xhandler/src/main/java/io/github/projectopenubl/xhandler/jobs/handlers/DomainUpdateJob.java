@@ -18,7 +18,7 @@ import java.util.UUID;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Applies a domain update (PUT/PATCH /domains/{domain}), asynchronously as pulpcore's
+ * Applies a domain update (PUT/PATCH /domains/{pk}), asynchronously as pulpcore's
  * AsyncUpdateMixin: the request validated it and reserved {@code domain:<id>}; the job sets what
  * the request carried ({@code name}, {@code description}, {@code labels}, {@code storage} (sealed),
  * {@code redirect_to_object_storage}). A name taken in between
@@ -70,9 +70,9 @@ public class DomainUpdateJob implements JobHandler {
                     changes.put("description", true);
                 }
             }
-            if (args.has("labels")) {
+            if (args.has("xh_labels")) {
                 Map<String, String> labels = new LinkedHashMap<>();
-                args.get("labels").properties().forEach(e -> labels.put(e.getKey(), e.getValue().isNull() ? null : e.getValue().asString()));
+                args.get("xh_labels").properties().forEach(e -> labels.put(e.getKey(), e.getValue().isNull() ? null : e.getValue().asString()));
                 if (!labels.equals(domain.getLabels())) {
                     domain.setLabels(labels);
                     changes.put("labels", true);
@@ -87,8 +87,8 @@ public class DomainUpdateJob implements JobHandler {
             }
             if (args.has("storage")) {
                 // pulp's update: the settings change; files already stored stay where they are
-                DomainStorageManager.Spec spec = DomainStorageManager.Spec.fromArgs(args.get("storage"));
-                storage.applyCurrent(domainId, spec);
+                DomainStorageManager.Spec spec = storage.fromArgs(domainId, args.get("storage"));
+                storage.apply(domainId, spec);
                 changes.put("storage_class", spec.storageClass());
             }
             domainProvider.flush();

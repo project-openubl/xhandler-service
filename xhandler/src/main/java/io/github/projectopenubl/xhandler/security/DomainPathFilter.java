@@ -34,14 +34,21 @@ public class DomainPathFilter {
         if (!path.startsWith(api) || path.equals(api + "status") || path.startsWith(api + "public/")) {
             return;
         }
-        String rewritten = ApiPaths.domainApi(DomainsConfig.DEFAULT) + path.substring(api.length());
+        String rewritten = ApiPaths.root() + DomainsConfig.DEFAULT + "/api/v1/" + path.substring(api.length());
+        context.setProperty(REWRITTEN, Boolean.TRUE);
         context.setRequestUri(UriBuilder.fromUri(uri).replacePath(rewritten).build());
     }
+
+    private static final String REWRITTEN = "xhandler.domain-path.rewritten";
 
     @ServerRequestFilter
     public void knownDomain(ContainerRequestContext context) {
         String domain = context.getUriInfo().getPathParameters().getFirst("domain");
         if (domain != null) {
+            // With domains disabled, as pulp's: no path names a domain (only the rewritten ones carry it)
+            if (!domains.enabled() && context.getProperty(REWRITTEN) == null) {
+                throw io.github.projectopenubl.xhandler.resources.exceptions.ApiException.notFound();
+            }
             access.idOf(domain);
         }
     }
