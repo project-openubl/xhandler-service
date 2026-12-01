@@ -79,8 +79,7 @@ test(
 
     await page.getByPlaceholder("Filtrar por nombre").fill(name);
     await expect(roles.row(name)).toContainText("Propio");
-    await roles.openRowMenu(name);
-    await page.getByRole("menuitem", { name: "Editar" }).click();
+    await roles.rowAction(name, "Editar");
     const edit = page.getByRole("dialog", { name: "Editar rol" });
     await edit
       .getByRole("checkbox", { name: "xhandler.view_document" })
@@ -89,8 +88,7 @@ test(
     await expect(edit).toBeHidden();
     await expect(roles.row(name)).toContainText("2");
 
-    await roles.openRowMenu(name);
-    await page.getByRole("menuitem", { name: "Eliminar" }).click();
+    await roles.rowAction(name, "Eliminar");
     const confirm = page.getByRole("dialog", { name: "¿Eliminar el rol?" });
     await confirm.getByRole("button", { name: "Eliminar" }).click();
     await expect(confirm).toBeHidden();
