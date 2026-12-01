@@ -10,7 +10,7 @@ import java.util.List;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** The permission catalog (DESIGN.md §6), for building custom roles. */
-@Path("/api/v1/permissions")
+@Path("/{domain}/api/v1/permissions")
 public class PermissionResource {
 
     private final CurrentActor currentActor;

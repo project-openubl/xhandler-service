@@ -76,7 +76,7 @@ const SIGN_UP_REFUSALS = new Set([400, 403, 409, 422, 429]);
 export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
   const token = await accessToken(page);
   const headers = { Authorization: `Bearer ${token}` };
-  const api = "/api/xhandler/v1";
+  const api = "/api/xhandler";
   const get = async <T>(path: string): Promise<T> =>
     (await (
       await ok(
@@ -104,11 +104,11 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
   const myDomains = async () =>
     (
       await get<{ items: { name: string }[] }>(
-        "/domains?ordering=created_at&limit=1",
+        "/default/api/v1/domains?ordering=created_at&limit=1",
       )
     ).items;
   if ((await myDomains()).length === 0) {
-    const created = await page.request.post(`${api}/domains`, {
+    const created = await page.request.post(`${api}/default/api/v1/domains`, {
       headers,
       data: {
         name: randomDomainName(),
@@ -130,12 +130,12 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
   // Paged (PageCompanyView): the first page is enough to reuse one
   const { items: companies } = await get<{
     items: { id: string; ruc: string }[];
-  }>(`/domains/${domain}/companies`);
+  }>(`/${domain}/api/v1/companies`);
   const company =
     companies[0] ??
     (await (async () => {
       const ruc = randomRuc();
-      return post<{ id: string; ruc: string }>(`/domains/${domain}/companies`, {
+      return post<{ id: string; ruc: string }>(`/${domain}/api/v1/companies`, {
         ruc,
         razon_social: `E2E ${ruc} SAC`,
       });
@@ -143,7 +143,7 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
 
   // A factura to itself: a document for the lists, a buyer link, and a reception
   const issued = await post<{ id: string; access_url?: string }>(
-    `/domains/${domain}/companies/${company.id}/documents`,
+    `/${domain}/api/v1/companies/${company.id}/documents`,
     {
       serie: "F001",
       document: {
@@ -185,7 +185,7 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
   );
 
   // A webhook (deliveries to it may fail: the specs only read the list)
-  const webhooks = await get<unknown[]>(`/domains/${domain}/webhooks`);
+  const webhooks = await get<unknown[]>(`/${domain}/api/v1/webhooks`);
   if (webhooks.length === 0) {
     const created = await page.request.post(
       `${api}/domains/${domain}/webhooks`,

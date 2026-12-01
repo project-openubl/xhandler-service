@@ -18,11 +18,13 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 
 ## Shape
 
-- Base path `/api/v1`, called through the generated client (base URL `/api/xhandler`); never a
-  hand-built URL.
+- Paths are pulpcore's: `/xhandler/{domain}/api/v1/…` (the generated client strips `/xhandler`; its
+  base URL is `/api/xhandler`), called through the generated client; never a hand-built URL.
+  Global resources (domains, users, groups, roles, permissions, `me`) also take a `domain`: pass
+  `DEFAULT_DOMAIN`, as pulp-ui-2 does.
 - JSON is **snake_case** in both directions. The spec documents the snake_case names, so the
   generated types match the wire; don't convert names by hand.
-- Domain data lives under `/domains/{domain}/…`, where `{domain}` is the domain's unique name
+- Domain data lives under `/{domain}/api/v1/…`, where `{domain}` is the domain's unique name
   (never its id): the name comes from the URL through `useSelectedDomain()`
   ([queries](queries.md)). A `404` there can mean a foreign domain: show it as "no existe",
   never as "forbidden" ([ADR 0002](../../../docs/adr/0002-navigation-domain-company.md)).
@@ -67,7 +69,7 @@ roles are sets of `xhandler.*` permissions assigned to users and groups, on a do
 
 ## Admin API (platform console)
 
-- The admin API (`/api/admin/v1`, `client/openapi/xhandler-admin.json`) is called only through
+- The admin API (`/xhandler/api/admin/v1`, `client/openapi/xhandler-admin.json`) is called only through
   `@app/client/xhandler-admin`, from `queries/xhandler-admin/` and `pages/platform/`
   ([ADR 0012](../../../docs/adr/0012-platform-console-admin-api.md)). Its operations start with
   `admin`; it has no domain from the URL hook: the domain is an explicit argument.
@@ -78,7 +80,7 @@ roles are sets of `xhandler.*` permissions assigned to users and groups, on a do
 
 ## Public endpoints
 
-- Public pages call only `/api/v1/public/*` and `/api/v1/status`, through
+- Public pages call only `/xhandler/api/v1/public/*` and `/xhandler/api/v1/status`, through
   `xhandlerPublicClient` (no token) ([ADR 0003](../../../docs/adr/0003-public-and-authenticated-routes.md)).
 - A capability token is a credential: never log it or put it in a toast.
 

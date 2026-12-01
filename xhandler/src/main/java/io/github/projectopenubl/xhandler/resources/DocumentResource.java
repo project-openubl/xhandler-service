@@ -46,7 +46,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Issuing and tracking documents (DESIGN.md §11, §12). */
-@Path("/api/v1/domains/{domain}")
+@Path("/{domain}/api/v1")
 public class DocumentResource {
 
     private final ModelToRepresentation modelToRepresentation;

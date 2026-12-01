@@ -3,12 +3,13 @@
 Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN.md`
 §12; the conventions are in the root `AGENTS.md`.
 
-- **Base path** `/api/v1`; the UI calls it as `/api/xhandler/v1`.
+- **Paths** are pulpcore's: `/xhandler/{domain}/api/v1/…`; the UI calls them as
+  `/api/xhandler/{domain}/api/v1/…`. Global resources take `default` as the domain.
 - **JSON is snake_case** everywhere, including bodies the UI sends. The spec documents the
   snake_case names, so the generated types match the wire ([api-clients.md](api-clients.md)).
 - **Errors** are `{ kind, message, detail }` (the spec's `ApiError`), `message` in Spanish
   ([ADR 0006](../../adr/0006-api-error-display.md)).
-- **Domains.** Every domain route is `/domains/{domain}/…`, where `{domain}` is the domain's
+- **Domains.** Every domain route is `/{domain}/api/v1/…`, where `{domain}` is the domain's
   unique, case-sensitive name (`^[-a-zA-Z0-9_]+$`, up to 50 characters); a foreign and an
   unknown domain are both `404`. `GET /domains` pages the domains where the user holds a role, as
   pulpcore's (filters `name`, `name__icontains`, `pulp_label_select`, …; `ordering`); each domain,
@@ -28,7 +29,7 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
 - **Jobs** (`/domains/{d}/jobs`) are Pulp-like: `state` in `waiting | running | completed |
 failed | canceling | canceled`, filter by `state` and `name`; cancel is
   `POST /jobs/{id}/cancel` (`xhandler.cancel_job`), answering the job.
-- **Status** `GET /api/v1/status` is public: versions (service, engine, xhandler-rust),
+- **Status** `GET /xhandler/api/v1/status` is public: versions (service, engine, xhandler-rust),
   workers, queues, component health and `sunat` (per environment, `available` plus each SUNAT
   service's breaker state and pause).
 - **Creates take an `Idempotency-Key`** (documents, drafts, companies, series, webhooks…): a retry with the same key and body gets the stored `201`; a different body is
@@ -61,7 +62,7 @@ failed | canceling | canceled`, filter by `state` and `name`; cancel is
   and sets `active`; a deactivated series refuses emits.
 - **Documents** filter by buyer: `customer_numero` (exact) and `customer_nombre` (prefix,
   case-insensitive).
-- **Public endpoints** (`/api/v1/public/*`) need no token; the UI calls them without one.
+- **Public endpoints** (`/xhandler/api/v1/public/*`) need no token; the UI calls them without one.
 - **Buyer portal.** `GET /public/documents/{token}` lists the downloadable `files` (`pdf`, `xml`,
   `cdr`) and the issuer's `libro_reclamaciones_url` when set; `…/{token}/{kind}` downloads one
   (binary: `responseType: "blob"`), and the first download marks the document delivered.

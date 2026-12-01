@@ -34,7 +34,7 @@ class AdminTest {
 
     @Test
     void status_is_public_and_reports_workers_and_versions() {
-        given().get("/api/v1/status").then().statusCode(200)
+        given().get("/xhandler/api/v1/status").then().statusCode(200)
                 .body("database", equalTo(true))
                 .body("engine", equalTo(true))
                 .body("versions.engine", equalTo("0.0.0-stub"))
@@ -43,9 +43,9 @@ class AdminTest {
 
     @Test
     void only_platform_admins_reach_the_admin_api() {
-        as("alice").get("/api/admin/v1/endpoints").then().statusCode(403);
-        given().get("/api/admin/v1/endpoints").then().statusCode(401);
-        as("olga").get("/api/admin/v1/migrations").then().statusCode(200)
+        as("alice").get("/xhandler/api/admin/v1/endpoints").then().statusCode(403);
+        given().get("/xhandler/api/admin/v1/endpoints").then().statusCode(401);
+        as("olga").get("/xhandler/api/admin/v1/migrations").then().statusCode(200)
                 .body("version", hasItem("1"))
                 .body("find { it.version == '1' }.state", equalTo("Success"));
     }
@@ -57,17 +57,17 @@ class AdminTest {
         TestDocuments.Created doc = docs.pending(domain, company, "t-" + UUID.randomUUID() + ":invoice",
                 d -> d.setNextAttemptAt(java.time.Instant.now().plusSeconds(3600)));
 
-        as("olga").post("/api/admin/v1/documents/" + doc.id() + "/hold").then().statusCode(200)
+        as("olga").post("/xhandler/api/admin/v1/documents/" + doc.id() + "/hold").then().statusCode(200)
                 .body("hold_reason", equalTo("operator"));
         // Retrying a held document clears the hold and attempts now
-        as("olga").post("/api/admin/v1/documents/" + doc.id() + "/retry").then().statusCode(200)
+        as("olga").post("/xhandler/api/admin/v1/documents/" + doc.id() + "/retry").then().statusCode(200)
                 .body("hold_reason", org.hamcrest.Matchers.nullValue())
                 .body("next_attempt_at", notNullValue());
         await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(docs.get(domain, doc.id()).getStatus()));
 
         // A definitive document can't be retried
-        as("olga").post("/api/admin/v1/documents/" + doc.id() + "/retry").then().statusCode(409);
-        as("olga").post("/api/admin/v1/documents/" + UUID.randomUUID() + "/retry").then().statusCode(404);
+        as("olga").post("/xhandler/api/admin/v1/documents/" + doc.id() + "/retry").then().statusCode(409);
+        as("olga").post("/xhandler/api/admin/v1/documents/" + UUID.randomUUID() + "/retry").then().statusCode(404);
     }
 
     @Test
@@ -78,7 +78,7 @@ class AdminTest {
             d.setHoldReason("operator");
             d.setNextAttemptAt(java.time.Instant.now().plusSeconds(3600));
         });
-        as("olga").post("/api/admin/v1/documents/" + doc.id() + "/release").then().statusCode(200)
+        as("olga").post("/xhandler/api/admin/v1/documents/" + doc.id() + "/release").then().statusCode(200)
                 .body("hold_reason", org.hamcrest.Matchers.nullValue());
         await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(docs.get(domain, doc.id()).getStatus()));
     }
@@ -90,13 +90,13 @@ class AdminTest {
         String endpoint = "t-" + UUID.randomUUID() + ":invoice";
         docs.pending(domain, company, endpoint, d -> d.setNextAttemptAt(java.time.Instant.now().plusSeconds(3600)));
         // The reconciler registers endpoints it sees in the backlog
-        await().atMost(Duration.ofSeconds(10)).until(() -> as("olga").get("/api/admin/v1/endpoints").then().extract()
+        await().atMost(Duration.ofSeconds(10)).until(() -> as("olga").get("/xhandler/api/admin/v1/endpoints").then().extract()
                 .jsonPath().getList("id").contains(endpoint));
 
-        as("olga").body(Map.of("concurrency_cap", 3)).put("/api/admin/v1/endpoints/" + endpoint).then().statusCode(200)
+        as("olga").body(Map.of("concurrency_cap", 3)).put("/xhandler/api/admin/v1/endpoints/" + endpoint).then().statusCode(200)
                 .body("concurrency_cap", equalTo(3));
-        as("olga").post("/api/admin/v1/endpoints/" + endpoint + "/hold").then().statusCode(200).body("paused", equalTo(true));
-        as("olga").post("/api/admin/v1/endpoints/" + endpoint + "/release").then().statusCode(200).body("paused", equalTo(false));
-        as("olga").post("/api/admin/v1/repair/requeue-stuck").then().statusCode(200).body("count", greaterThanOrEqualTo(0));
+        as("olga").post("/xhandler/api/admin/v1/endpoints/" + endpoint + "/hold").then().statusCode(200).body("paused", equalTo(true));
+        as("olga").post("/xhandler/api/admin/v1/endpoints/" + endpoint + "/release").then().statusCode(200).body("paused", equalTo(false));
+        as("olga").post("/xhandler/api/admin/v1/repair/requeue-stuck").then().statusCode(200).body("count", greaterThanOrEqualTo(0));
     }
 }

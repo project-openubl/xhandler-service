@@ -70,7 +70,7 @@ class OpenApiTest {
         }
         assertEquals("bearer", spec.at("/components/securitySchemes/bearer/scheme").asString());
         spec.get("paths").propertyNames().iterator().forEachRemaining(
-                path -> assertFalse(path.startsWith("/api/admin/"), "the admin API stays out of the document: " + path));
+                path -> assertFalse(path.startsWith("/xhandler/api/admin/"), "the admin API stays out of the document: " + path));
     }
 
     @Test

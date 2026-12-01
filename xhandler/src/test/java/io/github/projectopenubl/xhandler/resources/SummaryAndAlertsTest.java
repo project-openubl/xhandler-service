@@ -66,7 +66,7 @@ class SummaryAndAlertsTest {
     void a_boleta_past_d_plus_5_goes_by_resumen_diario_and_follows_its_outcome() {
         UUID domain = domainOf("alice");
         UUID company = companies.verified(domain, "fake");
-        String base = "/api/v1/domains/" + nameOf(domain);
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
         String fecha = Deadlines.todayInLima().minusDays(6).toString();
         // SUNAT says the boleta can only go in a resumen diario (1079)
         EngineStub.on("/v1/send", body -> {
@@ -107,7 +107,7 @@ class SummaryAndAlertsTest {
         UUID company = companies.verified(domain, "fake");
         try (WebhookReceiver receiver = new WebhookReceiver()) {
             as("alice").body(Map.of("url", receiver.url(), "events", List.of("document.delayed")))
-                    .post("/api/v1/domains/" + nameOf(domain) + "/webhooks").then().statusCode(201);
+                    .post("/xhandler/" + nameOf(domain) + "/api/v1/webhooks").then().statusCode(201);
             TestDocuments.Created doc = docs.pending(domain, company, "t-" + UUID.randomUUID() + ":invoice", d -> {
                 d.setHoldReason("operator");
                 d.setDeadlineAt(Instant.now().plus(Duration.ofHours(2)));
@@ -119,8 +119,8 @@ class SummaryAndAlertsTest {
             await().atMost(WAIT).until(() -> receiver.types().contains("document.delayed"));
             Thread.sleep(500);
             assertEquals(1, receiver.received().stream().filter(r -> r.body().contains(doc.id().toString())).count(), "alerted once");
-            java.util.List<String> ids = as("alice").get("/api/v1/domains/" + nameOf(domain) + "/webhooks").then().extract().path("id");
-            ids.forEach(w -> as("alice").delete("/api/v1/domains/" + nameOf(domain) + "/webhooks/" + w).then().statusCode(204));
+            java.util.List<String> ids = as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/webhooks").then().extract().path("id");
+            ids.forEach(w -> as("alice").delete("/xhandler/" + nameOf(domain) + "/api/v1/webhooks/" + w).then().statusCode(204));
         }
     }
 }

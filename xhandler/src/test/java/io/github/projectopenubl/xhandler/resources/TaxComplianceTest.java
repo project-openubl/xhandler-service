@@ -58,7 +58,7 @@ class TaxComplianceTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        base = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
         ruc = as("alice").get(base).then().extract().path("ruc");
         period = Deadlines.todayInLima().format(DateTimeFormatter.ofPattern("yyyyMM"));
     }
@@ -72,7 +72,7 @@ class TaxComplianceTest {
         String id = as("alice").body(Map.of("document", Map.of("kind", "Invoice", "spec", spec))).post(base + "/documents").then()
                 .statusCode(201).extract().path("id");
         await().atMost(Duration.ofSeconds(20)).until(() -> "accepted".equals(
-                as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + id).then().extract().path("status")));
+                as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/documents/" + id).then().extract().path("status")));
         return id;
     }
 
@@ -81,7 +81,7 @@ class TaxComplianceTest {
     }
 
     String serieNumero(String documentId) {
-        return as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + documentId).then().extract().path("serie_numero");
+        return as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/documents/" + documentId).then().extract().path("serie_numero");
     }
 
     Map<String, Object> report(String register, String format) {
@@ -186,7 +186,7 @@ class TaxComplianceTest {
         assertTrue(replacement.contains("\"book\":\"rvie\"") && replacement.contains("\"period\":\"" + period + "\""), replacement);
         sire.poll(domain, UUID.fromString(id));
         as("alice").get(sireBase).then().body("status", equalTo("accepted")).body("replacement_file", equalTo(true));
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/notifications").then().body("items.kind", hasItem("sire.accepted"));
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("items.kind", hasItem("sire.accepted"));
     }
 
     @Test
@@ -195,7 +195,7 @@ class TaxComplianceTest {
         String credit = emit(Map.of("cliente", cliente(), "detalles", List.of(),
                 "forma_pago", Map.of("cuotas", List.of(Map.of("importe", 1180, "fecha_pago", Deadlines.todayInLima().plusDays(30).toString())))));
         String cash = emit(Map.of("cliente", cliente(), "detalles", List.of(), "fecha_emision", today));
-        String docs = "/api/v1/domains/" + nameOf(domain) + "/documents/";
+        String docs = "/xhandler/" + nameOf(domain) + "/api/v1/documents/";
         as("alice").get(docs + credit + "/conformity").then().statusCode(200).body("state", equalTo("pending"));
         as("alice").get(docs + cash + "/conformity").then().statusCode(404);
 
@@ -216,7 +216,7 @@ class TaxComplianceTest {
         conformity.check(domain, conformityId);
         as("alice").get(docs + credit + "/conformity").then().body("state", equalTo("objected"))
                 .body("suggested_credit_note.kind", equalTo("CreditNote")).body("suggested_credit_note.spec.tipo_nota", equalTo("13"));
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/notifications").then().body("items.kind", hasItem("conformity.objected"));
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/notifications").then().body("items.kind", hasItem("conformity.objected"));
         String export = as("alice").get(base + "/conformity/export?state=objected").then().statusCode(200).extract().asString();
         assertTrue(export.contains(serieNumero(credit)) && export.contains("objected"), export);
         as("alice").get(base + "/conformity?state=bad").then().statusCode(422);

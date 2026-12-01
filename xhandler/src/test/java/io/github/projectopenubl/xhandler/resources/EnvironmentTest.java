@@ -33,7 +33,7 @@ class EnvironmentTest {
         UUID domain = domainOf("alice");
         String ruc = randomRuc();
         UUID company = createCompany("alice", domain, ruc);
-        String path = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        String path = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
         as("alice").get(path).then().statusCode(200).body("sunat_env", equalTo("fake"));
 
         as("alice").body(Map.of("sunat_env", "beta")).post(path + "/environment").then().statusCode(200)
@@ -50,7 +50,7 @@ class EnvironmentTest {
         UUID domain = domainOf("alice");
         String ruc = randomRuc();
         UUID company = createCompany("alice", domain, ruc);
-        String path = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        String path = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
 
         as("alice").post(path + "/verify").then().statusCode(409).body("kind", equalTo("no_credentials"));
         as("alice").body(Map.of("username", "20000000001USER", "password", "x")).put(path + "/credentials/sol").then().statusCode(200);
@@ -70,7 +70,7 @@ class EnvironmentTest {
         UUID domain = domainOf("alice");
         String ruc = randomRuc();
         UUID company = createCompany("alice", domain, ruc);
-        String path = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        String path = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
         as("alice").body(Map.of("username", ruc + "USER", "password", "guess")).put(path + "/credentials/sol").then().statusCode(200);
         EngineStub.on("/v1/status-cdr", body ->
                 EngineStub.Reply.ok("{\"status\":\"unknown\",\"code\":\"0102\",\"description\":\"Usuario o contraseña incorrectos\",\"cdr_zip\":null}"));
@@ -85,7 +85,7 @@ class EnvironmentTest {
         UUID domain = domainOf("alice");
         UUID company = createCompany("alice", domain, randomRuc());
         as("alice").body(Map.of("delivered_on_emit_default", false, "email", "facturas@example.com"))
-                .put("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/settings").then().statusCode(200)
+                .put("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/settings").then().statusCode(200)
                 .body("delivered_on_emit_default", equalTo(false))
                 .body("email", equalTo("facturas@example.com"));
     }

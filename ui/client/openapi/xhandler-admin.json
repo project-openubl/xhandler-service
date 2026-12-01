@@ -530,7 +530,7 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
-    "/api/admin/v1/documents/{id}/hold" : {
+    "/xhandler/api/admin/v1/documents/{id}/hold" : {
       "post" : {
         "summary" : "Retiene un documento de cualquier dominio",
         "operationId" : "adminHoldDocument",
@@ -583,7 +583,7 @@
         } ]
       }
     },
-    "/api/admin/v1/documents/{id}/release" : {
+    "/xhandler/api/admin/v1/documents/{id}/release" : {
       "post" : {
         "summary" : "Libera un documento retenido",
         "operationId" : "adminReleaseDocument",
@@ -636,7 +636,7 @@
         } ]
       }
     },
-    "/api/admin/v1/documents/{id}/retry" : {
+    "/xhandler/api/admin/v1/documents/{id}/retry" : {
       "post" : {
         "summary" : "Reintenta un documento de cualquier dominio",
         "operationId" : "adminRetryDocument",
@@ -689,7 +689,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains" : {
+    "/xhandler/api/admin/v1/domains" : {
       "get" : {
         "summary" : "Dominios de la plataforma, los más nuevos primero (filtro por nombre, descripción o id)",
         "operationId" : "adminListDomains",
@@ -755,7 +755,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}" : {
+    "/xhandler/api/admin/v1/domains/{domain}" : {
       "get" : {
         "summary" : "Un dominio de la plataforma",
         "operationId" : "adminGetDomain",
@@ -808,7 +808,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/companies" : {
+    "/xhandler/api/admin/v1/domains/{domain}/companies" : {
       "get" : {
         "summary" : "Empresas de un dominio (queda auditado)",
         "operationId" : "adminListDomainCompanies",
@@ -864,7 +864,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/companies/{companyId}/hold" : {
+    "/xhandler/api/admin/v1/domains/{domain}/companies/{companyId}/hold" : {
       "post" : {
         "summary" : "Pausa los envíos a SUNAT de una empresa",
         "operationId" : "adminHoldCompanySending",
@@ -924,7 +924,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/companies/{companyId}/release" : {
+    "/xhandler/api/admin/v1/domains/{domain}/companies/{companyId}/release" : {
       "post" : {
         "summary" : "Reanuda los envíos a SUNAT de una empresa",
         "operationId" : "adminReleaseCompanySending",
@@ -984,7 +984,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/email-suppressions" : {
+    "/xhandler/api/admin/v1/domains/{domain}/email-suppressions" : {
       "post" : {
         "summary" : "Suprime un correo de un dominio (rebote o queja)",
         "operationId" : "adminSuppressEmail",
@@ -1050,7 +1050,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/hold" : {
+    "/xhandler/api/admin/v1/domains/{domain}/hold" : {
       "post" : {
         "summary" : "Pausa los envíos a SUNAT de un dominio",
         "operationId" : "adminHoldDomainSending",
@@ -1103,7 +1103,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/release" : {
+    "/xhandler/api/admin/v1/domains/{domain}/release" : {
       "post" : {
         "summary" : "Reanuda los envíos a SUNAT de un dominio",
         "operationId" : "adminReleaseDomainSending",
@@ -1156,7 +1156,7 @@
         } ]
       }
     },
-    "/api/admin/v1/domains/{domain}/retry" : {
+    "/xhandler/api/admin/v1/domains/{domain}/retry" : {
       "post" : {
         "summary" : "Reintenta en bloque los documentos de un dominio que cumplan el filtro",
         "operationId" : "adminRetryDomainDocuments",
@@ -1222,7 +1222,7 @@
         } ]
       }
     },
-    "/api/admin/v1/endpoints" : {
+    "/xhandler/api/admin/v1/endpoints" : {
       "get" : {
         "summary" : "Servicios de SUNAT: breaker, límite y pausa",
         "operationId" : "adminListEndpoints",
@@ -1270,7 +1270,7 @@
         } ]
       }
     },
-    "/api/admin/v1/endpoints/{id}" : {
+    "/xhandler/api/admin/v1/endpoints/{id}" : {
       "put" : {
         "summary" : "Cambia el límite de envíos simultáneos de un servicio de SUNAT",
         "operationId" : "adminUpdateEndpoint",
@@ -1336,7 +1336,7 @@
         } ]
       }
     },
-    "/api/admin/v1/endpoints/{id}/hold" : {
+    "/xhandler/api/admin/v1/endpoints/{id}/hold" : {
       "post" : {
         "summary" : "Pausa un servicio de SUNAT",
         "operationId" : "adminHoldEndpoint",
@@ -1389,7 +1389,7 @@
         } ]
       }
     },
-    "/api/admin/v1/endpoints/{id}/release" : {
+    "/xhandler/api/admin/v1/endpoints/{id}/release" : {
       "post" : {
         "summary" : "Reanuda un servicio de SUNAT",
         "operationId" : "adminReleaseEndpoint",
@@ -1442,7 +1442,7 @@
         } ]
       }
     },
-    "/api/admin/v1/jobs/purge" : {
+    "/xhandler/api/admin/v1/jobs/purge" : {
       "post" : {
         "summary" : "Borra los trabajos terminados más antiguos que older_than_hours (7 días por defecto)",
         "operationId" : "adminPurgeJobs",
@@ -1495,7 +1495,7 @@
         } ]
       }
     },
-    "/api/admin/v1/jobs/{id}" : {
+    "/xhandler/api/admin/v1/jobs/{id}" : {
       "get" : {
         "summary" : "Un trabajo de cualquier dominio",
         "operationId" : "adminGetJob",
@@ -1548,7 +1548,7 @@
         } ]
       }
     },
-    "/api/admin/v1/jobs/{id}/cancel" : {
+    "/xhandler/api/admin/v1/jobs/{id}/cancel" : {
       "post" : {
         "summary" : "Cancela un trabajo de cualquier dominio",
         "operationId" : "adminCancelJob",
@@ -1601,7 +1601,7 @@
         } ]
       }
     },
-    "/api/admin/v1/keys/rotate" : {
+    "/xhandler/api/admin/v1/keys/rotate" : {
       "post" : {
         "summary" : "Re-cifra todos los secretos y llaves con la llave maestra actual",
         "operationId" : "adminRotateKeys",
@@ -1646,7 +1646,7 @@
         } ]
       }
     },
-    "/api/admin/v1/migrations" : {
+    "/xhandler/api/admin/v1/migrations" : {
       "get" : {
         "summary" : "Migraciones de la base de datos aplicadas",
         "operationId" : "adminListMigrations",
@@ -1694,7 +1694,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/authorizations/pending" : {
+    "/xhandler/api/admin/v1/pse/authorizations/pending" : {
       "get" : {
         "summary" : "Autorizaciones PSE por revisar",
         "operationId" : "adminListPendingPseAuthorizations",
@@ -1742,7 +1742,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/authorizations/{id}/approve" : {
+    "/xhandler/api/admin/v1/pse/authorizations/{id}/approve" : {
       "post" : {
         "summary" : "Aprueba una autorización PSE",
         "operationId" : "adminApprovePseAuthorization",
@@ -1795,7 +1795,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/authorizations/{id}/evidence" : {
+    "/xhandler/api/admin/v1/pse/authorizations/{id}/evidence" : {
       "get" : {
         "summary" : "La evidencia de una autorización PSE (PDF o imagen)",
         "operationId" : "adminDownloadPseAuthorizationEvidence",
@@ -1849,7 +1849,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/certificate" : {
+    "/xhandler/api/admin/v1/pse/certificate" : {
       "get" : {
         "summary" : "El certificado PSE de la plataforma (404 si no hay)",
         "operationId" : "adminGetPseCertificate",
@@ -1956,7 +1956,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/rejected-rate" : {
+    "/xhandler/api/admin/v1/pse/rejected-rate" : {
       "get" : {
         "summary" : "Tasa de CDR rechazados de un semestre (AAAA-H1 o AAAA-H2)",
         "operationId" : "adminGetPseRejectedRate",
@@ -2008,7 +2008,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/sol-users" : {
+    "/xhandler/api/admin/v1/pse/sol-users" : {
       "get" : {
         "summary" : "Usuarios SOL del grupo PSE",
         "operationId" : "adminListPseSolUsers",
@@ -2112,7 +2112,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/sol-users/{id}/activate" : {
+    "/xhandler/api/admin/v1/pse/sol-users/{id}/activate" : {
       "post" : {
         "summary" : "Vuelve a usar un usuario SOL del grupo PSE",
         "operationId" : "adminActivatePseSolUser",
@@ -2165,7 +2165,7 @@
         } ]
       }
     },
-    "/api/admin/v1/pse/sol-users/{id}/deactivate" : {
+    "/xhandler/api/admin/v1/pse/sol-users/{id}/deactivate" : {
       "post" : {
         "summary" : "Deja de usar un usuario SOL del grupo PSE",
         "operationId" : "adminDeactivatePseSolUser",
@@ -2218,7 +2218,7 @@
         } ]
       }
     },
-    "/api/admin/v1/repair/partitions" : {
+    "/xhandler/api/admin/v1/repair/partitions" : {
       "post" : {
         "summary" : "Crea ahora las particiones que falten",
         "operationId" : "adminRepairPartitions",
@@ -2263,7 +2263,7 @@
         } ]
       }
     },
-    "/api/admin/v1/repair/requeue-stuck" : {
+    "/xhandler/api/admin/v1/repair/requeue-stuck" : {
       "post" : {
         "summary" : "Vuelve a programar los documentos atascados",
         "operationId" : "adminRequeueStuckDocuments",
@@ -2308,7 +2308,7 @@
         } ]
       }
     },
-    "/api/admin/v1/sire/calendar" : {
+    "/xhandler/api/admin/v1/sire/calendar" : {
       "put" : {
         "summary" : "Carga o reemplaza fechas del cronograma de obligaciones de SUNAT",
         "operationId" : "adminLoadSireCalendar",

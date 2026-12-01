@@ -51,7 +51,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Companies (RUCs) of a domain and their series. */
-@Path("/api/v1/domains/{domain}/companies")
+@Path("/{domain}/api/v1/companies")
 public class CompanyResource {
 
     private final RepresentationToModel representationToModel;

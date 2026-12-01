@@ -59,7 +59,7 @@ class DeliveryTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain);
+        base = "/xhandler/" + nameOf(domain) + "/api/v1";
         mailbox.clear();
     }
 
@@ -155,7 +155,7 @@ class DeliveryTest {
     void suppressed_addresses_in_cc_are_dropped() {
         String id = emit(invoice(cliente())).then().statusCode(201).extract().path("id");
         String bounced = "rebote-" + UUID.randomUUID() + "@comprador.pe";
-        as("olga").body(Map.of("address", bounced)).post("/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
+        as("olga").body(Map.of("address", bounced)).post("/xhandler/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
         as("alice").body(Map.of("to", List.of("compras@comprador.pe"), "cc", List.of(bounced))).post(base + "/documents/" + id + "/email")
                 .then().statusCode(202);
         await().atMost(WAIT).until(() -> !mailbox.getMailsSentTo("compras@comprador.pe").isEmpty());
@@ -179,7 +179,7 @@ class DeliveryTest {
         String id = emit(invoice(cliente())).then().statusCode(201).extract().path("id");
         String address = "rebote-" + UUID.randomUUID() + "@comprador.pe";
         as("olga").body(Map.of("address", address, "reason", "hard_bounce"))
-                .post("/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
+                .post("/xhandler/api/admin/v1/domains/" + nameOf(domain) + "/email-suppressions").then().statusCode(200);
         as("alice").body(Map.of("to", List.of(address))).post(base + "/documents/" + id + "/email").then().statusCode(422)
                 .body("kind", equalTo("email_suppressed"));
         as("alice").get(base + "/email-suppressions").then().statusCode(200).body("address", hasItem(address));
@@ -248,11 +248,11 @@ class DeliveryTest {
         DocumentModel stored = docs.get(domain, doc.id());
         Map<String, Object> request = new HashMap<>(Map.of("ruc", ruc, "tipo_comprobante", "01", "serie", "F001", "numero", stored.getNumero(),
                 "fecha_emision", stored.getFechaEmision().toString(), "total", "118.00"));
-        given().contentType("application/json").body(request).post("/api/v1/public/lookup").then().statusCode(200)
+        given().contentType("application/json").body(request).post("/xhandler/api/v1/public/lookup").then().statusCode(200)
                 .body("status", equalTo("aceptado"))
                 .body("$", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("files")));
         request.put("total", "119.00");
-        given().contentType("application/json").body(request).post("/api/v1/public/lookup").then().statusCode(200)
+        given().contentType("application/json").body(request).post("/xhandler/api/v1/public/lookup").then().statusCode(200)
                 .body("status", equalTo("no_encontrado"));
     }
 
@@ -268,6 +268,6 @@ class DeliveryTest {
     /** The public API behind a buyer's link (the link is the UI page /p/documentos/{token}). */
     static String apiPath(String accessUrl) {
         String link = URI.create(accessUrl).getPath();
-        return "/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
+        return "/xhandler/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
     }
 }

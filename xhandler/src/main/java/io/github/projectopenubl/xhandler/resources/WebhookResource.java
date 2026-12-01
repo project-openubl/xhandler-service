@@ -47,7 +47,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Webhook subscriptions, delivery logs, redelivery and test events (DESIGN.md §12, §26.2). The
  * signing secret is returned once, at creation.
  */
-@Path("/api/v1/domains/{domain}/webhooks")
+@Path("/{domain}/api/v1/webhooks")
 public class WebhookResource {
 
     private final RepresentationToModel representationToModel;

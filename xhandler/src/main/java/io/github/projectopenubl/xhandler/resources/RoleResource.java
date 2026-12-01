@@ -26,7 +26,7 @@ import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Roles: built-in (locked) and custom permission sets (pulpcore's roles, DESIGN.md §6). */
-@Path("/api/v1/roles")
+@Path("/{domain}/api/v1/roles")
 public class RoleResource {
 
     private final RoleManager roleManager;

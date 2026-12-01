@@ -10,7 +10,7 @@ import { check } from 'k6';
 import { uuidv4 } from 'https://jslib.k6.io/k6-utils/1.4.0/index.js';
 
 const URL = __ENV.URL || 'http://localhost:8080';
-const base = `${URL}/api/v1/domains/${__ENV.DOMAIN}/companies/${__ENV.COMPANY}/documents`;
+const base = `${URL}/xhandler/${__ENV.DOMAIN}/api/v1/companies/${__ENV.COMPANY}/documents`;
 
 export const options = {
   scenarios: {

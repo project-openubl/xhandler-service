@@ -105,7 +105,7 @@ Code in `xhandler/src` lives under `io.github.projectopenubl.xhandler`, layered 
   JSON is snake_case.
 - Java: Google Java Style, records for data between components, stateless CDI beans; entities
   and sessions never cross threads. Concurrency rules (§10.8) apply to jobs, documents, numbering.
-- **Domains (§6)**, the tenants, as in pulpcore: paths name them (`/api/v1/domains/{domain}/…`,
+- **Domains (§6)**, the tenants, as in pulpcore: paths name them (`/xhandler/{domain}/api/v1/…`,
   a slug that can be renamed); everything below the resource works on the `uuid`. Every
   `@Transactional` method on domain data calls `DomainAccess.enter(domain, Permission.X)` first
   (or `access.idOf(domain)`, then `enter(domainId, …)`); permissions come from roles assigned to

@@ -9,7 +9,7 @@ under `client/openapi/`:
 | `openapi/xhandler-admin.json` | `src/app/client/xhandler-admin/` | `/api/xhandler`         |
 | `openapi/searchpe.json`       | `src/app/client/searchpe/`       | `/api/searchpe`         |
 
-`xhandler-admin.json` is xhandler-service's admin document (`/api/admin/v1`, platform admins
+`xhandler-admin.json` is xhandler-service's admin document (`/xhandler/api/admin/v1`, platform admins
 only, [ADR 0012](../../adr/0012-platform-console-admin-api.md)): a separate build output
 (`xhandler/target/openapi-admin/`), kept out of the public document and the SDKs. Its operations
 are named `admin…` (`adminListDomains`), and it goes through xhandler's proxy and session.
@@ -23,10 +23,12 @@ generated folders are gitignored and rebuilt by `npm run generate` (`prepare` ru
 `client/config/specPatches.ts` patches each spec in memory (hey-api's `parser.patch.input`):
 
 - **Paths are rebased** from `/api/...` to `/...`, so the client's `baseURL` is the proxy prefix
-  and the proxies rewrite `/api/xhandler` → `/api`. searchpe's generated function names
+  and the proxies rewrite `/api/xhandler` → `/xhandler` (searchpe: `/api/searchpe` → `/api`). searchpe's generated function names
   follow (`getContribuyentes`); xhandler's come from its `operationId`s.
-- **xhandler: only `/api/v1/*`.** The admin API is excluded from the public spec by the service itself.
-- **xhandler-admin: only `/api/admin/v1/*`.**
+- **xhandler: everything under its API root `/xhandler`**, which is stripped (pulpcore's shape:
+  `/{domain}/api/v1/*`, plus `/api/v1/status` and `/api/v1/public/*`). The admin API is excluded
+  from the public spec by the service itself.
+- **xhandler-admin: only `/xhandler/api/admin/v1/*`.**
 - **searchpe: no `/admin/*`, `/current-user/*`.** Basic-auth user management
   ([ADR 0004](../../adr/0004-identity-and-permissions.md)).
 

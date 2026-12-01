@@ -1,5 +1,7 @@
 package io.github.projectopenubl.xhandler.resources.exceptions;
 
+import io.github.projectopenubl.xhandler.resources.ApiPaths;
+
 import io.quarkus.smallrye.openapi.OpenApiFilter;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,15 +37,8 @@ public class OpenApiDocumentFilter implements OASFilter {
     static final String SECURITY_SCHEME = "bearer";
     static final String ERROR_SCHEMA = "ApiError";
 
-    /** Paths without login: keep in step with {@code quarkus.http.auth.permission.public.paths}. */
-    static final List<String> PUBLIC_PREFIXES = List.of("/api/v1/status", "/api/v1/public/");
-
-    public static boolean isPublicPath(String path) {
-        return isPublic(path);
-    }
-
     static boolean isPublic(String path) {
-        return !path.startsWith("/api/") || PUBLIC_PREFIXES.stream().anyMatch(path::startsWith);
+        return ApiPaths.isPublic(path);
     }
 
     @Override
@@ -59,17 +54,36 @@ public class OpenApiDocumentFilter implements OASFilter {
             return;
         }
         for (Map.Entry<String, PathItem> path : openAPI.getPaths().getPathItems().entrySet()) {
-            if (!path.getKey().startsWith("/api/")) {
+            if (!path.getKey().startsWith(ApiPaths.root())) {
                 continue;
             }
             boolean secured = !isPublic(path.getKey());
             for (Operation operation : path.getValue().getOperations().values()) {
+                if (path.getKey().contains("{domain}")) {
+                    addDomainParameter(operation);
+                }
                 if (secured) {
                     operation.setSecurity(List.of(OASFactory.createSecurityRequirement().addScheme(SECURITY_SCHEME)));
                 }
                 addErrorResponses(operation, secured);
             }
         }
+    }
+
+    /**
+     * Every operation under {@code {root}{domain}/api/v1/} takes the domain, including the ones
+     * that don't read it (users, groups, roles…: pulpcore mounts them under each domain too).
+     */
+    private static void addDomainParameter(Operation operation) {
+        List<org.eclipse.microprofile.openapi.models.parameters.Parameter> parameters = operation.getParameters();
+        if (parameters != null && parameters.stream().anyMatch(p -> "domain".equals(p.getName())
+                && p.getIn() == org.eclipse.microprofile.openapi.models.parameters.Parameter.In.PATH)) {
+            return;
+        }
+        operation.addParameter(OASFactory.createParameter().name("domain")
+                .in(org.eclipse.microprofile.openapi.models.parameters.Parameter.In.PATH).required(true)
+                .description("El dominio (pulpcore: la ruta lo nombra; con los dominios desactivados, `default`).")
+                .schema(OASFactory.createSchema().type(List.of(Schema.SchemaType.STRING))));
     }
 
     private static final String SCHEMA_REF = "#/components/schemas/";

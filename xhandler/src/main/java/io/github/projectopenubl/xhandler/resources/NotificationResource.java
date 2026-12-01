@@ -27,7 +27,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** In-app notifications and their preferences (DESIGN.md §26.6). */
-@Path("/api/v1/domains/{domain}")
+@Path("/{domain}/api/v1")
 public class NotificationResource {
 
     private final DomainProvider domainProvider;

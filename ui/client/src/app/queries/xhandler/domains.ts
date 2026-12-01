@@ -26,6 +26,7 @@ import {
   setDomainLabel,
   unsetDomainLabel,
 } from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 import { DEFAULT_REFETCH_INTERVAL } from "@app/constants";
 
 import type { ListParams } from "../utils/listParams";
@@ -88,7 +89,13 @@ export const domainsListQueryOptions = ({
     ...options,
     queryKey: domainKeys.listQuery(params),
     queryFn: async () =>
-      (await listDomains({ query: params, throwOnError: true })).data,
+      (
+        await listDomains({
+          path: { domain: DEFAULT_DOMAIN },
+          query: params,
+          throwOnError: true,
+        })
+      ).data,
   });
 
 /** `options.enabled` lets the shell skip it while xhandler-service is down. */
@@ -106,7 +113,7 @@ export const domainDetailQueryOptions = ({ domain }: { domain: string }) =>
     queryFn: async () =>
       (
         await getDomain({
-          path: { domain },
+          path: { domain: DEFAULT_DOMAIN, name: domain },
           throwOnError: true,
         })
       ).data,
@@ -178,7 +185,7 @@ export const useDomainUpdateMutation = (
     mutationFn: async ({ domain, body }) => {
       const job = (
         await partialUpdateDomain({
-          path: { domain },
+          path: { domain: DEFAULT_DOMAIN, name: domain },
           body,
           throwOnError: true,
         })
@@ -191,8 +198,12 @@ export const useDomainUpdateMutation = (
       if (ended.state !== "completed") {
         throw new DomainJobError(ended);
       }
-      return (await getDomain({ path: { domain: name }, throwOnError: true }))
-        .data;
+      return (
+        await getDomain({
+          path: { domain: DEFAULT_DOMAIN, name: name },
+          throwOnError: true,
+        })
+      ).data;
     },
     onSuccess: async (data, variables) => {
       const name = data.name ?? variables.domain;
@@ -226,7 +237,13 @@ export const useCreateDomainMutation = (
   const queryClient = useQueryClient();
   return useMutation<Domain, XhandlerAxiosError, CreateDomainWritable>({
     mutationFn: async (body) =>
-      (await createDomain({ body, throwOnError: true })).data,
+      (
+        await createDomain({
+          path: { domain: DEFAULT_DOMAIN },
+          body,
+          throwOnError: true,
+        })
+      ).data,
     onSuccess: async (data, variables) => {
       if (data.name) {
         queryClient.setQueryData(domainKeys.detail(data.name), data);
@@ -269,12 +286,12 @@ export const useDomainLabelsMutation = (
         request: (item) =>
           item.value === undefined
             ? unsetDomainLabel({
-                path: { domain },
+                path: { domain: DEFAULT_DOMAIN, name: domain },
                 body: { key: item.key },
                 throwOnError: true,
               })
             : setDomainLabel({
-                path: { domain },
+                path: { domain: DEFAULT_DOMAIN, name: domain },
                 body: { key: item.key, value: item.value },
                 throwOnError: true,
               }),
@@ -311,7 +328,7 @@ export const useDomainMigrateMutation = (
     mutationFn: async ({ domain, body }) =>
       (
         await migrateDomainStorage({
-          path: { domain },
+          path: { domain: DEFAULT_DOMAIN, name: domain },
           body,
           throwOnError: true,
         })
@@ -340,7 +357,7 @@ export const useDomainDeleteMutation = (
     mutationFn: async (deleted) =>
       (
         await deleteDomain({
-          path: { domain: deleted.name ?? "" },
+          path: { domain: DEFAULT_DOMAIN, name: deleted.name ?? "" },
           throwOnError: true,
         })
       ).data,

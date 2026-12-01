@@ -34,7 +34,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Emailing documents to buyers (DESIGN.md §11.6): on request (202 + job), or when SUNAT accepts. */
-@Path("/api/v1/domains/{domain}/documents/{documentId}/email")
+@Path("/{domain}/api/v1/documents/{documentId}/email")
 public class DocumentEmailResource {
 
     private final DocumentProvider documentProvider;

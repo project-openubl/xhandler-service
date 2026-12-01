@@ -58,7 +58,7 @@ class AllDocumentsTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain);
+        base = "/xhandler/" + nameOf(domain) + "/api/v1";
     }
 
     @AfterEach
@@ -247,7 +247,7 @@ class AllDocumentsTest {
         EngineStub.FX_LINE.set(day.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy")) + "|3.700|3.750|");
         rates.run(new JobContext(UUID.randomUUID(), null, "platform.exchange-rates", 1,
                 tools.jackson.databind.node.NullNode.getInstance(), null, () -> false));
-        as("alice").get("/api/v1/exchange-rates?date=" + day).then().statusCode(200).body("venta", equalTo(3.75f));
+        as("alice").get("/xhandler/default/api/v1/exchange-rates?date=" + day).then().statusCode(200).body("venta", equalTo(3.75f));
         // 1180 USD ≈ S/ 4,425: the buyer must be identified
         Map<String, Object> anonymous = document("Invoice", Map.of("tipo_comprobante", "03", "moneda", "USD",
                 "fecha_emision", day.toString(),

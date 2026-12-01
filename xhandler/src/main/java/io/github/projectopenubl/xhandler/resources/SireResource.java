@@ -45,7 +45,7 @@ import tools.jackson.core.JacksonException;
  * §11.7): request SUNAT's proposal, see its reconciliation with the stored documents, submit the
  * replacement. SUNAT is called by jobs; these endpoints answer {@code 202}.
  */
-@Path("/api/v1/domains/{domain}/companies/{companyId}/sire")
+@Path("/{domain}/api/v1/companies/{companyId}/sire")
 public class SireResource {
 
     private final CompanyManager companyManager;

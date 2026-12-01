@@ -28,7 +28,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** Company secrets. They can be written, but never read back through the API. */
-@Path("/api/v1/domains/{domain}/companies/{companyId}/credentials")
+@Path("/{domain}/api/v1/companies/{companyId}/credentials")
 public class CredentialResource {
 
     private final CredentialProvider credentialProvider;

@@ -40,7 +40,7 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Inputs other than native JSON (DESIGN.md §5): UBL XML upload, SFS TXT, and tokens for the Nubefact-compatible API. */
-@Path("/api/v1/domains/{domain}/companies/{companyId}")
+@Path("/{domain}/api/v1/companies/{companyId}")
 public class AdapterResource {
 
     private final CompanyManager companyManager;
@@ -128,7 +128,7 @@ public class AdapterResource {
         UUID id = Ids.newId();
         adapterTokens.addNubefactToken(id, domainId, company.getId(), Tokens.hash(token), request.label(), scope.actor().auditName());
         auditor.record(scope, "adapter_token.created", "company", companyId, Map.of("kind", "nubefact", "label", request.label()));
-        return Response.status(201).entity(new NubefactTokenRepresentation(id, token, "/api/v1/public/nubefact/" + company.getId())).build();
+        return Response.status(201).entity(new NubefactTokenRepresentation(id, token, ApiPaths.api() + "public/nubefact/" + company.getId())).build();
     }
 
     /** The company's adapter tokens (never the token itself). */

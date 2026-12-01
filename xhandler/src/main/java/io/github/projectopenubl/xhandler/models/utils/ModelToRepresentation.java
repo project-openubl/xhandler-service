@@ -74,7 +74,7 @@ public class ModelToRepresentation {
 
     /** The domain's path in the API (pulpcore's pulp_href). */
     public static String domainHref(String name) {
-        return "/api/v1/domains/" + name + "/";
+        return io.github.projectopenubl.xhandler.resources.ApiPaths.domainHref(name);
     }
 
     public JobRepresentation toRepresentation(JobModel j) {

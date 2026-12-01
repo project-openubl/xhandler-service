@@ -33,7 +33,7 @@ import org.eclipse.microprofile.openapi.annotations.parameters.Parameter;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 
 /** Groups of users, their users and their role assignments (pulpcore's groups, DESIGN.md §6). */
-@Path("/api/v1/groups")
+@Path("/{domain}/api/v1/groups")
 public class GroupResource {
 
     private final GroupManager groupManager;

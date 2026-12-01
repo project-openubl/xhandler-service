@@ -623,8 +623,7 @@ func TestXHandlerSpec(t *testing.T) {
 		"Prefix /":              "xh-ui",
 		"Prefix /api/xhandler":  "xh-ui",
 		"Prefix /api/searchpe":  "xh-ui",
-		"Prefix /api/v1":        "xh-api",
-		"Prefix /api/admin":     "xh-api",
+		"Prefix /xhandler":      "xh-api",
 		"Prefix /q/openapi":     "xh-api",
 		"Exact /q/openapi.json": "xh-api",
 		"Prefix /q/swagger-ui":  "xh-api",
@@ -673,8 +672,7 @@ func TestXHandlerIngressAndUIToggles(t *testing.T) {
 	get(ctx, t, cr.Namespace, "xh-xhandler", ingress)
 	// Only the APIs: not / nor the rest of /q (metrics, health)
 	want := map[string]string{
-		"Prefix /api/v1":        "xh-api",
-		"Prefix /api/admin":     "xh-api",
+		"Prefix /xhandler":      "xh-api",
 		"Prefix /q/openapi":     "xh-api",
 		"Exact /q/openapi.json": "xh-api",
 		"Prefix /q/swagger-ui":  "xh-api",

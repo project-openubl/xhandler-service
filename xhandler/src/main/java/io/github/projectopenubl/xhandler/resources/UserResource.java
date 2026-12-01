@@ -32,7 +32,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * Users mirrored from Keycloak and their role assignments (pulpcore's users and user roles,
  * DESIGN.md §6). Keycloak owns identities: there is no create or delete here.
  */
-@Path("/api/v1/users")
+@Path("/{domain}/api/v1/users")
 public class UserResource {
 
     private final UserManager users;

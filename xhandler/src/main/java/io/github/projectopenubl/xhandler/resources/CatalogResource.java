@@ -35,7 +35,7 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
  * kind has its required fields and natural key (a customer by its document, a product by its code,
  * a vehicle by its plate). Soft-deleted, sync-ready (§7.2).
  */
-@Path("/api/v1/domains/{domain}/companies/{companyId}/catalogs/{kind}")
+@Path("/{domain}/api/v1/companies/{companyId}/catalogs/{kind}")
 public class CatalogResource {
 
     private final CompanyManager companyManager;

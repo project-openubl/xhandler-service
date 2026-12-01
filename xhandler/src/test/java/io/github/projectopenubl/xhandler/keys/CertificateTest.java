@@ -48,7 +48,7 @@ class CertificateTest {
         return given().auth().oauth2(new KeycloakTestClient().getAccessToken("alice"))
                 .multiPart("file", pfx, "application/x-pkcs12")
                 .multiPart("password", password)
-                .put("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/certificate")
+                .put("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/certificate")
                 .then();
     }
 
@@ -64,11 +64,11 @@ class CertificateTest {
                 .body("ruc_matches", equalTo(true))
                 .body("valid_until", notNullValue());
         // A matching RUC in a (possibly self-signed) certificate doesn't verify the company
-        as("alice").get("/api/v1/domains/" + nameOf(domain) + "/companies/" + company)
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company)
                 .then().body("ruc_verified_at", org.hamcrest.Matchers.nullValue());
 
         // Signing goes engine prepare -> vault -> engine finalize; the key never reaches the engine
-        as("alice").body(INVOICE).post("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/documents")
+        as("alice").body(INVOICE).post("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/documents")
                 .then().statusCode(201).body("digest_value", equalTo("digest-123"));
 
         JsonNode finalize = new JsonMapper().readTree(EngineStub.lastBody("/v1/sign/finalize"));
@@ -90,7 +90,7 @@ class CertificateTest {
         UUID domain = domainOf("alice");
         UUID company = createCompany("alice", domain, randomRuc());
 
-        as("alice").body(INVOICE).post("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/documents")
+        as("alice").body(INVOICE).post("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/documents")
                 .then().statusCode(201).body("digest_value", org.hamcrest.Matchers.startsWith("digest-"));
         assertTrue(EngineStub.lastBody("/v1/sign").contains("\"demo_key\":true"));
     }

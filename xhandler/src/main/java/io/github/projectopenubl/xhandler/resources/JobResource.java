@@ -21,7 +21,7 @@ import java.util.UUID;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** A domain's jobs, shaped like Pulp's tasks so xhandler-ui can reuse pulp-ui-2's patterns (§10.1). */
-@Path("/api/v1/domains/{domain}/jobs")
+@Path("/{domain}/api/v1/jobs")
 public class JobResource {
 
     private final ModelToRepresentation modelToRepresentation;

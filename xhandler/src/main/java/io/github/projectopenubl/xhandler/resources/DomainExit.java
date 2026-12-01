@@ -36,7 +36,7 @@ import tools.jackson.core.JacksonException;
  * receptions, in parts of at most {@link Export#PART_DOCUMENTS} documents and an index, built by
  * a job and downloaded part by part.
  */
-@Path("/api/v1/domains/{domain}")
+@Path("/{domain}/api/v1")
 public class DomainExit {
 
     private final DomainAccess access;

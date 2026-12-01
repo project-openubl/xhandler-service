@@ -60,7 +60,7 @@ class CredentialTest {
     void sol_credentials_are_encrypted_masked_and_audited() {
         UUID domain = domainOf("alice");
         UUID company = createCompany("alice", domain, randomRuc());
-        String path = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/credentials";
+        String path = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/credentials";
 
         as("alice").body(Map.of("username", "20123456789MODDATOS", "password", "s3cr3t-clave"))
                 .put(path + "/sol").then().statusCode(200)
@@ -112,7 +112,7 @@ class CredentialTest {
         UUID domain = domainOf("alice");
         UUID company = createCompany("alice", domain, randomRuc());
         as("bob").body(Map.of("username", "x", "password", "y"))
-                .put("/api/v1/domains/" + nameOf(domain) + "/companies/" + company + "/credentials/sol")
+                .put("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/credentials/sol")
                 .then().statusCode(404);
     }
 

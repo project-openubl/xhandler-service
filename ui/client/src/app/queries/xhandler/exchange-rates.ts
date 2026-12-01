@@ -2,6 +2,7 @@ import type { UseQueryOptions } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { getExchangeRate, type Rate } from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
 
@@ -38,6 +39,7 @@ export const exchangeRateQueryOptions = ({
     queryFn: async () =>
       (
         await getExchangeRate({
+          path: { domain: DEFAULT_DOMAIN },
           query: day ? { date: day } : undefined,
           throwOnError: true,
         })

@@ -2,6 +2,7 @@ import type { UseQueryOptions } from "@tanstack/react-query";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 
 import { getMe, type MeView } from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
 
@@ -14,7 +15,9 @@ export const meKeys = {
 /** `GET /api/v1/me`: the caller, whether they are a platform admin, and their global permissions. */
 export const meQueryOptions = queryOptions<MeView, XhandlerAxiosError>({
   queryKey: meKeys.all(),
-  queryFn: async () => (await getMe({ throwOnError: true })).data,
+  queryFn: async () =>
+    (await getMe({ path: { domain: DEFAULT_DOMAIN }, throwOnError: true }))
+      .data,
   staleTime: 60 * 1000,
 });
 

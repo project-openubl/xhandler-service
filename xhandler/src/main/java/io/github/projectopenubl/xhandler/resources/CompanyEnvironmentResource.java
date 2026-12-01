@@ -51,7 +51,7 @@ import org.eclipse.microprofile.openapi.annotations.Operation;
  *   <li>The switch locks the company row: running emits finish first, new ones wait (§8 gate).
  * </ul>
  */
-@Path("/api/v1/domains/{domain}/companies/{companyId}")
+@Path("/{domain}/api/v1/companies/{companyId}")
 public class CompanyEnvironmentResource {
 
     private final ModelToRepresentation modelToRepresentation;

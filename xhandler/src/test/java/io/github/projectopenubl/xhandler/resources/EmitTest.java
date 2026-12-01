@@ -60,7 +60,7 @@ class EmitTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain);
+        base = "/xhandler/" + nameOf(domain) + "/api/v1";
     }
 
     @AfterEach
@@ -207,7 +207,7 @@ class EmitTest {
         String id = emitted.path("id");
         String link = URI.create(emitted.<String>path("access_url")).getPath();
         assertTrue(link.startsWith("/p/documentos/"), "the buyer's page in the UI");
-        String path = "/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
+        String path = "/xhandler/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
         await().atMost(WAIT).until(() -> "accepted".equals(status(id)));
 
         given().get(path).then().statusCode(200)
@@ -218,7 +218,7 @@ class EmitTest {
         given().get(path + "/xml").then().statusCode(200).contentType("application/xml");
         as("alice").get(base + "/documents/" + id).then().body("delivered_source", equalTo("service"));
         // A wrong or random token opens nothing
-        given().get("/api/v1/public/documents/AAAAAAAAAAAAAAAAAAAAAA").then().statusCode(404);
+        given().get("/xhandler/api/v1/public/documents/AAAAAAAAAAAAAAAAAAAAAA").then().statusCode(404);
     }
 
     @Test
@@ -292,7 +292,7 @@ class EmitTest {
         Response emitted = emit(invoice(Map.of()), null);
         String link = URI.create(emitted.<String>path("access_url")).getPath();
         assertTrue(link.startsWith("/p/documentos/"), "the buyer's page in the UI");
-        String path = "/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
+        String path = "/xhandler/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1);
         given().get(path).then().statusCode(200);
         as("alice").post(base + "/documents/" + emitted.path("id") + "/access-links/revoke").then().statusCode(204);
         given().get(path).then().statusCode(404);

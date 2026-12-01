@@ -53,7 +53,7 @@ import tools.jackson.core.JacksonException;
  * Manual issuing (DESIGN.md §9.1, §11.10): drafts are xbuilder documents without a number, edited
  * in xhandler-ui and then issued through the normal emit path.
  */
-@Path("/api/v1/domains/{domain}")
+@Path("/{domain}/api/v1")
 public class DraftResource {
 
     private final ModelToRepresentation modelToRepresentation;

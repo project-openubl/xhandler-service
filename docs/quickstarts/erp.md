@@ -1,11 +1,11 @@
 # ERP: facturas y notas
 
-1. **Cree la empresa** (una vez): `POST /api/v1/domains/{domain}/companies` con `ruc` y `razon_social`.
+1. **Cree la empresa** (una vez): `POST /xhandler/{domain}/api/v1/companies` con `ruc` y `razon_social`.
    Las series por defecto (`F001`, `B001`, `FC01`, …) se crean solas.
 2. **Emita** con una `Idempotency-Key` propia (por ejemplo, el id del documento en su ERP):
 
    ```bash
-   curl -X POST https://api.ejemplo.pe/api/v1/domains/$DOMAIN/companies/$C/documents \
+   curl -X POST https://api.ejemplo.pe/xhandler/$DOMAIN/api/v1/companies/$C/documents \
      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
      -H "Idempotency-Key: erp-venta-10234" \
      -d '{
@@ -22,7 +22,7 @@
 3. **Si la red falla**, repita la misma solicitud con la misma `Idempotency-Key`: recibe el
    mismo documento, nunca uno duplicado.
 4. **Consulte el resultado** con un webhook (recomendado, ver [webhooks.md](webhooks.md)) o
-   con `GET /api/v1/domains/{domain}/documents?label=erp_id:10234`.
+   con `GET /xhandler/{domain}/api/v1/documents?label=erp_id:10234`.
 5. **Notas de crédito**: `kind: "CreditNote"` con `comprobante_afectado_serie_numero`; la serie
    (`FC01` o `BC01`) se elige según el documento afectado.
 6. **Anular** una factura aceptada y no entregada (hasta el 7.º día):

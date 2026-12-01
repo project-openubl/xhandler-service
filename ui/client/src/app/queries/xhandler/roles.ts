@@ -19,6 +19,7 @@ import {
   type RoleView,
   updateRole,
 } from "@app/client/xhandler";
+import { DEFAULT_DOMAIN } from "@app/constants";
 
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
@@ -58,7 +59,13 @@ export const rolesListQueryOptions = ({
     ...options,
     queryKey: roleKeys.listQuery(params),
     queryFn: async () =>
-      (await listRoles({ query: params, throwOnError: true })).data,
+      (
+        await listRoles({
+          path: { domain: DEFAULT_DOMAIN },
+          query: params,
+          throwOnError: true,
+        })
+      ).data,
   });
 
 /** `GET /roles` (`xhandler.view_role`): `name` contains, `locked` filters. */
@@ -79,7 +86,13 @@ export const permissionsQueryOptions = queryOptions<
   XhandlerAxiosError
 >({
   queryKey: permissionKeys.all(),
-  queryFn: async () => (await listPermissions({ throwOnError: true })).data,
+  queryFn: async () =>
+    (
+      await listPermissions({
+        path: { domain: DEFAULT_DOMAIN },
+        throwOnError: true,
+      })
+    ).data,
   staleTime: Infinity,
 });
 
@@ -100,7 +113,13 @@ export const useRoleCreateMutation = (
   const queryClient = useQueryClient();
   return useMutation<RoleView, XhandlerAxiosError, RoleRequest>({
     mutationFn: async (body) =>
-      (await createRole({ body, throwOnError: true })).data,
+      (
+        await createRole({
+          path: { domain: DEFAULT_DOMAIN },
+          body,
+          throwOnError: true,
+        })
+      ).data,
     onSuccess: async (data, body) => {
       await queryClient.invalidateQueries({ queryKey: roleKeys.all() });
       await options?.onSuccess?.(data, body);
@@ -128,7 +147,7 @@ export const useRoleUpdateMutation = (
     mutationFn: async ({ role, body }) =>
       (
         await updateRole({
-          path: { roleId: role.id },
+          path: { domain: DEFAULT_DOMAIN, roleId: role.id },
           body,
           throwOnError: true,
         })
@@ -148,7 +167,10 @@ export const useRoleDeleteMutation = (
   const queryClient = useQueryClient();
   return useMutation<void, XhandlerAxiosError, RoleView>({
     mutationFn: async (role) => {
-      await deleteRole({ path: { roleId: role.id }, throwOnError: true });
+      await deleteRole({
+        path: { domain: DEFAULT_DOMAIN, roleId: role.id },
+        throwOnError: true,
+      });
     },
     onSuccess: async (data, role) => {
       await invalidateRoleReads(queryClient);

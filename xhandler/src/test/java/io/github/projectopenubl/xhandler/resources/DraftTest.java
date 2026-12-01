@@ -69,7 +69,7 @@ class DraftTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain);
+        base = "/xhandler/" + nameOf(domain) + "/api/v1";
     }
 
     @AfterEach
@@ -233,7 +233,7 @@ class DraftTest {
     void viewers_cant_create_edit_or_issue_drafts() {
         UUID other = newDomain();
         UUID otherCompany = companies.verified(other, "fake");
-        String otherBase = "/api/v1/domains/" + nameOf(other);
+        String otherBase = "/xhandler/" + nameOf(other) + "/api/v1";
         String id = as("alice").body(draft("Invoice", Map.of())).post(otherBase + "/companies/" + otherCompany + "/drafts")
                 .then().statusCode(201).extract().path("id");
         Api.grant("alice", other, "xhandler.domain_viewer", "dave");
@@ -325,10 +325,10 @@ class DraftTest {
     void another_domains_drafts_are_not_found() {
         String id = create(draft("Invoice", Map.of())).path("id");
         UUID bobs = domainOf("bob");
-        as("bob").get("/api/v1/domains/" + nameOf(domain) + "/drafts/" + id).then().statusCode(404);
-        as("bob").get("/api/v1/domains/" + nameOf(bobs) + "/drafts/" + id).then().statusCode(404);
-        as("bob").post("/api/v1/domains/" + nameOf(bobs) + "/drafts/" + id + "/issue").then().statusCode(404);
-        as("bob").body(draft("Invoice", Map.of())).post("/api/v1/domains/" + nameOf(bobs) + "/companies/" + company + "/drafts").then().statusCode(404);
+        as("bob").get("/xhandler/" + nameOf(domain) + "/api/v1/drafts/" + id).then().statusCode(404);
+        as("bob").get("/xhandler/" + nameOf(bobs) + "/api/v1/drafts/" + id).then().statusCode(404);
+        as("bob").post("/xhandler/" + nameOf(bobs) + "/api/v1/drafts/" + id + "/issue").then().statusCode(404);
+        as("bob").body(draft("Invoice", Map.of())).post("/xhandler/" + nameOf(bobs) + "/api/v1/companies/" + company + "/drafts").then().statusCode(404);
     }
 
     @Test
@@ -340,7 +340,7 @@ class DraftTest {
 
         String id = create(draft("Invoice", Map.of())).path("id");
         String link = URI.create(as("alice").post(base + "/drafts/" + id + "/issue").then().statusCode(201).extract().<String>path("access_url")).getPath();
-        given().get("/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1)).then().statusCode(200)
+        given().get("/xhandler/api/v1/public/documents/" + link.substring(link.lastIndexOf('/') + 1)).then().statusCode(200)
                 .body("libro_reclamaciones_url", equalTo("https://empresa.example/reclamaciones"));
 
         // Blank removes it

@@ -14,7 +14,8 @@ export default defineConfig([
     output: { path: "src/app/client/xhandler" },
     parser: {
       patch: {
-        input: (spec) => patchXhandlerSpec(spec as Parameters<typeof patchXhandlerSpec>[0]),
+        input: (spec) =>
+          patchXhandlerSpec(spec as Parameters<typeof patchXhandlerSpec>[0]),
       },
     },
     plugins: ["@hey-api/client-axios"],
@@ -26,7 +27,9 @@ export default defineConfig([
     parser: {
       patch: {
         input: (spec) =>
-          patchXhandlerAdminSpec(spec as Parameters<typeof patchXhandlerAdminSpec>[0]),
+          patchXhandlerAdminSpec(
+            spec as Parameters<typeof patchXhandlerAdminSpec>[0],
+          ),
       },
     },
     plugins: ["@hey-api/client-axios"],
@@ -36,7 +39,8 @@ export default defineConfig([
     output: { path: "src/app/client/searchpe" },
     parser: {
       patch: {
-        input: (spec) => patchSearchpeSpec(spec as Parameters<typeof patchSearchpeSpec>[0]),
+        input: (spec) =>
+          patchSearchpeSpec(spec as Parameters<typeof patchSearchpeSpec>[0]),
       },
     },
     plugins: ["@hey-api/client-axios"],

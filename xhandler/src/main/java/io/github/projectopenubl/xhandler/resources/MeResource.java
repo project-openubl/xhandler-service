@@ -13,7 +13,7 @@ import java.util.List;
 import org.eclipse.microprofile.openapi.annotations.Operation;
 
 /** The caller: their mirrored user and global permissions (DESIGN.md §6). */
-@Path("/api/v1/me")
+@Path("/{domain}/api/v1/me")
 public class MeResource {
 
     private final CurrentActor currentActor;

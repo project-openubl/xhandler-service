@@ -11,10 +11,10 @@ is answered on that basis by the domain.
 
 ## Domain deletion
 
-1. Before deleting, the domain exports what it must keep: `POST /api/v1/domains/{domain}/exports`
+1. Before deleting, the domain exports what it must keep: `POST /xhandler/{domain}/api/v1/exports`
    → parts (ZIPs with XML, CDR, PDF and JSON, plus an index). The service enforces no retention
    (DESIGN.md §13): keeping the copies is the domain's duty.
-2. Its owners delete its companies, then the domain: `DELETE /api/v1/domains/{domain}` (OWNER)
+2. Its owners delete its companies, then the domain: `DELETE /xhandler/default/api/v1/domains/{name}` (OWNER)
    answers `202`; the domain shows as deleting until the `domains.delete` job has deleted its
    files and every row, the domain's own included. Nothing is kept.
 3. A failed `domains.delete` job leaves the domain `deleting`: read the job's error and enqueue

@@ -21,7 +21,7 @@ under one prefix each; the UI server (Express in production, Vite in development
 `/q/health`). No CORS, and the browser never learns the backend URLs. searchpe is optional:
 without `SEARCHPE_API_URL` its proxy, its navigation and its routes don't exist.
 
-`ApiStatusProvider` polls `GET /api/v1/status` (xhandler, public) and searchpe's
+`ApiStatusProvider` polls `GET /xhandler/api/v1/status` (xhandler, public) and searchpe's
 `/q/health/ready`; each product's sidebar group shows only while its backend answers. Neither
 blocks the shell.
 

@@ -63,7 +63,7 @@ class DataProtectionTest {
     /** A fresh domain with alice as owner. */
     UUID newDomain(String name) {
         Api.canCreateDomains("alice");
-        UUID domain = UUID.fromString(as("alice").body(Map.of("name", name)).post("/api/v1/domains").then().statusCode(201)
+        UUID domain = UUID.fromString(as("alice").body(Map.of("name", name)).post("/xhandler/default/api/v1/domains").then().statusCode(201)
                 .extract().path("id"));
         Api.named(domain, name);
         return domain;
@@ -84,7 +84,7 @@ class DataProtectionTest {
         UUID domain = newDomain(name);
         UUID company = companies.verified(domain, "fake");
         docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
-        String base = "/api/v1/domains/" + nameOf(domain);
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
         String export = as("alice").post(base + "/exports").then().statusCode(202)
                 .body("keySet()", containsInAnyOrder("id", "status", "parts", "documents", "detail", "created_at", "done_at"))
                 .extract().path("id");
@@ -109,30 +109,30 @@ class DataProtectionTest {
     void an_empty_domain_is_deleted_at_once_as_in_pulpcore() {
         String name = randomDomainName();
         UUID domain = newDomain(name);
-        String base = "/api/v1/domains/" + nameOf(domain);
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
         files.put(domain, "un archivo".getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
         // Owners only: an admin can't
         Api.grant("alice", domain, "xhandler.domain_admin", "dave");
-        as("dave").delete(base).then().statusCode(403);
+        as("dave").delete(Api.self(base)).then().statusCode(403);
 
         // Refused while it has companies (pulpcore's protected repositories); deleting them first lets it go
         String ruc = Api.randomRuc();
         UUID company = Api.createCompany("alice", domain, ruc);
-        as("alice").delete(base).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
+        as("alice").delete(Api.self(base)).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
         as("alice").delete(base + "/companies/" + company).then().statusCode(202);
 
         // Asynchronous, as pulpcore: 202 while a job deletes it, and its pages are gone at once
-        as("alice").delete(base).then().statusCode(202).body("status", equalTo("deleting"));
-        as("alice").delete(base).then().statusCode(404);
-        await().atMost(Duration.ofSeconds(30)).until(() -> as("alice").get(base).then().extract().statusCode() == 404);
-        as("alice").queryParam("name", name).get("/api/v1/domains").then().statusCode(200).body("items.name", not(hasItem(name)));
+        as("alice").delete(Api.self(base)).then().statusCode(202).body("status", equalTo("deleting"));
+        as("alice").delete(Api.self(base)).then().statusCode(404);
+        await().atMost(Duration.ofSeconds(30)).until(() -> as("alice").get(Api.self(base)).then().extract().statusCode() == 404);
+        as("alice").queryParam("name", name).get("/xhandler/default/api/v1/domains").then().statusCode(200).body("items.name", not(hasItem(name)));
         // For good, as pulpcore: no row of it is left, the domain's own included
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain));
         assertEquals(0, count(domain, "SELECT count(*) FROM xhandler.company WHERE domain_id = :p", domain));
         assertTrue(files.list(io.github.projectopenubl.xhandler.files.FileStore.keyOf(domain, "")).isEmpty(), "every file of the domain is gone");
         // Its name is released
-        as("alice").body(Map.of("name", name)).post("/api/v1/domains").then().statusCode(201);
+        as("alice").body(Map.of("name", name)).post("/xhandler/default/api/v1/domains").then().statusCode(201);
     }
 
     @Test
@@ -142,25 +142,25 @@ class DataProtectionTest {
         // Marked deleting without a job, so nothing removes it under the test
         sql("UPDATE xhandler.domain SET status = 'deleting' WHERE id = :t", Map.of("t", domain));
 
-        as("alice").queryParam("name", name).get("/api/v1/domains").then().statusCode(200)
+        as("alice").queryParam("name", name).get("/xhandler/default/api/v1/domains").then().statusCode(200)
                 .body("items[0].status", equalTo("deleting"));
-        as("alice").get("/api/v1/domains/" + name).then().statusCode(404);
-        as("alice").body(Map.of("ruc", Api.randomRuc(), "razon_social", "X")).post("/api/v1/domains/" + name + "/companies")
+        as("alice").get("/xhandler/default/api/v1/domains/" + name).then().statusCode(404);
+        as("alice").body(Map.of("ruc", Api.randomRuc(), "razon_social", "X")).post("/xhandler/" + name + "/api/v1/companies")
                 .then().statusCode(404);
     }
 
     @Test
     void a_domain_with_companies_is_not_deleted() {
         UUID domain = newDomain(randomDomainName());
-        String base = "/api/v1/domains/" + nameOf(domain);
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
         UUID company = companies.verified(domain, "fake");
         docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted"));
         // A deactivated company still holds the domain
         as("alice").post(base + "/companies/" + company + "/deactivate").then().statusCode(200);
-        as("alice").delete(base).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
+        as("alice").delete(Api.self(base)).then().statusCode(409).body("kind", equalTo("domain_has_companies"));
         // Once its company (with its documents) is deleted, the domain can go too
         as("alice").delete(base + "/companies/" + company).then().statusCode(202);
-        as("alice").delete(base).then().statusCode(202).body("status", equalTo("deleting"));
+        as("alice").delete(Api.self(base)).then().statusCode(202).body("status", equalTo("deleting"));
         await().atMost(Duration.ofSeconds(30)).until(() -> count(domain, "SELECT count(*) FROM xhandler.domain WHERE id = :p", domain) == 0);
 
     }

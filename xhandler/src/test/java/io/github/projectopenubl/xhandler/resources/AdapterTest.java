@@ -42,7 +42,7 @@ class AdapterTest {
     void setUp() {
         domain = domainOf("alice");
         company = companies.verified(domain, "fake");
-        base = "/api/v1/domains/" + nameOf(domain) + "/companies/" + company;
+        base = "/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company;
         ruc = as("alice").get(base).then().extract().path("ruc");
     }
 
@@ -52,7 +52,7 @@ class AdapterTest {
     }
 
     String status(String id) {
-        return as("alice").get("/api/v1/domains/" + nameOf(domain) + "/documents/" + id).then().extract().path("status");
+        return as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/documents/" + id).then().extract().path("status");
     }
 
     @Test
@@ -85,9 +85,9 @@ class AdapterTest {
     @Test
     void nubefact_clients_switch_by_changing_url_and_token() {
         String token = as("alice").body(Map.of("label", "ERP antiguo")).post(base + "/adapter-tokens/nubefact").then().statusCode(201)
-                .body("keySet()", containsInAnyOrder("id", "token", "url")).body("url", equalTo("/api/v1/public/nubefact/" + company))
+                .body("keySet()", containsInAnyOrder("id", "token", "url")).body("url", equalTo("/xhandler/api/v1/public/nubefact/" + company))
                 .extract().path("token");
-        String url = "/api/v1/public/nubefact/" + company;
+        String url = "/xhandler/api/v1/public/nubefact/" + company;
         Map<String, Object> factura = Map.of("operacion", "generar_comprobante", "tipo_de_comprobante", 1, "serie", "F779",
                 "numero", 3, "cliente_tipo_de_documento", "6", "cliente_numero_de_documento", "20111111111",
                 "cliente_denominacion", "CLIENTE SAC", "moneda", 1,
@@ -110,7 +110,7 @@ class AdapterTest {
                 .extract().path("token");
         as("alice").get(base + "/adapter-tokens").then().statusCode(200).body("label", org.hamcrest.Matchers.hasItem("ERP"))
                 .body("token", org.hamcrest.Matchers.everyItem(org.hamcrest.Matchers.nullValue()));
-        String url = "/api/v1/public/nubefact/" + company;
+        String url = "/xhandler/api/v1/public/nubefact/" + company;
         java.util.function.Function<Map<String, Object>, Map<String, Object>> factura = extra -> {
             Map<String, Object> f = new java.util.HashMap<>(Map.of("operacion", "generar_comprobante", "tipo_de_comprobante", 1, "serie", "F780",
                     "numero", 1, "cliente_tipo_de_documento", "6", "cliente_numero_de_documento", "20111111111",
@@ -129,9 +129,9 @@ class AdapterTest {
 
         // Another company of the domain uses the same number with its own token
         UUID other = companies.verified(domain, "fake");
-        String otherToken = as("alice").body(Map.of("label", "ERP 2")).post("/api/v1/domains/" + nameOf(domain) + "/companies/" + other + "/adapter-tokens/nubefact")
+        String otherToken = as("alice").body(Map.of("label", "ERP 2")).post("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + other + "/adapter-tokens/nubefact")
                 .then().statusCode(201).extract().path("token");
-        given().contentType("application/json").header("Authorization", otherToken).body(factura.apply(Map.of())).post("/api/v1/public/nubefact/" + other)
+        given().contentType("application/json").header("Authorization", otherToken).body(factura.apply(Map.of())).post("/xhandler/api/v1/public/nubefact/" + other)
                 .then().statusCode(200).body("numero", equalTo(1));
         // A token voids only its own documents
         String apiDoc = as("alice").body(Map.of("serie", "F780", "document", Map.of("kind", "Invoice", "spec", Map.of(
