@@ -90,10 +90,11 @@ public final class DefaultAccessPolicies {
         // pulpcore's DomainViewSet (viewsets/domain.py); "myPermissions" is the caller's permissions in
         // the domain; "migrate" acts on the request's domain
         policy("domains", DomainResource.class, Model.DOMAIN, "pk")
-                .allow(List.of("list", "get", "myPermissions"))
+                .allow(List.of("list", "get", "myPermissions", "requestDomainPermissions"))
                 .allow(List.of("create"), "has_model_perms:xhandler.add_domain")
                 .allow(List.of("update", "partialUpdate", "migrate", "setLabel", "unsetLabel"), "has_model_or_obj_perms:xhandler.change_domain")
                 .allow(List.of("delete"), "has_model_or_obj_perms:xhandler.delete_domain")
+                .allow(List.of("listObjectRoles", "addObjectRole", "removeObjectRole"), "has_model_or_obj_perms:xhandler.manage_roles_domain")
                 .scoped()
                 .creationHook("add_roles_for_object_creator", List.of("xhandler.domain_owner"));
         // pulpcore's TaskViewSet (viewsets/task.py); purge is limited to deletable tasks by the queryset
@@ -101,6 +102,8 @@ public final class DefaultAccessPolicies {
                 .allow(List.of("list", "get", "purge"))
                 .allow(List.of("delete"), "has_model_or_domain_or_obj_perms:xhandler.delete_task")
                 .allow(List.of("cancel"), "has_model_or_domain_or_obj_perms:xhandler.change_task")
+                .allow(List.of("myPermissions"))
+                .allow(List.of("listObjectRoles", "addObjectRole", "removeObjectRole"), "has_model_or_domain_or_obj_perms:xhandler.manage_roles_task")
                 .scoped()
                 .creationHook("add_roles_for_object_creator", List.of("xhandler.task_owner"));
         // pulpcore's GroupViewSet and GroupUserViewSet (viewsets/user.py); group role assignments are
@@ -108,10 +111,12 @@ public final class DefaultAccessPolicies {
         policy("groups", GroupResource.class, Model.GROUP, "groupId")
                 .allow(List.of("list", "get"))
                 .allow(List.of("create"), "has_model_perms:xhandler.add_group")
-                .allow(List.of("update"), "has_model_or_obj_perms:xhandler.change_group")
+                .allow(List.of("update", "replace"), "has_model_or_obj_perms:xhandler.change_group")
                 .allow(List.of("delete"), "has_model_or_obj_perms:xhandler.delete_group")
                 .allow(List.of("listUsers"), "has_model_or_obj_perms:xhandler.view_group")
                 .allow(List.of("addUser", "removeUser"), "has_model_or_obj_perms:xhandler.change_group")
+                .allow(List.of("myPermissions"))
+                .allow(List.of("listObjectRoles", "addObjectRole", "removeObjectRole"), "has_model_or_obj_perms:xhandler.manage_roles_group")
                 .admin(List.of("listRoles", "getRole", "addRole", "removeRole"))
                 .scoped()
                 .creationHook("add_roles_for_object_creator", List.of("xhandler.group_owner"));

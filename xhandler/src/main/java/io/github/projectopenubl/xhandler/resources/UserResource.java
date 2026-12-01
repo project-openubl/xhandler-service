@@ -46,7 +46,7 @@ public class UserResource {
         this.currentActor = currentActor;
     }
 
-    @Operation(operationId = "listUsers", summary = "Lista los usuarios (permiso xhandler.view_user)")
+    @Operation(operationId = "listUsers", summary = "Lista los usuarios (solo superusuario)")
     @GET
     @Transactional
     public PageRepresentation<UserRepresentation> list(
@@ -62,7 +62,7 @@ public class UserResource {
         return PageRepresentation.of(users.list(username, email, active, query, from, size), users.count(username, email, active, query), size, from);
     }
 
-    @Operation(operationId = "getUser", summary = "Un usuario con sus grupos (permiso xhandler.view_user)")
+    @Operation(operationId = "getUser", summary = "Un usuario con sus grupos (solo superusuario)")
     @GET
     @Path("/{userId}")
     @Transactional
@@ -74,7 +74,7 @@ public class UserResource {
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = UserRepresentation.class)))
     @APIResponse(responseCode = "409", description = "Nadie puede desactivarse a sí mismo (cannot_deactivate_self).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @Operation(operationId = "updateUser", summary = "Activa o desactiva un usuario (permiso xhandler.change_user)")
+    @Operation(operationId = "updateUser", summary = "Activa o desactiva un usuario (solo superusuario)")
     @PATCH
     @Path("/{userId}")
     @Transactional

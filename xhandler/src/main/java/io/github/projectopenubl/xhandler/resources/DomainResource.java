@@ -1,5 +1,8 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.managers.ObjectRolesManager;
+import io.github.projectopenubl.xhandler.representations.idm.NestedRoleRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.ObjectRolesRepresentation;
 import io.github.projectopenubl.xhandler.jobs.JobStore;
 import io.github.projectopenubl.xhandler.jobs.handlers.DomainDeletionJob;
 import io.github.projectopenubl.xhandler.jobs.handlers.DomainMigrateJob;
@@ -93,10 +96,13 @@ public class DomainResource {
     private final DomainStorageManager storage;
     private final ObjectMapper json;
     private final Validator validator;
+    private final ObjectRolesManager objectRoles;
 
     public DomainResource(MembershipProvider membership, CurrentActor currentActor, DomainAccess access, Rbac rbac, AuditManager auditor,
             DomainProvider domainProvider, CreationHooks creationHooks, ModelToRepresentation modelToRepresentation,
-            RepresentationToModel representationToModel, JobStore jobStore, DomainStorageManager storage, ObjectMapper json, Validator validator) {
+            RepresentationToModel representationToModel, JobStore jobStore, DomainStorageManager storage, ObjectMapper json, Validator validator,
+            ObjectRolesManager objectRoles) {
+        this.objectRoles = objectRoles;
         this.membership = membership;
         this.currentActor = currentActor;
         this.access = access;
@@ -230,6 +236,66 @@ public class DomainResource {
     public MyPermissionsRepresentation myPermissions(@PathParam("pk") UUID pk) {
         visible(pk);
         return new MyPermissionsRepresentation(List.copyOf(rbac.effectivePermissions(pk)));
+    }
+
+    /**
+     * The caller's effective permissions in the request's domain (the path prefix), as {@code
+     * migrate} acts on it: global ones, domain-level ones and those on the Domain object. Answers
+     * for anyone, even without {@code view_domain} (a user with only domain-level roles works in a
+     * domain they can't list, as in pulpcore), so the UI gates a domain's pages with it; an empty
+     * list when the caller holds nothing there.
+     */
+    @Operation(operationId = "getRequestDomainPermissions")
+    @GET
+    @Path("/my_permissions")
+    @Transactional
+    public MyPermissionsRepresentation requestDomainPermissions(@PathParam("domain") String requestDomain) {
+        UUID domainId = access.idOf(requestDomain);
+        return new MyPermissionsRepresentation(List.copyOf(rbac.effectivePermissions(domainId)));
+    }
+
+    // pulpcore's RolesMixin: who holds which role on this object
+
+    @Operation(operationId = "domainListRoles")
+    @GET
+    @Path("/{pk}/list_roles")
+    @Transactional
+    public ObjectRolesRepresentation listObjectRoles(@PathParam("pk") UUID pk) {
+        existing(pk);
+        return objectRoles.list(Model.DOMAIN, pk);
+    }
+
+    @APIResponse(responseCode = "201", description = "Rol asignado sobre el objeto (el cuerpo recibido).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = NestedRoleRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido, rol sin permisos sobre este tipo, o ya asignado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "domainAddRole")
+    @POST
+    @Path("/{pk}/add_role")
+    @Transactional
+    public Response addObjectRole(@PathParam("pk") UUID pk, NestedRoleRepresentation request) {
+        existing(pk);
+        return Response.status(201).entity(objectRoles.add(Model.DOMAIN, pk, request)).build();
+    }
+
+    @APIResponse(responseCode = "201", description = "Rol quitado del objeto (el cuerpo recibido).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = NestedRoleRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido, o no asignado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "domainRemoveRole")
+    @POST
+    @Path("/{pk}/remove_role")
+    @Transactional
+    public Response removeObjectRole(@PathParam("pk") UUID pk, NestedRoleRepresentation request) {
+        existing(pk);
+        return Response.status(201).entity(objectRoles.remove(Model.DOMAIN, pk, request)).build();
+    }
+
+    /** A domain that exists, for actions the access policy already allowed on it; else 404. */
+    private void existing(UUID pk) {
+        if (membership.getDomainName(pk).isEmpty()) {
+            throw ApiException.notFound();
+        }
     }
 
     /** A domain the caller may view, entered for row-level security; else 404 (pulp's queryset scoping). */

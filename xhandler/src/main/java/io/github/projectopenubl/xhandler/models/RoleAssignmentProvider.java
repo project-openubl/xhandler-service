@@ -24,6 +24,15 @@ public interface RoleAssignmentProvider {
         }
     }
 
+    /** One object-level assignment, for pulp's {@code list_roles}: the role and who holds it. */
+    record ObjectRole(String role, Principal principal, String principalName) {}
+
+    /** Every object-level assignment on one object (content type and id), by role then name. */
+    List<ObjectRole> getObjectRoles(String contentType, String objectId);
+
+    /** Removes one object-level assignment; false when it wasn't there. */
+    boolean deleteObjectAssignment(Principal principal, UUID principalId, UUID roleId, String contentType, String objectId);
+
     /** Every assignment of a principal, oldest first. */
     List<RoleAssignmentModel> getAssignments(Principal principal, UUID principalId);
 

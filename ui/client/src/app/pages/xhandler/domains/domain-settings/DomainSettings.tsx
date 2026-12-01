@@ -53,6 +53,7 @@ import { taskErrorText } from "@app/queries/xhandler/tasks";
 import { useLastDomainStore } from "@app/stores/useLastDomainStore";
 import { getMutationErrorMessage } from "@app/utils/apiError";
 
+import { DomainAccessCard } from "./components/DomainAccessCard";
 import { notificationEmailSchema } from "./notificationEmailSchema";
 
 const permissionCount = (count: number) =>
@@ -179,6 +180,11 @@ export const DomainSettings: React.FC = () => {
           <StackItem>
             <NotificationEmailCard />
           </StackItem>
+          {domain ? (
+            <StackItem>
+              <DomainAccessCard domain={domain} />
+            </StackItem>
+          ) : null}
           {domain ? (
             <StackItem>
               <DeleteDomainCard domain={domain} />

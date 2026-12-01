@@ -48,6 +48,31 @@ public class JpaRoleAssignmentProvider implements RoleAssignmentProvider {
     }
 
     @Override
+    public List<ObjectRole> getObjectRoles(String contentType, String objectId) {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery("""
+                        SELECT r.name, 'user', u.username FROM xhandler.user_role a
+                          JOIN xhandler.role r ON r.id = a.role_id JOIN xhandler.app_user u ON u.id = a.user_id
+                         WHERE a.content_type = :t AND a.object_id = :o
+                        UNION ALL
+                        SELECT r.name, 'group', g.name FROM xhandler.group_role a
+                          JOIN xhandler.role r ON r.id = a.role_id JOIN xhandler.app_group g ON g.id = a.group_id
+                         WHERE a.content_type = :t AND a.object_id = :o
+                        ORDER BY 1, 3""")
+                .setParameter("t", contentType).setParameter("o", objectId).getResultList();
+        return rows.stream().map(r -> new ObjectRole((String) r[0], "user".equals(r[1]) ? Principal.USER : Principal.GROUP, (String) r[2]))
+                .toList();
+    }
+
+    @Override
+    public boolean deleteObjectAssignment(Principal p, UUID principalId, UUID roleId, String contentType, String objectId) {
+        return em.createNativeStatement("DELETE FROM xhandler." + p.table + " WHERE " + p.column
+                        + " = :p AND role_id = :r AND content_type = :t AND object_id = :o")
+                .setParameter("p", principalId).setParameter("r", roleId).setParameter("t", contentType).setParameter("o", objectId)
+                .execute() > 0;
+    }
+
+    @Override
     public void deleteAssignment(Principal p, UUID assignmentId) {
         em.createNativeStatement("DELETE FROM xhandler." + p.table + " WHERE id = :id").setParameter("id", assignmentId).execute();
     }

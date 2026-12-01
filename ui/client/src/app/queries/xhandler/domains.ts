@@ -15,13 +15,19 @@ import {
   createDomain,
   deleteDomain,
   type Domain,
+  domainAddRole,
+  domainListRoles,
+  domainRemoveRole,
   getDomain,
   getMyDomainPermissions,
+  getRequestDomainPermissions,
   listDomains,
   type ListDomainsData,
   listTasks,
   type MigrateDomainStorage,
   migrateDomainStorage,
+  type NestedRole,
+  type ObjectRoles,
   type PageDomain,
   partialUpdateDomain,
   type PatchDomain,
@@ -85,6 +91,7 @@ export const domainKeys = {
   detail: (domain: string) => [...domainKeys.all(), "detail", domain] as const,
   myPermissions: (domain: string) =>
     [...domainKeys.detail(domain), "my_permissions"] as const,
+  roles: (domain: string) => [...domainKeys.detail(domain), "roles"] as const,
 };
 
 type DomainListOptions = Omit<
@@ -168,25 +175,25 @@ export const useSuspenseDomainDetailQuery = ({ domain }: { domain: string }) =>
   useSuspenseQuery(domainDetailQueryOptions({ domain }));
 
 /**
- * `GET /domains/{pk}/my_permissions`: the caller's permissions in the domain named `domain` (global
- * ones, those on the objects inside it and those on the Domain object; ADR 0004).
+ * `GET /{domain}/api/v1/domains/my_permissions/`: the caller's permissions in the domain named
+ * `domain` (global ones, those on the objects inside it and those on the Domain object; ADR 0004).
+ * Read by name on the request's domain, so a user with only domain-level roles (who can't list the
+ * domain, as in pulpcore) still gets them.
  */
 export const myDomainPermissionsQueryOptions = ({
   domain,
 }: {
   domain: string;
 }) =>
-  queryOptions<string[], XhandlerAxiosError | DomainNotFoundError>({
+  queryOptions<string[], XhandlerAxiosError>({
     queryKey: domainKeys.myPermissions(domain),
-    queryFn: async () => {
-      const found = await findDomainByName(domain);
-      return (
-        await getMyDomainPermissions({
-          path: { domain: DEFAULT_DOMAIN, pk: domainPk(found) },
+    queryFn: async () =>
+      (
+        await getRequestDomainPermissions({
+          path: { domain },
           throwOnError: true,
         })
-      ).data.permissions;
-    },
+      ).data.permissions,
   });
 
 export const useMyDomainPermissionsQuery = ({ domain }: { domain: string }) =>
@@ -510,3 +517,100 @@ export const useDomainDeleteMutation = (
     onError: options?.onError,
   });
 };
+
+/**
+ * pulpcore's `list_roles` on the Domain object (`manage_roles_domain`): who holds which role on
+ * the domain itself.
+ */
+export const domainObjectRolesQueryOptions = ({
+  name,
+  pk,
+}: {
+  name: string;
+  pk: string;
+}) =>
+  queryOptions<ObjectRoles, XhandlerAxiosError>({
+    queryKey: [...domainKeys.roles(name), pk],
+    queryFn: async () =>
+      (
+        await domainListRoles({
+          path: { domain: DEFAULT_DOMAIN, pk },
+          throwOnError: true,
+        })
+      ).data,
+  });
+
+export const useDomainObjectRolesQuery = ({
+  domain,
+  enabled = true,
+}: {
+  domain: Domain;
+  enabled?: boolean;
+}) =>
+  useQuery({
+    ...domainObjectRolesQueryOptions({
+      name: domain.name ?? "",
+      pk: domainPk(domain),
+    }),
+    enabled,
+  });
+
+export interface IDomainObjectRoleVariables {
+  domain: Domain;
+  body: NestedRole;
+}
+
+const useDomainObjectRoleMutation = ({
+  action,
+  options,
+}: {
+  action: "add" | "remove";
+  options?: IMutationCallbacks<
+    NestedRole,
+    IDomainObjectRoleVariables,
+    XhandlerAxiosError
+  >;
+}) => {
+  const queryClient = useQueryClient();
+  return useMutation<
+    NestedRole,
+    XhandlerAxiosError,
+    IDomainObjectRoleVariables
+  >({
+    mutationFn: async ({ domain, body }) => {
+      const request = action === "add" ? domainAddRole : domainRemoveRole;
+      return (
+        await request({
+          path: { domain: DEFAULT_DOMAIN, pk: domainPk(domain) },
+          body,
+          throwOnError: true,
+        })
+      ).data;
+    },
+    onSuccess: async (data, variables) => {
+      await queryClient.invalidateQueries({
+        queryKey: domainKeys.roles(variables.domain.name ?? ""),
+      });
+      await options?.onSuccess?.(data, variables);
+    },
+    onError: options?.onError,
+  });
+};
+
+/** pulpcore's `add_role` on the Domain object: `201` echoing the role, users and groups. */
+export const useDomainAddRoleMutation = (
+  options?: IMutationCallbacks<
+    NestedRole,
+    IDomainObjectRoleVariables,
+    XhandlerAxiosError
+  >,
+) => useDomainObjectRoleMutation({ action: "add", options });
+
+/** pulpcore's `remove_role` on the Domain object. */
+export const useDomainRemoveRoleMutation = (
+  options?: IMutationCallbacks<
+    NestedRole,
+    IDomainObjectRoleVariables,
+    XhandlerAxiosError
+  >,
+) => useDomainObjectRoleMutation({ action: "remove", options });

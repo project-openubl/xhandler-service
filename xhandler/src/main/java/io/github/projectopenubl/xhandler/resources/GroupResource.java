@@ -1,5 +1,9 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.managers.ObjectRolesManager;
+import io.github.projectopenubl.xhandler.representations.idm.NestedRoleRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.ObjectRolesRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.MyPermissionsRepresentation;
 import io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 
@@ -31,6 +35,7 @@ import jakarta.validation.Valid;
 import jakarta.ws.rs.DELETE;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.PATCH;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
@@ -52,9 +57,11 @@ public class GroupResource {
     private final RoleAssignmentManager assignments;
     private final Rbac rbac;
     private final CreationHooks creationHooks;
+    private final ObjectRolesManager objectRoles;
 
     public GroupResource(GroupManager groupManager, GroupProvider groups, RoleAssignmentManager assignments, Rbac rbac,
-            CreationHooks creationHooks) {
+            CreationHooks creationHooks, ObjectRolesManager objectRoles) {
+        this.objectRoles = objectRoles;
         this.rbac = rbac;
         this.creationHooks = creationHooks;
         this.groupManager = groupManager;
@@ -86,7 +93,7 @@ public class GroupResource {
 
     @APIResponse(responseCode = "201", description = "Grupo creado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = GroupRepresentation.class)))
-    @APIResponse(responseCode = "409", description = "Ya existe un grupo con ese nombre (name_taken).",
+    @APIResponse(responseCode = "400", description = "Nombre inválido o ya usado por otro grupo (error en el campo name).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "createGroup", summary = "Crea un grupo (permiso xhandler.add_group)")
     @POST
@@ -111,13 +118,26 @@ public class GroupResource {
 
     @APIResponse(responseCode = "200", description = "Grupo renombrado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = GroupRepresentation.class)))
-    @APIResponse(responseCode = "409", description = "Ya existe un grupo con ese nombre (name_taken).",
+    @APIResponse(responseCode = "400", description = "Nombre inválido o ya usado por otro grupo (error en el campo name).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
     @Operation(operationId = "updateGroup", summary = "Renombra un grupo (permiso xhandler.change_group)")
     @PATCH
     @Path("/{groupId}")
     @Transactional
     public GroupRepresentation update(@PathParam("groupId") UUID groupId, @Valid GroupRequestRepresentation request) {
+        return detail(groupManager.rename(groupId, request.name()));
+    }
+
+    /** pulpcore's GroupViewSet update (PUT): the whole group, which is its name. */
+    @APIResponse(responseCode = "200", description = "Grupo reemplazado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = GroupRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Nombre inválido o ya usado por otro grupo (error en el campo name).",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "replaceGroup", summary = "Reemplaza un grupo (permiso xhandler.change_group)")
+    @PUT
+    @Path("/{groupId}")
+    @Transactional
+    public GroupRepresentation replace(@PathParam("groupId") UUID groupId, @Valid GroupRequestRepresentation request) {
         return detail(groupManager.rename(groupId, request.name()));
     }
 
@@ -222,6 +242,53 @@ public class GroupResource {
     }
 
     /** One group with its counts; lists leave them out (PageRepresentation). */
+    // pulpcore's RolesMixin: who holds which role on this object
+
+    @Operation(operationId = "groupListRoles")
+    @GET
+    @Path("/{groupId}/list_roles")
+    @Transactional
+    public ObjectRolesRepresentation listObjectRoles(@PathParam("groupId") UUID groupId) {
+        groupManager.getGroup(groupId);
+        return objectRoles.list(Model.GROUP, groupId);
+    }
+
+    @APIResponse(responseCode = "201", description = "Rol asignado sobre el objeto (el cuerpo recibido).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = NestedRoleRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido, rol sin permisos sobre este tipo, o ya asignado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "groupAddRole")
+    @POST
+    @Path("/{groupId}/add_role")
+    @Transactional
+    public Response addObjectRole(@PathParam("groupId") UUID groupId, NestedRoleRepresentation request) {
+        groupManager.getGroup(groupId);
+        return Response.status(201).entity(objectRoles.add(Model.GROUP, groupId, request)).build();
+    }
+
+    @APIResponse(responseCode = "201", description = "Rol quitado del objeto (el cuerpo recibido).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = NestedRoleRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido, o no asignado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "groupRemoveRole")
+    @POST
+    @Path("/{groupId}/remove_role")
+    @Transactional
+    public Response removeObjectRole(@PathParam("groupId") UUID groupId, NestedRoleRepresentation request) {
+        groupManager.getGroup(groupId);
+        return Response.status(201).entity(objectRoles.remove(Model.GROUP, groupId, request)).build();
+    }
+
+    /** pulp's {@code my_permissions}: the caller's object-level permissions on the group. */
+    @Operation(operationId = "getMyGroupPermissions")
+    @GET
+    @Path("/{groupId}/my_permissions")
+    @Transactional
+    public MyPermissionsRepresentation myPermissions(@PathParam("groupId") UUID groupId) {
+        groupManager.getGroup(groupId);
+        return new MyPermissionsRepresentation(List.copyOf(rbac.objectPermissions(Model.GROUP, groupId)));
+    }
+
     private GroupRepresentation detail(GroupModel g) {
         return toRepresentation(g, groups.getGroupCounts(g.id()));
     }

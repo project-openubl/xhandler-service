@@ -36,7 +36,7 @@ public class RoleResource {
         this.roles = roles;
     }
 
-    @Operation(operationId = "listRoles", summary = "Lista los roles (permiso xhandler.view_role)")
+    @Operation(operationId = "listRoles", summary = "Lista los roles (solo superusuario)")
     @GET
     @Transactional
     public PageRepresentation<RoleRepresentation> list(
@@ -54,18 +54,16 @@ public class RoleResource {
 
     @APIResponse(responseCode = "201", description = "Rol creado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = RoleRepresentation.class)))
-    @APIResponse(responseCode = "409", description = "Ya existe un rol con ese nombre (name_taken).",
+    @APIResponse(responseCode = "400", description = "Permiso desconocido, nombre inválido o ya usado por otro rol (errores por campo).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "400", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @Operation(operationId = "createRole", summary = "Crea un rol (permiso xhandler.add_role)")
+    @Operation(operationId = "createRole", summary = "Crea un rol (solo superusuario)")
     @POST
     @Transactional
     public Response create(@Valid RoleRequestRepresentation request) {
         return Response.status(201).entity(RoleManager.toRepresentation(roleManager.create(request))).build();
     }
 
-    @Operation(operationId = "getRole", summary = "Un rol (permiso xhandler.view_role)")
+    @Operation(operationId = "getRole", summary = "Un rol (solo superusuario)")
     @GET
     @Path("/{roleId}")
     @Transactional
@@ -75,13 +73,11 @@ public class RoleResource {
 
     @APIResponse(responseCode = "200", description = "Rol actualizado.",
             content = @Content(mediaType = "application/json", schema = @Schema(implementation = RoleRepresentation.class)))
-    @APIResponse(responseCode = "403", description = "Sin permiso, o el rol está bloqueado (role_locked).",
+    @APIResponse(responseCode = "403", description = "No es superusuario, o el rol está bloqueado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "409", description = "Ya existe un rol con ese nombre (name_taken).",
+    @APIResponse(responseCode = "400", description = "Permiso desconocido, nombre inválido o ya usado por otro rol (errores por campo).",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @APIResponse(responseCode = "400", description = "Permiso desconocido (unknown_permission) o nombre inválido.",
-            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @Operation(operationId = "updateRole", summary = "Cambia un rol no bloqueado (permiso xhandler.change_role)")
+    @Operation(operationId = "updateRole", summary = "Cambia un rol no bloqueado (solo superusuario)")
     @PATCH
     @Path("/{roleId}")
     @Transactional
@@ -90,9 +86,9 @@ public class RoleResource {
     }
 
     @APIResponse(responseCode = "204", description = "Rol eliminado, con sus asignaciones.")
-    @APIResponse(responseCode = "403", description = "Sin permiso, o el rol está bloqueado (role_locked).",
+    @APIResponse(responseCode = "403", description = "No es superusuario, o el rol está bloqueado.",
             content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
-    @Operation(operationId = "deleteRole", summary = "Elimina un rol no bloqueado (permiso xhandler.delete_role)")
+    @Operation(operationId = "deleteRole", summary = "Elimina un rol no bloqueado (solo superusuario)")
     @DELETE
     @Path("/{roleId}")
     @Transactional

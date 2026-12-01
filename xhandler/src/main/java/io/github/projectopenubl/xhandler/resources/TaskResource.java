@@ -1,5 +1,10 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.managers.ObjectRolesManager;
+import io.github.projectopenubl.xhandler.representations.idm.NestedRoleRepresentation;
+import io.github.projectopenubl.xhandler.representations.idm.ObjectRolesRepresentation;
+import io.github.projectopenubl.xhandler.security.Permission.Model;
+import io.github.projectopenubl.xhandler.representations.idm.MyPermissionsRepresentation;
 import io.github.projectopenubl.xhandler.jobs.JobStore;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.security.Rbac;
@@ -51,8 +56,11 @@ public class TaskResource {
     private final JobProvider jobProvider;
     private final ModelToRepresentation modelToRepresentation;
     private final Rbac rbac;
+    private final ObjectRolesManager objectRoles;
 
-    public TaskResource(DomainAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation, Rbac rbac) {
+    public TaskResource(DomainAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation, Rbac rbac,
+            ObjectRolesManager objectRoles) {
+        this.objectRoles = objectRoles;
         this.rbac = rbac;
         this.access = access;
         this.jobs = jobs;
@@ -234,6 +242,57 @@ public class TaskResource {
     private TaskRepresentation view(String domain, JobModel task) {
         return modelToRepresentation.toRepresentation(task, domain,
                 jobProvider.getChildTasks(List.of(task.getId())).getOrDefault(task.getId(), List.of()));
+    }
+
+    // pulpcore's RolesMixin: who holds which role on this object
+
+    @Operation(operationId = "taskListRoles")
+    @GET
+    @Path("/{taskId}/list_roles")
+    @Transactional
+    public ObjectRolesRepresentation listObjectRoles(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId) {
+        access.enter(domain);
+        task(taskId);
+        return objectRoles.list(Model.TASK, taskId);
+    }
+
+    @APIResponse(responseCode = "201", description = "Rol asignado sobre el objeto (el cuerpo recibido).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = NestedRoleRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido, rol sin permisos sobre este tipo, o ya asignado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "taskAddRole")
+    @POST
+    @Path("/{taskId}/add_role")
+    @Transactional
+    public Response addObjectRole(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId, NestedRoleRepresentation request) {
+        access.enter(domain);
+        task(taskId);
+        return Response.status(201).entity(objectRoles.add(Model.TASK, taskId, request)).build();
+    }
+
+    @APIResponse(responseCode = "201", description = "Rol quitado del objeto (el cuerpo recibido).",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = NestedRoleRepresentation.class)))
+    @APIResponse(responseCode = "400", description = "Rol, usuario o grupo desconocido, o no asignado.",
+            content = @Content(mediaType = "application/json", schema = @Schema(ref = "ApiError")))
+    @Operation(operationId = "taskRemoveRole")
+    @POST
+    @Path("/{taskId}/remove_role")
+    @Transactional
+    public Response removeObjectRole(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId, NestedRoleRepresentation request) {
+        access.enter(domain);
+        task(taskId);
+        return Response.status(201).entity(objectRoles.remove(Model.TASK, taskId, request)).build();
+    }
+
+    /** pulp's {@code my_permissions}: the caller's object-level permissions on the task. */
+    @Operation(operationId = "getMyTaskPermissions")
+    @GET
+    @Path("/{taskId}/my_permissions")
+    @Transactional
+    public MyPermissionsRepresentation myPermissions(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId) {
+        access.enter(domain);
+        task(taskId);
+        return new MyPermissionsRepresentation(List.copyOf(rbac.objectPermissions(Model.TASK, taskId)));
     }
 
     private JobModel task(UUID id) {
