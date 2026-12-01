@@ -5,8 +5,6 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.transaction.Transactional;
 import java.time.LocalDate;
-import java.util.List;
-import java.util.UUID;
 
 @ApplicationScoped
 @Transactional(Transactional.TxType.MANDATORY)
@@ -26,21 +24,6 @@ public class JpaMaintenanceProvider implements MaintenanceProvider {
     @Override
     public int purgeIdempotencyKeys() {
         return ((Number) em.createNativeQuery("SELECT xhandler.purge_idempotency_keys(interval '24 hours')").getSingleResult()).intValue();
-    }
-
-    @Override
-    public List<ExpiredDocument> getExpiredDocuments() {
-        @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, document_id FROM xhandler.expired_documents(500)").getResultList();
-        return rows.stream().map(r -> new ExpiredDocument((UUID) r[0], (UUID) r[1])).toList();
-    }
-
-    @Override
-    public List<String> purgeDocuments(UUID domainId, List<UUID> documentIds) {
-        @SuppressWarnings("unchecked")
-        List<String> keys = em.createNativeQuery("SELECT * FROM xhandler.purge_documents(:t, cast(:ids AS uuid[]))")
-                .setParameter("t", domainId).setParameter("ids", documentIds.toArray(UUID[]::new)).getResultList();
-        return keys;
     }
 
     @Override

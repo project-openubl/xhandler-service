@@ -34,6 +34,8 @@ spec:
     - { name: XHANDLER_VAULT_SOFTWARE_ALLOW_IN_PRODUCTION, value: "true" }
     - { name: XHANDLER_VAULT_SOFTWARE_CURRENT_MASTER_KEY, value: ci }
     - { name: XHANDLER_VAULT_SOFTWARE_MASTER_KEYS_CI, value: "Y2ktbWFzdGVyLWtleS0wMDAwMDAwMDAwMDAwMDAwMDA=" }
+    # Multi-tenant, as the SaaS: the e2e creates its own domain (pulpcore's DOMAIN_ENABLED)
+    - { name: XHANDLER_DOMAINS_ENABLED, value: "true" }
     # Why a token is refused, in the logs the job dumps on failure
     - { name: QUARKUS_LOG_CATEGORY__IO_QUARKUS_OIDC__LEVEL, value: DEBUG }
   ui:

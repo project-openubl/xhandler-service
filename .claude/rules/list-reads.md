@@ -36,7 +36,6 @@ collection. A list the user scrolls gets a pager, a picker searches server-side.
 comment at the call):
 
 - searchpe `GET /versions` (the clean-up job keeps few versions);
-- xhandler `GET /domains` (one row per domain where the user holds a role);
 - xhandler `listAdapterTokens` (a company has a few adapter tokens);
 - xhandler `listCredentials` (one row per credential kind);
 - xhandler `listPseAuthorizations` (a handful per company, newest first);

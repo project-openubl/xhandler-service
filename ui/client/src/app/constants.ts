@@ -6,3 +6,9 @@ export const DEFAULT_REFETCH_INTERVAL = 5000;
 
 /** Page size for typeahead/dropdown pickers (one page per search term). */
 export const DROPDOWN_PAGE_SIZE = 10;
+
+/**
+ * The domain every xhandler installation has (pulpcore's `default`): with domains disabled
+ * (`/status` `domain_enabled: false`) it is the only one; it can't be renamed or deleted.
+ */
+export const DEFAULT_DOMAIN = "default";

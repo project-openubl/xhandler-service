@@ -32,6 +32,7 @@ export const DOMAIN_PERMISSION_ACTIONS = {
   "xhandler.manage_roles_domain": "asignar roles",
   "xhandler.add_company": "registrar empresas",
   "xhandler.change_company": "cambiar la empresa",
+  "xhandler.delete_company": "eliminar la empresa",
   "xhandler.change_certificate": "subir el certificado",
   "xhandler.change_credential": "cambiar las credenciales",
   "xhandler.manage_pse": "gestionar el PSE",
@@ -42,13 +43,14 @@ export const DOMAIN_PERMISSION_ACTIONS = {
   "xhandler.change_email_suppression": "quitar direcciones suprimidas",
   "xhandler.change_notification": "cambiar los ajustes de avisos",
   "xhandler.export_domain": "exportar el dominio",
-  "xhandler.delete_domain": "pedir la salida del dominio",
+  "xhandler.delete_domain": "eliminar el dominio",
 } as const satisfies Record<string, string>;
 
 export type DomainPermission = keyof typeof DOMAIN_PERMISSION_ACTIONS;
 
 /** Platform-wide identity and access permissions (scope `global`). */
 export const GLOBAL_PERMISSION_ACTIONS = {
+  "xhandler.add_domain": "crear dominios",
   "xhandler.view_user": "ver usuarios",
   "xhandler.change_user": "activar o desactivar usuarios",
   "xhandler.view_group": "ver grupos",

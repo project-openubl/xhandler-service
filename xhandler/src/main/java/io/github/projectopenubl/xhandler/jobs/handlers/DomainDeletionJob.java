@@ -1,51 +1,37 @@
 package io.github.projectopenubl.xhandler.jobs.handlers;
 
-import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.jobs.JobContext;
 import io.github.projectopenubl.xhandler.jobs.JobHandler;
-import io.github.projectopenubl.xhandler.models.DomainExitProvider;
-import io.quarkus.narayana.jta.QuarkusTransaction;
+import io.github.projectopenubl.xhandler.managers.DomainDeletionManager;
 import jakarta.enterprise.context.ApplicationScoped;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.jboss.logging.Logger;
 
 /**
- * Deletes the data of domains whose exit period is over (daily): every file under the domain's
- * storage prefix (referenced or not), then every row, keeping the domain row without personal
- * data and the evidence in {@code domain_deletion}.
+ * Deletes one domain for good (pulpcore's domain delete task): enqueued by {@code DELETE
+ * /domains/{domain}} as a platform job, since a job of the domain would be among the rows it
+ * deletes, with the domain as its exclusive resource.
  */
 @ApplicationScoped
 public class DomainDeletionJob implements JobHandler {
-    private final DomainExitProvider exits;
-    private final FileStore files;
 
-    public DomainDeletionJob(DomainExitProvider exits, FileStore files) {
-        this.exits = exits;
-        this.files = files;
+    public static final String NAME = "domains.delete";
+
+    private final DomainDeletionManager deletion;
+
+    public DomainDeletionJob(DomainDeletionManager deletion) {
+        this.deletion = deletion;
     }
 
     @Override
     public String name() {
-        return "domains.exit-deletion";
+        return NAME;
     }
 
     @Override
     public Map<String, Object> run(JobContext context) {
-        List<UUID> due = QuarkusTransaction.requiringNew().call(exits::getDomainsToDelete);
-        int deleted = 0;
-        for (UUID domainId : due) {
-            int filesDeleted = 0;
-            for (String key : files.list(FileStore.keyOf(domainId, ""))) {
-                files.delete(key);
-                filesDeleted++;
-            }
-            int count = filesDeleted;
-            String counts = QuarkusTransaction.requiringNew().call(() -> exits.purgeDomain(domainId, count));
-            Logger.getLogger("xhandler.audit.platform").infof("domain %s deleted after its exit period: %s, %d files", domainId, counts, count);
-            deleted++;
-        }
-        return Map.of("deleted", deleted);
+        UUID domainId = context.uuidArg("domain_id");
+        deletion.purge(domainId);
+        return Map.of("domain_id", domainId.toString());
     }
 }

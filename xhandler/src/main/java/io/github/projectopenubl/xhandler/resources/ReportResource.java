@@ -137,8 +137,7 @@ public class ReportResource {
             case "sire" -> "application/zip";
             default -> "text/plain; charset=utf-8";
         };
-        return Response.ok(files.get(reportFile.fileRef())).type(type)
-                .header("Content-Disposition", "attachment; filename=\"" + name + "\"").header("X-Content-Type-Options", "nosniff").build();
+        return Downloads.of(files, reportFile.fileRef(), type, name);
     }
 
     private UUID companyOf(UUID reportId) {

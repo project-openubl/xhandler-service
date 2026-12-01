@@ -18,14 +18,6 @@ public interface DomainModel extends Model {
 
     void setStatus(String status);
 
-    int getRetentionYears();
-
-    void setRetentionYears(int retentionYears);
-
-    boolean isAuditHold();
-
-    void setAuditHold(boolean auditHold);
-
     String getCreatedBy();
 
     void setCreatedBy(String createdBy);
@@ -40,19 +32,6 @@ public interface DomainModel extends Model {
 
     void setNotificationEmail(String notificationEmail);
 
-    /** Exit (DESIGN.md §13): kept past the exit period instead of deleted */
-    boolean isArchivePlan();
-
-    void setArchivePlan(boolean archivePlan);
-
-    Instant getExitRequestedAt();
-
-    void setExitRequestedAt(Instant exitRequestedAt);
-
-    Instant getDeleteAfter();
-
-    void setDeleteAfter(Instant deleteAfter);
-
     Instant getCreatedAt();
 
     void setCreatedAt(Instant createdAt);
@@ -64,4 +43,14 @@ public interface DomainModel extends Model {
     Instant getDeletedAt();
 
     void setDeletedAt(Instant deletedAt);
+
+    /** pulpcore's redirect_to_object_storage: downloads of a domain's own bucket go straight to it. */
+    boolean isRedirectToObjectStorage();
+
+    void setRedirectToObjectStorage(boolean redirectToObjectStorage);
+
+    /** pulpcore's pulp_labels. */
+    java.util.Map<String, String> getLabels();
+
+    void setLabels(java.util.Map<String, String> labels);
 }

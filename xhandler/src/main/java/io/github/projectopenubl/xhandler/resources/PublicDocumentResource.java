@@ -100,15 +100,19 @@ public class PublicDocumentResource {
             case "pdf" -> "pdf";
             default -> throw ApiException.notFound();
         };
-        record Download(byte[] content, String name) {}
+        record Download(byte[] content, String key, String name) {}
         Download download = QuarkusTransaction.requiringNew().call(() -> {
             DocumentModel doc = open(token);
-            byte[] content = "pdf".equals(kind)
-                    ? pdf.render(doc.getId(), links.url(token))
-                    : files.get(documentFileProvider.getDocumentFile(doc.getId(), stored).orElseThrow(ApiException::notFound).getStorageKey());
             markDelivered(doc.getId());
-            return new Download(content, DocumentFiles.fileName(null, doc, kind));
+            String name = DocumentFiles.fileName(null, doc, kind);
+            return "pdf".equals(kind)
+                    ? new Download(pdf.render(doc.getId(), links.url(token)), null, name)
+                    : new Download(null,
+                            documentFileProvider.getDocumentFile(doc.getId(), stored).orElseThrow(ApiException::notFound).getStorageKey(), name);
         });
+        if (download.key() != null) {
+            return Downloads.of(files, download.key(), DocumentFiles.contentType(kind), download.name());
+        }
         return Response.ok(download.content())
                 .type(DocumentFiles.contentType(kind))
                 .header("Content-Disposition", "attachment; filename=\"" + download.name() + "\"")

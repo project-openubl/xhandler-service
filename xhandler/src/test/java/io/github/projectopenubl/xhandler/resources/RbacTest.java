@@ -130,7 +130,8 @@ class RbacTest {
         try {
             as("carol").get(base(domain)).then().statusCode(200);
             as("carol").get(base(newDomain()) + "/companies").then().statusCode(200);
-            as("carol").get("/api/v1/domains").then().statusCode(200).body("id", hasItem(domain.toString()));
+            as("carol").queryParam("name", nameOf(domain)).get("/api/v1/domains").then().statusCode(200)
+                    .body("items.id", hasItem(domain.toString()));
             as("olga").queryParam("domain", "").get("/api/v1/users/" + carol + "/roles").then().statusCode(200)
                     .body("items.id", hasItem(assignment));
         } finally {

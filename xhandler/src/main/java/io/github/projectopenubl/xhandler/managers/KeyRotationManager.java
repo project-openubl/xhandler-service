@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.managers;
 
+import io.github.projectopenubl.xhandler.models.DomainStorageProvider;
 import io.github.projectopenubl.xhandler.models.SigningKeyProvider;
 import io.github.projectopenubl.xhandler.models.CredentialProvider;
 import io.github.projectopenubl.xhandler.keys.SecretBox;
@@ -36,7 +37,11 @@ public class KeyRotationManager {
     private final SecretBox box;
     private final KeyVault vault;
 
-    public KeyRotationManager(PlatformSecretProvider platformSecretProvider, DomainAccess access, SecretBox box, KeyVault vault, CredentialProvider credentialProvider, SigningKeyProvider signingKeyProvider) {
+    private final DomainStorageProvider domainStorageProvider;
+
+    public KeyRotationManager(PlatformSecretProvider platformSecretProvider, DomainAccess access, SecretBox box, KeyVault vault, CredentialProvider credentialProvider, SigningKeyProvider signingKeyProvider,
+            DomainStorageProvider domainStorageProvider) {
+        this.domainStorageProvider = domainStorageProvider;
         this.signingKeyProvider = signingKeyProvider;
         this.credentialProvider = credentialProvider;
         this.platformSecretProvider = platformSecretProvider;
@@ -95,6 +100,11 @@ public class KeyRotationManager {
         for (CredentialModel credential : credentials) {
             credential.seal(box.rewrap(credential.sealed()));
         }
+        // The keys of the domain's own storage bucket(s), current and migration target
+        List<DomainStorageProvider.Slot> slots = domainStorageProvider.getSlotsToRewrapForUpdate(current);
+        for (DomainStorageProvider.Slot slot : slots) {
+            domainStorageProvider.setSlotSecret(slot.slot(), box.rewrap(slot.secret().orElseThrow()));
+        }
         int keys = 0;
         // Every key, not only active ones: replaced keys stay readable for retention
         for (SigningKeyModel key : signingKeyProvider.getSigningKeysForUpdate()) {
@@ -104,6 +114,6 @@ public class KeyRotationManager {
                 keys++;
             }
         }
-        return new int[] {credentials.size(), keys};
+        return new int[] {credentials.size() + slots.size(), keys};
     }
 }

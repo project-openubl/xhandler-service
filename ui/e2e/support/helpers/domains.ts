@@ -99,8 +99,14 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
       )
     ).json()) as T;
 
-  // The domain: a random name, since names are unique and the stack outlives the run
-  const myDomains = () => get<{ name: string }[]>("/domains");
+  // The domain: a random name, since names are unique and the stack outlives the run. The
+  // oldest one is reused, so every run lands on the same domain.
+  const myDomains = async () =>
+    (
+      await get<{ items: { name: string }[] }>(
+        "/domains?ordering=created_at&limit=1",
+      )
+    ).items;
   if ((await myDomains()).length === 0) {
     const created = await page.request.post(`${api}/domains`, {
       headers,

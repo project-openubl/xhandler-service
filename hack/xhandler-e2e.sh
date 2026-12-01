@@ -71,6 +71,7 @@ XHANDLER_VAULT_SOFTWARE_MASTER_KEYS_E2E="$(head -c 32 /dev/urandom | base64)" \
 XHANDLER_STORAGE_KIND=filesystem \
 XHANDLER_STORAGE_DIR="$WORK/files" \
 XHANDLER_STORAGE_S3_ALLOW_FILESYSTEM_IN_PRODUCTION=true \
+XHANDLER_DOMAINS_ENABLED=true \
   java -jar "$X/target/quarkus-app/quarkus-run.jar" >"$WORK/app.log" 2>&1 &
 PIDS+=($!)
 wait_for http://localhost:8080/q/health/ready "app"

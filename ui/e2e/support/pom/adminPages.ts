@@ -4,7 +4,11 @@ import { DataViewList } from "./DataViewList";
 
 /** Page objects of Administración: users, groups and roles (ADR 0017). */
 
-/** Opens a row's kebab and picks `action`. */
+/**
+ * Opens a row's kebab and picks `action`. A refetch (a debounced filter, a list invalidation) can
+ * re-render the table while the menu is open, closing or detaching it: open the menu and pick again
+ * until the pick lands.
+ */
 const rowAction = async ({
   page,
   row,
@@ -14,8 +18,12 @@ const rowAction = async ({
   row: Locator;
   action: string;
 }) => {
-  await row.getByRole("button", { name: "Kebab toggle" }).click();
-  await page.getByRole("menuitem", { name: action }).click();
+  await expect(async () => {
+    await row.getByRole("button", { name: "Kebab toggle" }).click();
+    await page
+      .getByRole("menuitem", { name: action })
+      .click({ timeout: 2_000 });
+  }).toPass();
 };
 
 /**
@@ -107,8 +115,18 @@ export class RolesPage extends DataViewList {
     });
   }
 
+  async rowAction(name: string, action: string) {
+    await rowAction({ page: this.page, row: this.row(name), action });
+  }
+
   async openRowMenu(name: string) {
-    await this.row(name).getByRole("button", { name: "Kebab toggle" }).click();
+    const toggle = this.row(name).getByRole("button", { name: "Kebab toggle" });
+    // A debounced filter can refetch and re-render the table right after the click, closing the
+    // menu: open it again until it stays open.
+    await expect(async () => {
+      await toggle.click();
+      await expect(this.page.getByRole("menu")).toBeVisible({ timeout: 1_000 });
+    }).toPass();
   }
 }
 
@@ -162,10 +180,11 @@ export class RoleAssignmentsTab {
   }
 
   async remove({ role, scope }: { role: string; scope: string }) {
-    await this.row({ role, scope })
-      .getByRole("button", { name: "Kebab toggle" })
-      .click();
-    await this.page.getByRole("menuitem", { name: "Quitar" }).click();
+    await rowAction({
+      page: this.page,
+      row: this.row({ role, scope }),
+      action: "Quitar",
+    });
     const confirm = this.page.getByRole("dialog", { name: "¿Quitar el rol?" });
     await confirm.getByRole("button", { name: "Quitar", exact: true }).click();
     await expect(confirm).toBeHidden();

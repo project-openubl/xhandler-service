@@ -189,9 +189,13 @@ public class DocumentResource {
             case "input", "enriched", "pdf" -> kind;
             default -> throw ApiException.notFound();
         };
-        byte[] content = "pdf".equals(kind)
-                ? pdf.render(doc.getId(), null)
-                : files.get(documentFileProvider.getDocumentFile(doc.getId(), stored).orElseThrow(ApiException::notFound).getStorageKey());
+        String fileName = DocumentFiles.fileName(scope, doc, kind);
+        if (!"pdf".equals(kind)) {
+            String key = documentFileProvider.getDocumentFile(doc.getId(), stored).orElseThrow(ApiException::notFound).getStorageKey();
+            auditor.record(scope, "document.file_read", "document", doc.getId(), Map.of("kind", kind));
+            return Downloads.of(files, key, DocumentFiles.contentType(kind), fileName);
+        }
+        byte[] content = pdf.render(doc.getId(), null);
         auditor.record(scope, "document.file_read", "document", doc.getId(), Map.of("kind", kind));
         return Response.ok(content)
                 .type(DocumentFiles.contentType(kind))

@@ -134,7 +134,6 @@ class OpenApiTest {
                 Map.entry("revokePseAuthorization", "RevokedView"),
                 Map.entry("getNotificationSettings", "NotificationSettings"),
                 Map.entry("updateNotificationSettings", "NotificationSettings"),
-                Map.entry("exitDomain", "ExitView"),
                 Map.entry("updateUser", "UserView"),
                 Map.entry("updateRole", "RoleView"),
                 Map.entry("addDomainRole", "DomainRoleView"),
@@ -143,7 +142,6 @@ class OpenApiTest {
                 operation(id).at("/responses/200/content/application~1json/schema/$ref").asString(), id));
         assertEquals("#/components/schemas/AdapterTokenView",
                 operation("listAdapterTokens").at("/responses/200/content/application~1json/schema/items/$ref").asString());
-        assertEquals(Set.of("status", "delete_after"), names(spec.at("/components/schemas/ExitView/properties")));
         assertEquals(Set.of("company_id", "emission_mode"), names(spec.at("/components/schemas/RevokedView/properties")));
         assertEquals(Set.of("id", "kind", "label", "created_by", "created_at", "revoked_at"),
                 names(spec.at("/components/schemas/AdapterTokenView/properties")));

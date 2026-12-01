@@ -1,6 +1,6 @@
 ---
 name: one-shell-two-backends
-description: One app shell (masthead + expandable sidebar) covers xhandler-service and searchpe; each product's section shows only while its backend answers its status, searchpe only when deployed, and one backend down never blocks the other.
+description: One app shell (masthead + expandable sidebar grouped as Pulp's UI) covers xhandler-service and searchpe; each product's section shows only while its backend answers its status, searchpe only when deployed, and one backend down never blocks the other.
 status: Accepted
 ---
 
@@ -16,14 +16,22 @@ deployment, and either backend can be down while the other works.
 ## Rules
 
 - [ ] One app serves both products: one masthead (sidebar toggle, brand, help and user menus)
-      and one sidebar of expandable groups: **Inicio**, **Comprobantes electrónicos**
-      (xhandler-service), **Padrón RUC** (searchpe) and **Cuenta**. New pages join one of them.
-- [ ] The sidebar's current group opens on load and whenever navigation enters another group.
+      and one sidebar grouped as Pulp's UI groups its pages: **Inicio**; xhandler-service's
+      **Gestión del sistema** (Dominios and a domain's Configuración, Acceso, Webhooks,
+      Notificaciones, Correo, Exportaciones), **Gestión de comprobantes** (Empresas,
+      Comprobantes, Emisión manual and a company's pages), **Monitoreo** (Trabajos, Estado del
+      servicio), **Administración** (users, groups, roles) and **Plataforma** (the platform
+      console, its items named apart from the domain pages: Todos los dominios, PSE de la
+      plataforma, Calendario SIRE); searchpe's **Padrón RUC**; and **Cuenta**. No page is listed
+      twice. New pages join one of them.
+- [ ] The sidebar's current group opens on load and whenever navigation enters another group;
+      the others start closed.
       On wide screens the sidebar starts open and remembers the user's toggle; on narrow screens
       it starts closed, overlays the page and closes after a pick. A closed sidebar can't be
       reached with the keyboard.
 - [ ] Each product's pages show in the sidebar only while its backend answers its public status
-      check; otherwise the group says the service is unavailable. The status is polled, so the
+      check; otherwise one group (**Comprobantes electrónicos** for xhandler-service) says the
+      service is unavailable. The status is polled, so the
       section comes back on its own.
 - [ ] When searchpe isn't deployed, the Padrón RUC group, its cards and its pages don't exist at
       all (its addresses are a 404), and the UI never calls it.

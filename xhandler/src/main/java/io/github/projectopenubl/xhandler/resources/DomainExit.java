@@ -2,11 +2,8 @@ package io.github.projectopenubl.xhandler.resources;
 
 import io.github.projectopenubl.xhandler.representations.idm.ExportRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.ExportPartRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.ExitRequestRepresentation;
-import io.github.projectopenubl.xhandler.representations.idm.ExitRepresentation;
 import io.github.projectopenubl.xhandler.jobs.handlers.DomainExportJob;
 import io.github.projectopenubl.xhandler.models.DomainExitProvider;
-import io.github.projectopenubl.xhandler.models.DomainProvider;
 import tools.jackson.databind.json.JsonMapper;
 
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
@@ -16,18 +13,14 @@ import io.github.projectopenubl.xhandler.models.JobModel;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
 import io.github.projectopenubl.xhandler.files.FileStore;
 import io.github.projectopenubl.xhandler.security.Permission;
-import io.github.projectopenubl.xhandler.models.DomainModel;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.github.projectopenubl.xhandler.security.DomainScope;
 import jakarta.transaction.Transactional;
-import jakarta.validation.Valid;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.PathParam;
 import jakarta.ws.rs.core.Response;
-import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -39,22 +32,12 @@ import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import tools.jackson.core.JacksonException;
 
 /**
- * A domain leaving (DESIGN.md §13): a full export first — XML, CDR, PDF and metadata of every
- * document, plus the receptions — in parts of at most {@link Export#PART_DOCUMENTS} documents and
- * an index; then the exit itself, once no document waits for SUNAT and the export covers every
- * document. The domain becomes {@code exited}: its members can still read it (exports) but not
- * emit, and its data is deleted 2 years later (the processor's limit, DS
- * 016-2024-JUS art. 31.2) unless it bought the archive plan or a tax audit holds it.
+ * A domain's full export (DESIGN.md §13): XML, CDR, PDF and metadata of every document, plus the
+ * receptions, in parts of at most {@link Export#PART_DOCUMENTS} documents and an index, built by
+ * a job and downloaded part by part.
  */
 @Path("/api/v1/domains/{domain}")
 public class DomainExit {
-
-    private final DomainProvider domainProvider;
-
-
-
-
-    static final Duration DELETE_AFTER = Duration.ofDays(730);
 
     private final DomainAccess access;
     private final DomainExitProvider exits;
@@ -62,8 +45,7 @@ public class DomainExit {
     private final FileStore files;
     private final AuditManager auditor;
 
-    public DomainExit(DomainAccess access, DomainExitProvider exits, Jobs jobs, FileStore files, AuditManager auditor, DomainProvider domainProvider) {
-        this.domainProvider = domainProvider;
+    public DomainExit(DomainAccess access, DomainExitProvider exits, Jobs jobs, FileStore files, AuditManager auditor) {
         this.access = access;
         this.exits = exits;
         this.jobs = jobs;
@@ -120,42 +102,7 @@ public class DomainExit {
         }
         Map<String, Object> part = parts.get(index);
         auditor.record(scope, "domain.export_downloaded", "domain", domainId, Map.of("part", String.valueOf(part.get("name"))));
-        return Response.ok(files.get((String) part.get("ref"))).type("application/zip")
-                .header("Content-Disposition", "attachment; filename=\"" + part.get("name") + "\"").build();
-    }
-
-
-    /**
-     * Leaves the platform: the domain's name typed, no document waiting for SUNAT, and an
-     * export from the last 30 days that is newer than every document.
-     */
-    @Operation(operationId = "exitDomain")
-    @POST
-    @Path("/exit")
-    @Transactional
-    public ExitRepresentation exit(@PathParam("domain") String domainName, @Valid ExitRequestRepresentation request) {
-        UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.DELETE_DOMAIN);
-        DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
-        if (!"active".equals(domain.getStatus())) {
-            throw ApiException.conflict("not_active", "El dominio no está activo.");
-        }
-        if (!domain.getName().equals(request.confirmName())) {
-            throw ApiException.invalid("invalid_request", "Escriba el nombre exacto del dominio para confirmar.", null);
-        }
-        long open = exits.countOpenDocuments();
-        if (open > 0) {
-            throw ApiException.conflict("pending_documents",
-                    "Hay " + open + " comprobantes esperando la respuesta de SUNAT. Salga cuando tengan respuesta definitiva.");
-        }
-        if (!exits.hasExportCoveringAllDocuments()) {
-            throw ApiException.conflict("export_required",
-                    "Descargue primero una exportación completa, posterior al último comprobante (de los últimos 30 días).");
-        }
-        Instant deleteAfter = domain.isArchivePlan() ? null : Instant.now().plus(DELETE_AFTER);
-        exits.markExited(domainId, deleteAfter);
-        auditor.record(scope, "domain.exit", "domain", domainId, Map.of("delete_after", String.valueOf(deleteAfter)));
-        return new ExitRepresentation("exited", deleteAfter == null ? null : deleteAfter.toString());
+        return Downloads.of(files, (String) part.get("ref"), "application/zip", String.valueOf(part.get("name")));
     }
 
     ExportRepresentation view(UUID id) {
@@ -183,6 +130,5 @@ public class DomainExit {
             throw new IllegalStateException(e);
         }
     }
-
 
 }

@@ -161,6 +161,10 @@
           "libro_reclamaciones_url" : {
             "type" : "string"
           },
+          "active" : {
+            "type" : "boolean",
+            "description" : "false: desactivada, no emite comprobantes hasta reactivarla."
+          },
           "email_subject" : {
             "type" : "string",
             "description" : "Asunto del correo al comprador; null usa el predeterminado."
@@ -234,11 +238,29 @@
             "type" : "string",
             "maxLength" : 50,
             "pattern" : "^[-a-zA-Z0-9_]+$",
-            "description" : "Nombre del dominio en las rutas de la API: letras, números, guiones y guiones bajos; hasta 50 caracteres."
+            "description" : "Nombre del dominio en las rutas de la API: letras, números, guiones y guiones bajos; hasta 50 caracteres; no puede ser `api` ni `content`."
           },
           "description" : {
             "type" : "string",
             "maxLength" : 200
+          },
+          "labels" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Etiquetas libres (clave → valor), como pulp_labels."
+          },
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore."
+          },
+          "storage_settings" : {
+            "$ref" : "#/components/schemas/StorageSettings"
+          },
+          "redirect_to_object_storage" : {
+            "type" : "boolean",
+            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión sí."
           }
         }
       },
@@ -467,18 +489,49 @@
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
+          "prn" : {
+            "type" : "string",
+            "description" : "Identificador de la plataforma (`xh:domain:<uuid>`), como el PRN de pulpcore."
+          },
+          "href" : {
+            "type" : "string",
+            "description" : "Ruta del dominio en la API (`/api/v1/domains/<nombre>/`), como el pulp_href de pulpcore."
+          },
           "name" : {
             "type" : "string"
           },
           "description" : {
             "type" : "string"
           },
-          "status" : {
-            "type" : "string"
+          "labels" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Etiquetas libres (clave → valor), como pulp_labels."
           },
-          "retention_years" : {
-            "type" : "integer",
-            "format" : "int32"
+          "status" : {
+            "type" : "string",
+            "description" : "active; migrating mientras un trabajo mueve sus archivos a otro almacenamiento (POST …/migrate); deleting mientras un trabajo borra sus datos (DELETE /domains/{domain})."
+          },
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore."
+          },
+          "storage_settings" : {
+            "description" : "El bucket propio, sin las claves; null con `default`.",
+            "type" : "object",
+            "$ref" : "#/components/schemas/StorageSettingsView"
+          },
+          "redirect_to_object_storage" : {
+            "type" : "boolean",
+            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal, como redirect_to_object_storage de pulpcore."
+          },
+          "created_at" : {
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "updated_at" : {
+            "$ref" : "#/components/schemas/Instant"
           },
           "permissions" : {
             "type" : "array",
@@ -534,27 +587,6 @@
             "items" : {
               "$ref" : "#/components/schemas/GroupRef"
             }
-          }
-        }
-      },
-      "DomainSummary" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "$ref" : "#/components/schemas/UUID"
-          },
-          "name" : {
-            "type" : "string"
-          },
-          "description" : {
-            "type" : "string"
-          },
-          "permissions" : {
-            "type" : "array",
-            "items" : {
-              "type" : "string"
-            },
-            "description" : "Permisos del usuario en el dominio (códigos `xhandler.*`)."
           }
         }
       },
@@ -754,27 +786,6 @@
             "type" : "string"
           },
           "correlation_id" : {
-            "type" : "string"
-          }
-        }
-      },
-      "ExitRequest" : {
-        "type" : "object",
-        "required" : [ "confirm_name" ],
-        "properties" : {
-          "confirm_name" : {
-            "type" : "string",
-            "pattern" : "\\S"
-          }
-        }
-      },
-      "ExitView" : {
-        "type" : "object",
-        "properties" : {
-          "status" : {
-            "type" : "string"
-          },
-          "delete_after" : {
             "type" : "string"
           }
         }
@@ -1117,6 +1128,20 @@
           }
         }
       },
+      "MigrateDomainStorage" : {
+        "type" : "object",
+        "required" : [ "storage_class" ],
+        "properties" : {
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`s3` (un bucket propio) o `default` (el almacenamiento de la instalación).",
+            "pattern" : "\\S"
+          },
+          "storage_settings" : {
+            "$ref" : "#/components/schemas/StorageSettings"
+          }
+        }
+      },
       "MyPermissions" : {
         "type" : "object",
         "required" : [ "permissions" ],
@@ -1181,6 +1206,39 @@
         "type" : "object",
         "additionalProperties" : true,
         "description" : "Objeto JSON libre"
+      },
+      "PatchDomain" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "pattern" : "^[-a-zA-Z0-9_]+$",
+            "description" : "Nuevo nombre; omitido, no cambia."
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 200
+          },
+          "labels" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Reemplaza todas las etiquetas; omitidas, no cambian."
+          },
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore. Omitido, no cambia."
+          },
+          "storage_settings" : {
+            "$ref" : "#/components/schemas/StorageSettings"
+          },
+          "redirect_to_object_storage" : {
+            "type" : "boolean",
+            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión no cambia."
+          }
+        }
       },
       "PermissionView" : {
         "type" : "object",
@@ -1625,6 +1683,18 @@
           }
         }
       },
+      "SetLabel" : {
+        "type" : "object",
+        "required" : [ "key" ],
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string"
+          }
+        }
+      },
       "Settings" : {
         "type" : "object",
         "properties" : {
@@ -1872,6 +1942,61 @@
             "items" : {
               "$ref" : "#/components/schemas/SunatEnvironment"
             }
+          },
+          "domain_enabled" : {
+            "type" : "boolean",
+            "description" : "Si los dominios están activados (como DOMAIN_ENABLED de pulpcore); si no, todo vive en el dominio `default`."
+          }
+        }
+      },
+      "StorageSettings" : {
+        "type" : "object",
+        "description" : "Un bucket S3 propio del dominio (con `s3`); sus claves no se devuelven.",
+        "properties" : {
+          "endpoint" : {
+            "type" : "string",
+            "description" : "URL del servicio S3 (https, dirección pública), p. ej. `https://s3.us-east-1.amazonaws.com`.",
+            "maxLength" : 500
+          },
+          "bucket" : {
+            "type" : "string",
+            "description" : "Bucket donde se guardan los archivos del dominio.",
+            "maxLength" : 255
+          },
+          "region" : {
+            "type" : "string",
+            "description" : "Región; por omisión `us-east-1`.",
+            "maxLength" : 100
+          },
+          "access_key" : {
+            "type" : "string",
+            "description" : "Clave de acceso; solo escritura.",
+            "writeOnly" : true,
+            "maxLength" : 500
+          },
+          "secret_key" : {
+            "type" : "string",
+            "description" : "Clave secreta; solo escritura.",
+            "writeOnly" : true,
+            "maxLength" : 500
+          }
+        }
+      },
+      "StorageSettingsView" : {
+        "type" : "object",
+        "properties" : {
+          "endpoint" : {
+            "type" : "string"
+          },
+          "bucket" : {
+            "type" : "string"
+          },
+          "region" : {
+            "type" : "string"
+          },
+          "has_credentials" : {
+            "type" : "boolean",
+            "description" : "Si hay claves de acceso guardadas (nunca se devuelven)."
           }
         }
       },
@@ -1945,6 +2070,19 @@
         "format" : "uuid",
         "pattern" : "[a-fA-F0-9]{8}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{4}-[a-fA-F0-9]{12}"
       },
+      "UnsetLabel" : {
+        "type" : "object",
+        "required" : [ "key" ],
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "string",
+            "readOnly" : true
+          }
+        }
+      },
       "UpdateDomain" : {
         "type" : "object",
         "required" : [ "name" ],
@@ -1953,11 +2091,31 @@
             "type" : "string",
             "maxLength" : 50,
             "pattern" : "^[-a-zA-Z0-9_]+$",
-            "description" : "Nombre del dominio en las rutas de la API: letras, números, guiones y guiones bajos; hasta 50 caracteres."
+            "description" : "Nombre del dominio en las rutas de la API: letras, números, guiones y guiones bajos; hasta 50 caracteres; no puede ser `api` ni `content`."
           },
           "description" : {
             "type" : "string",
             "maxLength" : 200
+          },
+          "labels" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "Etiquetas libres (clave → valor); omitidas, quedan vacías."
+          },
+          "storage_class" : {
+            "type" : "string",
+            "description" : "`default` (el almacenamiento de la instalación) o `s3` (un bucket propio), como storage_class de pulpcore. Omitido, no cambia."
+          },
+          "storage_settings" : {
+            "description" : "El bucket propio con `s3`; sus claves no se devuelven.",
+            "type" : "object",
+            "$ref" : "#/components/schemas/StorageSettings"
+          },
+          "redirect_to_object_storage" : {
+            "type" : "boolean",
+            "description" : "Si las descargas redirigen al bucket propio con un enlace temporal; por omisión no cambia."
           }
         }
       },
@@ -2191,6 +2349,30 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/DocumentView"
+            },
+            "description" : "Los elementos de la página, como mucho `limit`."
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Tamaño de página aplicado (por defecto 50, máximo 200)."
+          },
+          "offset" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Elementos saltados antes de esta página."
+          }
+        }
+      },
+      "PageDomain" : {
+        "description" : "Una página de resultados (`?limit=&offset=`). No incluye el total: una página con menos de `limit` elementos es la última.",
+        "type" : "object",
+        "required" : [ "items", "limit", "offset" ],
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Domain"
             },
             "description" : "Los elementos de la página, como mucho `limit`."
           },
@@ -2509,16 +2691,67 @@
     "/api/v1/domains" : {
       "get" : {
         "operationId" : "listDomains",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "name",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__contains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "name__icontains",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Nombres separados por comas.",
+          "name" : "name__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "offset",
+          "in" : "query",
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "description" : "`name`, `created_at` o `updated_at`; con `-` delante, descendente.",
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Filtro de etiquetas de pulpcore: `clave`, `!clave`, `clave=valor`, `clave!=valor`, `clave~texto`, separados por comas.",
+          "name" : "pulp_label_select",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
         "responses" : {
           "200" : {
             "description" : "OK",
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "type" : "array",
-                  "items" : {
-                    "$ref" : "#/components/schemas/DomainSummary"
-                  }
+                  "$ref" : "#/components/schemas/PageDomain"
                 }
               }
             }
@@ -2576,8 +2809,18 @@
               }
             }
           },
+          "403" : {
+            "description" : "Sin permiso para crear dominios.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
           "409" : {
-            "description" : "Ya existe un dominio con ese nombre.",
+            "description" : "Ya existe un dominio con ese nombre, o los dominios están desactivados.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2587,7 +2830,7 @@
             }
           },
           "422" : {
-            "description" : "Nombre de dominio inválido.",
+            "description" : "Nombre o etiquetas inválidos.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2652,18 +2895,18 @@
           "required" : true
         },
         "responses" : {
-          "200" : {
-            "description" : "Dominio actualizado.",
+          "202" : {
+            "description" : "Actualización encargada a un trabajo.",
             "content" : {
               "application/json" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/Domain"
+                  "$ref" : "#/components/schemas/JobView"
                 }
               }
             }
           },
           "409" : {
-            "description" : "Ya existe un dominio con ese nombre.",
+            "description" : "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2673,7 +2916,7 @@
             }
           },
           "422" : {
-            "description" : "Nombre de dominio inválido.",
+            "description" : "Nombre o etiquetas inválidos.",
             "content" : {
               "application/json" : {
                 "schema" : {
@@ -2710,6 +2953,87 @@
           }
         },
         "summary" : "Update",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "patch" : {
+        "operationId" : "partialUpdateDomain",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PatchDomain"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Actualización encargada a un trabajo.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Ya existe un dominio con ese nombre, o es el dominio predeterminado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Nombre o etiquetas inválidos.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Partial Update",
         "tags" : [ "Domain Resource" ],
         "security" : [ {
           "bearer" : [ ]
@@ -2761,6 +3085,67 @@
           }
         },
         "summary" : "Get",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "delete" : {
+        "operationId" : "deleteDomain",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "El dominio se está eliminando; lo borra un trabajo.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Domain"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "El dominio aún tiene empresas, o es el dominio predeterminado.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Delete",
         "tags" : [ "Domain Resource" ],
         "security" : [ {
           "bearer" : [ ]
@@ -2968,6 +3353,144 @@
           }
         },
         "summary" : "Get",
+        "tags" : [ "Company Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      },
+      "delete" : {
+        "operationId" : "deleteCompany",
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "La empresa se está eliminando; la borra un trabajo.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "La empresa tiene comprobantes esperando a SUNAT o trabajos en curso.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Delete",
+        "tags" : [ "Company Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/companies/{companyId}/activate" : {
+      "post" : {
+        "operationId" : "activateCompany",
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "La empresa reactivada.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Otra empresa verificó el mismo RUC.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Activate",
         "tags" : [ "Company Resource" ],
         "security" : [ {
           "bearer" : [ ]
@@ -4267,6 +4790,66 @@
         },
         "summary" : "Put Sol",
         "tags" : [ "Credential Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/companies/{companyId}/deactivate" : {
+      "post" : {
+        "operationId" : "deactivateCompany",
+        "parameters" : [ {
+          "name" : "companyId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "$ref" : "#/components/schemas/UUID"
+          }
+        }, {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CompanyView"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Deactivate",
+        "tags" : [ "Company Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
@@ -8036,72 +8619,6 @@
         } ]
       }
     },
-    "/api/v1/domains/{domain}/exit" : {
-      "post" : {
-        "operationId" : "exitDomain",
-        "parameters" : [ {
-          "name" : "domain",
-          "in" : "path",
-          "required" : true,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/ExitRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ExitView"
-                }
-              }
-            }
-          },
-          "400" : {
-            "description" : "Bad Request"
-          },
-          "401" : {
-            "description" : "Sin token o con un token inválido (sin cuerpo)."
-          },
-          "4XX" : {
-            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          },
-          "5XX" : {
-            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiError"
-                }
-              }
-            }
-          }
-        },
-        "summary" : "Exit",
-        "tags" : [ "Domain Exit" ],
-        "security" : [ {
-          "bearer" : [ ]
-        } ]
-      }
-    },
     "/api/v1/domains/{domain}/exports" : {
       "get" : {
         "operationId" : "listExports",
@@ -8472,6 +8989,92 @@
         },
         "summary" : "Cancel",
         "tags" : [ "Job Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/migrate" : {
+      "post" : {
+        "operationId" : "migrateDomainStorage",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MigrateDomainStorage"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "202" : {
+            "description" : "Migración encargada a un trabajo.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobView"
+                }
+              }
+            }
+          },
+          "409" : {
+            "description" : "Es el dominio predeterminado, o ya se está migrando.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "Almacenamiento inválido o inaccesible.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Migrate",
+        "tags" : [ "Domain Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]
@@ -9418,6 +10021,201 @@
         },
         "summary" : "Verify",
         "tags" : [ "Sender Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/set_label" : {
+      "post" : {
+        "operationId" : "setDomainLabel",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SetLabel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Etiqueta establecida.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SetLabel"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Set Label",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/status" : {
+      "get" : {
+        "operationId" : "getDomainStatus",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/Status"
+                }
+              }
+            }
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Status",
+        "tags" : [ "Domain Resource" ],
+        "security" : [ {
+          "bearer" : [ ]
+        } ]
+      }
+    },
+    "/api/v1/domains/{domain}/unset_label" : {
+      "post" : {
+        "operationId" : "unsetDomainLabel",
+        "parameters" : [ {
+          "name" : "domain",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UnsetLabel"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Etiqueta quitada.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnsetLabel"
+                }
+              }
+            }
+          },
+          "422" : {
+            "description" : "La etiqueta no está puesta.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "400" : {
+            "description" : "Bad Request"
+          },
+          "401" : {
+            "description" : "Sin token o con un token inválido (sin cuerpo)."
+          },
+          "4XX" : {
+            "description" : "Error de la solicitud: `kind` estable, `message` en español.",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Error del servicio (p. ej. 502 cuando falla el motor).",
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "summary" : "Unset Label",
+        "tags" : [ "Domain Resource" ],
         "security" : [ {
           "bearer" : [ ]
         } ]

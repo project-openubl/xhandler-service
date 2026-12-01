@@ -16,14 +16,22 @@ public interface FileStore {
 
     byte[] get(String key);
 
-    /** Retention and exit deletions only (§13). */
+    /** Deletions of domains and companies (§13). */
     void delete(String key);
 
-    /** Every key under a prefix (a domain's {@code domain/{id}/}): exit deletions find even unreferenced files. */
+    /** Every key under a prefix (a domain's {@code domain/{id}/}): deletions and migrations find even unreferenced files. */
     java.util.List<String> list(String prefix);
 
     /** Whether the store answers (for /api/v1/status). */
     boolean healthy();
+
+    /**
+     * A short-lived link to download {@code key} straight from object storage (pulpcore's
+     * redirect_to_object_storage), or empty to stream it through the app.
+     */
+    default java.util.Optional<java.net.URI> downloadUrl(String key, String fileName, String contentType) {
+        return java.util.Optional.empty();
+    }
 
     static String sha256(byte[] content) {
         try {

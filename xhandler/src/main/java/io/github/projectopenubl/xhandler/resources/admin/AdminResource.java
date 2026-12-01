@@ -413,7 +413,7 @@ public class AdminResource {
 
     private static AdminDomainRepresentation domain(PlatformProvider.DomainRow t) {
         return new AdminDomainRepresentation(t.id(), t.name(), t.description(), t.status(), t.createdBy(),
-                t.createdAt(), t.sendingPaused(), t.auditHold(), t.archivePlan(), t.deleteAfter(), t.companies());
+                t.createdAt(), t.sendingPaused(), t.companies());
     }
 
     /** The id of the named domain, after the platform check, so names don't leak to non-admins. */

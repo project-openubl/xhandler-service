@@ -56,7 +56,7 @@ class PlatformConsoleTest {
                 .body("name", equalTo(name))
                 .body("description", equalTo(description))
                 .body("sending_paused", equalTo(false))
-                .body("audit_hold", equalTo(false));
+                .body("$", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasKey("audit_hold")));
         as("olga").get("/api/admin/v1/domains/" + randomDomainName()).then().statusCode(404);
 
         // Its companies, to act on them

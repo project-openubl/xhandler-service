@@ -10,5 +10,6 @@ public record CompanyRepresentation(
         String emissionMode, Instant rucVerifiedAt, String email, boolean deliveredOnEmitDefault, boolean sendingPaused,
         String direccion, String pdfFormat, boolean emailOnAccept, boolean hasLogo,
         String libroReclamacionesUrl,
+        @Schema(description = "false: desactivada, no emite comprobantes hasta reactivarla.") boolean active,
         @Schema(description = "Asunto del correo al comprador; null usa el predeterminado.") String emailSubject,
         @Schema(description = "Cuerpo del correo al comprador; null usa el predeterminado.") String emailBody) {}

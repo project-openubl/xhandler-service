@@ -41,7 +41,8 @@ public final class Api {
 
     /** The user's first domain, created on first use. */
     public static UUID domainOf(String user) {
-        List<Map<String, String>> domains = as(user).get("/api/v1/domains").then().statusCode(200).extract().path("$");
+        List<Map<String, String>> domains = as(user).queryParam("ordering", "created_at").get("/api/v1/domains")
+                .then().statusCode(200).extract().path("items");
         domains.forEach(d -> NAMES.put(UUID.fromString(d.get("id")), d.get("name")));
         if (!domains.isEmpty()) {
             return UUID.fromString(domains.get(0).get("id"));
@@ -51,12 +52,53 @@ public final class Api {
 
     /** A new domain with a random name, owned by {@code user}. */
     public static UUID createDomain(String user, String description) {
+        canCreateDomains(user);
         String name = randomDomainName();
         String id = as(user).body(Map.of("name", name, "description", description)).post("/api/v1/domains")
                 .then().statusCode(201).extract().path("id");
         UUID domainId = UUID.fromString(id);
         NAMES.put(domainId, name);
         return domainId;
+    }
+
+    private static final java.util.Set<String> CREATORS = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Gives {@code user} pulpcore's domain creator role (global {@code xhandler.domain_creator}),
+     * through olga, a platform administrator; an assignment from an earlier run is fine.
+     */
+    public static void canCreateDomains(String user) {
+        if (CREATORS.contains(user)) {
+            return;
+        }
+        int status = as("olga").body(Map.of("role", "xhandler.domain_creator")).post("/api/v1/users/" + userId(user) + "/roles")
+                .then().extract().statusCode();
+        if (status != 201 && status != 409) {
+            throw new IllegalStateException("couldn't make " + user + " a domain creator: " + status);
+        }
+        CREATORS.add(user);
+    }
+
+    /**
+     * Waits until a domain job (an async update) ends and answers its final state. A rename moves
+     * the domain, so the job is looked up under each of {@code names} in turn.
+     */
+    public static String awaitDomainJob(String user, String jobId, String... names) {
+        String[] state = {null};
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(30)).until(() -> {
+            for (String name : names) {
+                Response r = as(user).get("/api/v1/domains/" + name + "/jobs/" + jobId);
+                if (r.statusCode() == 200) {
+                    String s = r.path("state");
+                    if (List.of("completed", "failed", "canceled").contains(s)) {
+                        state[0] = s;
+                        return true;
+                    }
+                }
+            }
+            return false;
+        });
+        return state[0];
     }
 
     /** A valid domain name no other run uses (the database outlives test runs). */

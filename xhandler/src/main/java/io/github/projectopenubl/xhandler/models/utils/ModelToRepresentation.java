@@ -23,6 +23,7 @@ import io.github.projectopenubl.xhandler.representations.idm.DomainRepresentatio
 import io.github.projectopenubl.xhandler.representations.idm.WebhookRepresentation;
 import jakarta.enterprise.context.ApplicationScoped;
 import java.util.List;
+import java.util.UUID;
 
 /** Models as the API returns them. */
 @ApplicationScoped
@@ -37,7 +38,7 @@ public class ModelToRepresentation {
     public CompanyRepresentation toRepresentation(CompanyModel c) {
         return new CompanyRepresentation(c.getId(), c.getRuc(), c.getRazonSocial(), c.getNombreComercial(), c.getSunatEnv(), c.getEmissionMode(),
                 c.getRucVerifiedAt(), c.getEmail(), c.isDeliveredOnEmitDefault(), c.isSendingPaused(), c.getDireccion(), c.getPdfFormat(),
-                c.isEmailOnAccept(), c.getLogoRef() != null, c.getLibroReclamacionesUrl(), c.getEmailSubject(),
+                c.isEmailOnAccept(), c.getLogoRef() != null, c.getLibroReclamacionesUrl(), c.isActive(), c.getEmailSubject(),
                 c.getEmailBody());
     }
 
@@ -52,9 +53,28 @@ public class ModelToRepresentation {
                 company.getRuc().equals(k.getRuc()));
     }
 
-    public DomainRepresentation toRepresentation(DomainModel domain, java.util.Collection<String> permissions) {
-        return new DomainRepresentation(domain.getId(), domain.getName(), domain.getDescription(), domain.getStatus(), domain.getRetentionYears(),
+    public DomainRepresentation toRepresentation(DomainModel domain, java.util.Collection<String> permissions,
+            io.github.projectopenubl.xhandler.managers.DomainStorageManager.View storage) {
+        return new DomainRepresentation(domain.getId(), domainPrn(domain.getId()), domainHref(domain.getName()), domain.getName(),
+                domain.getDescription(), domain.getLabels(), domainStatus(domain.getStatus(), storage), storage.storageClass(),
+                storage.settings(), storage.redirectToObjectStorage(), domain.getCreatedAt(), domain.getUpdatedAt(),
                 permissions.stream().sorted().toList());
+    }
+
+    /** {@code migrating} while a migrate job moves an active domain's files (a view, not a stored status). */
+    public static String domainStatus(String status,
+            io.github.projectopenubl.xhandler.managers.DomainStorageManager.View storage) {
+        return "active".equals(status) && storage.migrating() ? "migrating" : status;
+    }
+
+    /** The platform identifier of a domain, in the {@code xh:<type>:<uuid>} format (pulpcore's PRN). */
+    public static String domainPrn(UUID id) {
+        return "xh:domain:" + id;
+    }
+
+    /** The domain's path in the API (pulpcore's pulp_href). */
+    public static String domainHref(String name) {
+        return "/api/v1/domains/" + name + "/";
     }
 
     public JobRepresentation toRepresentation(JobModel j) {

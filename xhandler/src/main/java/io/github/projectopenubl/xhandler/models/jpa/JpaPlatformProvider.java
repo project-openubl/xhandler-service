@@ -28,7 +28,7 @@ public class JpaPlatformProvider implements PlatformProvider {
 
 
     private static final String DOMAIN_COLUMNS = "id, name, description, status, created_by, created_at, "
-            + "sending_paused, audit_hold, archive_plan, delete_after, companies";
+            + "sending_paused, companies";
 
     @Override
     public List<DomainRow> getDomains(String query, int limit, int offset) {
@@ -45,8 +45,7 @@ public class JpaPlatformProvider implements PlatformProvider {
 
     private static DomainRow domain(Object[] r) {
         return new DomainRow((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4], Times.toInstant(r[5]),
-                Boolean.TRUE.equals(r[6]), Boolean.TRUE.equals(r[7]), Boolean.TRUE.equals(r[8]), Times.toInstant(r[9]),
-                ((Number) r[10]).longValue());
+                Boolean.TRUE.equals(r[6]), ((Number) r[7]).longValue());
     }
 
     @Override

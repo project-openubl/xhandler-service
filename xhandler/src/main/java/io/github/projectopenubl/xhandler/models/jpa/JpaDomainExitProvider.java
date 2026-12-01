@@ -88,25 +88,29 @@ public class JpaDomainExitProvider implements DomainExitProvider {
     }
 
     @Override
-    public long countOpenDocuments() {
-        return ((Number) em.createNativeQuery("""
-                        SELECT count(*) FROM xhandler.document WHERE status IN ('pending_send', 'in_progress', 'unknown', 'voiding')""")
-                .getSingleResult()).longValue();
+    @SuppressWarnings("unchecked")
+    public List<String> getDomainFileRefs(UUID domainId) {
+        return em.createNativeQuery("SELECT * FROM xhandler.domain_file_refs(:t)").setParameter("t", domainId).getResultList();
     }
 
     @Override
-    public boolean hasExportCoveringAllDocuments() {
-        return !em.createNativeQuery("""
-                        SELECT 1 FROM xhandler.domain_export e WHERE e.status = 'done' AND e.done_at > now() - interval '30 days'
-                          AND e.created_at > coalesce((SELECT max(updated_at) FROM xhandler.document), '-infinity')""")
-                .getResultList().isEmpty();
+    public List<PendingDeletion> getPendingDeletions() {
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery("SELECT domain_id, company_id FROM xhandler.pending_deletions()").getResultList();
+        return rows.stream().map(r -> new PendingDeletion((UUID) r[0], (UUID) r[1])).toList();
     }
 
     @Override
-    public void markExited(UUID domainId, Instant deleteAfter) {
+    @SuppressWarnings("unchecked")
+    public List<UUID> getPendingMigrations() {
+        return em.createNativeQuery("SELECT domain_id FROM xhandler.pending_migrations()").getResultList();
+    }
+
+    @Override
+    public void markForDeletion(UUID domainId) {
         em.createNativeStatement("""
-                        UPDATE xhandler.domain SET exit_requested_at = now(), delete_after = :d, status = 'exited', updated_at = now()
-                        WHERE id = :id""").setParameter("d", deleteAfter).setParameter("id", domainId).execute();
+                        UPDATE xhandler.domain SET status = 'deleting', updated_at = now()
+                        WHERE id = :id""").setParameter("id", domainId).execute();
     }
 
     @Override
@@ -139,15 +143,8 @@ public class JpaDomainExitProvider implements DomainExitProvider {
     }
 
     @Override
-    public List<UUID> getDomainsToDelete() {
-        @SuppressWarnings("unchecked")
-        List<UUID> due = em.createNativeQuery("SELECT domain_id FROM xhandler.domains_to_delete()").getResultList();
-        return due;
-    }
-
-    @Override
-    public String purgeDomain(UUID domainId, int filesDeleted) {
-        return String.valueOf(em.createNativeQuery("SELECT cast(xhandler.purge_domain(:t, :f) AS text)").setParameter("t", domainId)
-                .setParameter("f", filesDeleted).getSingleResult());
+    public String purgeDomain(UUID domainId) {
+        return String.valueOf(em.createNativeQuery("SELECT cast(xhandler.purge_domain(:t) AS text)").setParameter("t", domainId)
+                .getSingleResult());
     }
 }

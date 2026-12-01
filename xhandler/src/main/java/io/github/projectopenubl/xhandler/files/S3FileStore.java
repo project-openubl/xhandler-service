@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.files;
 
+import java.time.Duration;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -23,12 +24,72 @@ public class S3FileStore implements FileStore {
     private static final DateTimeFormatter AMZ_DATE = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyyMMdd");
 
-    private final S3Config config;
+    private final S3Settings config;
     private final HttpClient http;
 
     public S3FileStore(S3Config config) {
-        this.config = config;
-        this.http = HttpClient.newBuilder().connectTimeout(config.timeout()).build();
+        this(S3Settings.of(config), HttpClient.newBuilder().connectTimeout(config.timeout()).build());
+    }
+
+    /** A store on {@code settings} through {@code http} (a domain's own storage goes through the egress client). */
+    public S3FileStore(S3Settings settings, HttpClient http) {
+        this.config = settings;
+        this.http = http;
+    }
+
+    /**
+     * Proves the bucket answers to these settings (pulpcore's _validate_storage_backend): one
+     * ListObjectsV2 page under {@code prefix}, which needs the bucket and, when signed, valid keys.
+     */
+    public void check(String prefix) {
+        HttpResponse<byte[]> response = send("GET", "", null, "list-type=2&max-keys=1&prefix=" + encode(prefix));
+        if (response.statusCode() != 200) {
+            throw new StorageException("S3 bucket check failed with HTTP " + response.statusCode());
+        }
+    }
+
+    /**
+     * A presigned GET of {@code key}, valid for {@code ttl} (AWS Signature V4, query string), for
+     * pulpcore's redirect_to_object_storage: the browser downloads straight from the bucket, with
+     * the file name and type it would have had from the API.
+     */
+    public URI presign(String key, Duration ttl, String fileName, String contentType) {
+        ZonedDateTime now = ZonedDateTime.now(ZoneOffset.UTC);
+        String amzDate = AMZ_DATE.format(now);
+        String scope = DATE.format(now) + "/" + config.region() + "/s3/aws4_request";
+        URI endpoint = URI.create(config.endpoint());
+        String host = endpoint.getPort() == -1 ? endpoint.getHost() : endpoint.getHost() + ":" + endpoint.getPort();
+        String path = "/" + config.bucket() + "/" + key;
+        java.util.TreeMap<String, String> query = new java.util.TreeMap<>();
+        if (fileName != null) {
+            query.put("response-content-disposition", "attachment; filename=\"" + fileName + "\"");
+        }
+        if (contentType != null) {
+            query.put("response-content-type", contentType);
+        }
+        boolean signed = config.accessKey().isPresent() && config.secretKey().isPresent();
+        if (signed) {
+            query.put("X-Amz-Algorithm", "AWS4-HMAC-SHA256");
+            query.put("X-Amz-Credential", config.accessKey().get() + "/" + scope);
+            query.put("X-Amz-Date", amzDate);
+            query.put("X-Amz-Expires", String.valueOf(Math.max(1, Math.min(ttl.toSeconds(), 604800))));
+            query.put("X-Amz-SignedHeaders", "host");
+        }
+        StringBuilder canonicalQuery = new StringBuilder();
+        for (var e : query.entrySet()) {
+            if (!canonicalQuery.isEmpty()) {
+                canonicalQuery.append('&');
+            }
+            canonicalQuery.append(encode(e.getKey())).append('=').append(encode(e.getValue()));
+        }
+        if (signed) {
+            String canonical = "GET\n" + path + "\n" + canonicalQuery + "\nhost:" + host + "\n\nhost\nUNSIGNED-PAYLOAD";
+            String toSign = "AWS4-HMAC-SHA256\n" + amzDate + "\n" + scope + "\n" + FileStore.sha256(canonical.getBytes(StandardCharsets.UTF_8));
+            byte[] signingKey = hmac(hmac(hmac(hmac(("AWS4" + config.secretKey().get()).getBytes(StandardCharsets.UTF_8),
+                    DATE.format(now)), config.region()), "s3"), "aws4_request");
+            canonicalQuery.append("&X-Amz-Signature=").append(HexFormat.of().formatHex(hmac(signingKey, toSign)));
+        }
+        return endpoint.resolve(path + (canonicalQuery.isEmpty() ? "" : "?" + canonicalQuery));
     }
 
     @Override

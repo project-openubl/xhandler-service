@@ -95,7 +95,8 @@ The name of an `XHandler` is a DNS-1035 label (it starts with a letter) of at mo
 - **Configuration.** The spec maps to the app's properties (`QUARKUS_DATASOURCE_*`, `QUARKUS_OIDC_*`,
   `XHANDLER_VAULT_PKCS11_*`, `XHANDLER_STORAGE_S3_*`, `XHANDLER_PUBLIC_URL`) and to the engine's
   (`XHANDLER_SUNAT_FAKE_URL`). `vault.moduleVolume` mounts the HSM vendor's PKCS#11 module at `vault.moduleMountPath`
-  (`/opt/hsm`). `additionalOptions` sets any other variable of the app, and of the migration Job (except the variables
+  (`/opt/hsm`). Domains are off by default, as pulpcore's `DOMAIN_ENABLED` (one tenant, the `default` domain); a
+  multi-tenant installation sets `XHANDLER_DOMAINS_ENABLED=true` in `additionalOptions`. `additionalOptions` sets any other variable of the app, and of the migration Job (except the variables
   that make it migrate and log in as the owner), replacing the operator's of the same name; `engine.additionalOptions`
   does the same for the engine.
 - **Telemetry.** `otel.endpoint`, an OTLP over HTTP endpoint (`http://otel-collector:4318`), is the engine's

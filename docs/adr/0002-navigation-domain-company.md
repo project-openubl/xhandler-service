@@ -1,6 +1,6 @@
 ---
 name: navigation-domain-company
-description: xhandler pages follow the account hierarchy domain (dominio) → company (empresa); domain- and company-owned pages carry the domain's unique name and the company's id in the URL, a typeahead selector switches the domain in place, and the sidebar remembers the last domain.
+description: xhandler pages follow the account hierarchy domain (dominio) → company (empresa); domain- and company-owned pages carry the domain's unique name and the company's id in the URL, a typeahead selector switches the domain in place, and the sidebar always shows the domain links, remembering the last domain.
 status: Accepted
 ---
 
@@ -22,12 +22,18 @@ a different role in each. Like Pulp's domains, a domain has a unique **name** (l
       the same domain and company while the domain keeps its name.
 - [ ] **Dominios** lists the user's domains (name, description, how many permissions they hold
       there); picking one opens its companies, the domain's landing page.
-- [ ] Domain pages show a typeahead selector of the user's domains when there is more than one;
-      it filters the user's own domains in the browser (`GET /domains` is one unpaged row per
-      domain where the user holds a role, without search), and switching keeps the page and re-scopes it.
-- [ ] The sidebar's domain links point at the domain in the address, else the last domain the
-      user opened (if they still hold a role there), else their only domain; with none of these it shows only
-      **Dominios**. The last domain is forgotten on logout. A domain's links include **Acceso**:
+- [ ] Domains can be disabled, as Pulp's (`/status` `domain_enabled: false`): then every domain
+      page is the default domain's (`/dominios/default/…`), there is no selector and no
+      **Dominios** item in the sidebar, and **Dominios** itself says domains are disabled and links
+      to the default domain's companies. The rules below are for domains enabled.
+- [ ] Every domain page shows a typeahead selector of the user's domains, even when there is
+      only one (it names the domain the page is in); as pulp-ui-2's, it searches the user's own
+      domains on the server (`GET /domains?name__icontains=…`, one page, only while open), and
+      switching keeps the page and re-scopes it.
+- [ ] The sidebar always shows the domain links, as Pulp's does. They point at the domain in the
+      address, else the last domain the user opened (if they still hold a role there), else their
+      first domain by name; a user without domains sees them disabled. The domain selector, not
+      the sidebar, is how the domain changes. The last domain is forgotten on logout. A domain's links include **Acceso**:
       who holds which role on it (ADR 0017).
 - [ ] Renaming a domain moves its pages to the new name: the settings page follows it (replacing
       the address) and says beforehand that links and bookmarks to the old name stop working.

@@ -9,11 +9,15 @@ import {
 } from "@tanstack/react-query";
 
 import {
+  activateCompany,
   changeCompanyEnvironment,
   type CompanyView,
   type CreateCompany,
   createCompany,
+  deactivateCompany,
+  deleteCompany,
   getCompany,
+  type JobView,
   listCompanies,
   type ListCompaniesData,
   type PageCompanyView,
@@ -27,6 +31,7 @@ import { useSelectedDomain } from "@app/hooks/useSelectedDomain";
 import type { ListParams } from "../utils/listParams";
 import type { IMutationCallbacks } from "../utils/mutationCallbacks";
 import type { XhandlerAxiosError } from "../utils/openapiErrorTypes";
+import { jobKeys } from "./jobs";
 
 export const CompaniesQueryKey = "companies";
 
@@ -238,3 +243,68 @@ export const useCompanyVerifyMutation = (
       ).data,
     options,
   });
+
+/** `POST …/deactivate` (admin): the company stops issuing; its documents stay. */
+export const useCompanyDeactivateMutation = (
+  companyId: string,
+  options?: IMutationCallbacks<CompanyView, void, XhandlerAxiosError>,
+) =>
+  useCompanyWrite<void>({
+    request: async ({ domain }) =>
+      (
+        await deactivateCompany({
+          path: { domain, companyId },
+          throwOnError: true,
+        })
+      ).data,
+    options,
+  });
+
+/** `POST …/activate` (admin): issues again; `409 ruc_claimed` if its RUC was verified elsewhere. */
+export const useCompanyActivateMutation = (
+  companyId: string,
+  options?: IMutationCallbacks<CompanyView, void, XhandlerAxiosError>,
+) =>
+  useCompanyWrite<void>({
+    request: async ({ domain }) =>
+      (
+        await activateCompany({
+          path: { domain, companyId },
+          throwOnError: true,
+        })
+      ).data,
+    options,
+  });
+
+/**
+ * `DELETE …/companies/{id}` (`delete_company`): permanent and asynchronous, as pulpcore deletes a
+ * repository. `202` with the job that deletes the company with all its data; the company is gone
+ * for every endpoint at once. `409 company_busy` while documents wait for SUNAT or jobs run for it.
+ */
+export const useCompanyDeleteMutation = (
+  options?: IMutationCallbacks<JobView, CompanyView, XhandlerAxiosError>,
+) => {
+  const domain = useSelectedDomain();
+  const queryClient = useQueryClient();
+  return useMutation<JobView, XhandlerAxiosError, CompanyView>({
+    mutationFn: async (company) =>
+      (
+        await deleteCompany({
+          path: { domain, companyId: company.id ?? "" },
+          throwOnError: true,
+        })
+      ).data,
+    onSuccess: async (data, company) => {
+      queryClient.removeQueries({
+        queryKey: companyKeys.detail(domain, company.id ?? ""),
+      });
+      await queryClient.invalidateQueries({
+        queryKey: companyKeys.list(domain),
+      });
+      // The deletion job shows in Trabajos
+      await queryClient.invalidateQueries({ queryKey: jobKeys.list(domain) });
+      await options?.onSuccess?.(data, company);
+    },
+    onError: options?.onError,
+  });
+};

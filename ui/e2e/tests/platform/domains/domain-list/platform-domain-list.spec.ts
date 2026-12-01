@@ -10,7 +10,7 @@ test("platform admins list every domain and search them by name", async ({
   await expect(page).toHaveURL(/\/plataforma\/dominios/);
   await domains.expectLoaded();
   await expect(
-    page.getByRole("link", { name: "Dominios" }).last(),
+    page.getByRole("link", { name: "Todos los dominios" }),
   ).toBeVisible();
 
   // The setup signed the e2e user up: at least that domain exists.

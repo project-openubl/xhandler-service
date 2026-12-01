@@ -32,7 +32,7 @@ class AdminOpenApiTest {
 
     /** Every resource of the admin API; a new one must be added here and carry the admin profile. */
     private static final List<Class<?>> ADMIN_RESOURCES = List.of(AdminResource.class, PseAdminResource.class,
-            SireCalendarAdminResource.class, DomainLifecycleAdminResource.class);
+            SireCalendarAdminResource.class);
 
     private static final Set<String> METHODS = Set.of("get", "put", "post", "delete");
 

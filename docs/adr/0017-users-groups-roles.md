@@ -12,7 +12,8 @@ xhandler first gave each person one role per domain ("Miembros": owner, admin, o
 a model of its own. The backend now follows pulpcore's RBAC (DESIGN.md §6): a role is a set of
 `xhandler.*` permissions; roles are assigned to users and groups, on one domain or globally;
 xhandler ships locked roles (`xhandler.domain_owner`, `domain_admin`, `domain_operator`,
-`domain_viewer`, `xhandler.iam_admin`, `iam_viewer`) and lets the platform define its own.
+`domain_viewer`, `xhandler.iam_admin`, `iam_viewer`, and `domain_creator`, pulpcore's
+`core.domain_creator`: only `xhandler.add_domain`) and lets the platform define its own.
 pulp-ui-2 already solved the screens for this model, and one product line should look and work
 the same. Identities still live in Keycloak (ADR 0004): users appear at their first sign-in. A
 platform administrator (Keycloak realm role) holds every identity and access permission, but not

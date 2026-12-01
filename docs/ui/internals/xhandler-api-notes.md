@@ -10,11 +10,20 @@ Behaviour of the xhandler API that shaped the code. The contract is `docs/DESIGN
   ([ADR 0006](../../adr/0006-api-error-display.md)).
 - **Domains.** Every domain route is `/domains/{domain}/…`, where `{domain}` is the domain's
   unique, case-sensitive name (`^[-a-zA-Z0-9_]+$`, up to 50 characters); a foreign and an
-  unknown domain are both `404`. `GET /domains` lists the domains where the user holds a role (name,
-  description, `permissions`: the `xhandler.*` codenames they hold there), which the UI uses to
-  gate actions (`useDomainPermissions`). `POST /domains` answers `409 name_taken`
-  for a used name and `422 invalid_request` for an invalid one; `PUT /domains/{domain}` renames
-  the domain (same errors), and the old name stops resolving at once.
+  unknown domain are both `404`. `GET /domains` pages the domains where the user holds a role, as
+  pulpcore's (filters `name`, `name__icontains`, `pulp_label_select`, …; `ordering`); each domain,
+  there and in `GET /domains/{domain}`, carries `permissions` (the `xhandler.*` codenames the user
+  holds there), which the UI uses to gate actions (`useDomainPermissions`, from the detail).
+  `POST /domains` needs `xhandler.add_domain` and answers `409 name_taken` for a used name and
+  `422 invalid_request` for an invalid or reserved one (`api`, `content`); `PUT`/`PATCH
+  /domains/{domain}` answer `202` with a job (same errors, synchronously), and once it runs the
+  old name stops resolving (`useDomainUpdateMutation` waits for it, looking the job up under both
+  names). A domain's `storage_settings` never carry its keys (only `has_credentials`): an edit
+  sends the storage only when it changed, keys included, since the API replaces it. Labels change
+  through `set_label` / `unset_label`, one per label; `POST …/migrate` answers `202` with a job and
+  the domain reads `status: migrating` until it ends (the list polls while any domain is
+  `deleting` or `migrating`). The generator drops a `$ref` field that has a `description` beside
+  it from the writable request types: describe the referenced schema instead.
 - **Pages** answer `{ items, limit, offset }` with no total; `limit`/`offset` are query params.
 - **Jobs** (`/domains/{d}/jobs`) are Pulp-like: `state` in `waiting | running | completed |
 failed | canceling | canceled`, filter by `state` and `name`; cancel is

@@ -31,10 +31,11 @@ import { ListPagination } from "@app/components/ListPagination";
 import { PageBulkSelect } from "@app/components/PageBulkSelect";
 import { TableEmptyState } from "@app/components/TableEmptyState";
 import { TypeaheadSelect } from "@app/components/TypeaheadSelect";
+import { DROPDOWN_PAGE_SIZE } from "@app/constants";
 import { useDebouncedValue } from "@app/hooks/useDebouncedValue";
 import { useNotifications } from "@app/hooks/useNotifications";
 import { usePersistentState } from "@app/hooks/usePersistentState";
-import { useMyDomainsQuery } from "@app/queries/xhandler/domains";
+import { useDomainsListQuery } from "@app/queries/xhandler/domains";
 import {
   type RoleAssignee,
   useRoleAssignmentsAddMutation,
@@ -66,7 +67,16 @@ const AddRoleAssignmentModalInner: React.FC<
   const [scope, setScope] = useState<Scope>("global");
   const [domain, setDomain] = useState("");
   const [domainTerm, setDomainTerm] = useState("");
-  const { data: myDomains } = useMyDomainsQuery();
+  // The user's own domains matching the term, searched server-side
+  const debouncedDomainTerm = useDebouncedValue({ value: domainTerm.trim() });
+  const { data: myDomains } = useDomainsListQuery({
+    params: {
+      limit: DROPDOWN_PAGE_SIZE,
+      offset: 0,
+      ordering: "name",
+      name__icontains: debouncedDomainTerm || undefined,
+    },
+  });
 
   const [pagination, setPagination] = usePersistentState({
     ...ADD_ROLE_ASSIGNMENT_STATE.pagination,
@@ -222,7 +232,7 @@ const AddRoleAssignmentModalInner: React.FC<
                 ariaLabel="Dominio"
                 placeholder="Escribe el nombre del dominio"
                 options={domainOptions({
-                  names: (myDomains ?? []).flatMap((item) =>
+                  names: (myDomains?.items ?? []).flatMap((item) =>
                     item.name ? [item.name] : [],
                   ),
                   term: domainTerm,

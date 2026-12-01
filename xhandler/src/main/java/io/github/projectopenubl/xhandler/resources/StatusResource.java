@@ -1,5 +1,6 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.security.DomainsConfig;
 import io.github.projectopenubl.xhandler.representations.idm.WorkersRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.VersionsRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.SunatEnvironmentRepresentation;
@@ -39,13 +40,16 @@ public class StatusResource {
     private final FileStore files;
     private final KeyVault vault;
     private final String version;
+    private final DomainsConfig domains;
 
     public StatusResource(
             StatusProvider statusProvider,
             Engine engine,
             FileStore files,
             KeyVault vault,
-            @ConfigProperty(name = "quarkus.application.version", defaultValue = "dev") String version) {
+            @ConfigProperty(name = "quarkus.application.version", defaultValue = "dev") String version,
+            DomainsConfig domains) {
+        this.domains = domains;
         this.statusProvider = statusProvider;
         this.engine = engine;
         this.files = files;
@@ -79,7 +83,8 @@ public class StatusResource {
                 vaultOk,
                 info != null,
                 queues.stream().map(q -> new QueueRepresentation(q.priorityClass(), q.waiting(), q.unblocked(), q.running(), q.oldestUnblocked())).toList(),
-                sunat());
+                sunat(),
+                domains.enabled());
     }
 
     private List<SunatEnvironmentRepresentation> sunat() {

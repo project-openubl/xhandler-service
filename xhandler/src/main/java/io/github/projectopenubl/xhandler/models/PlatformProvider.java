@@ -19,8 +19,7 @@ public interface PlatformProvider {
     record JobSummary(String name, String state, String worker, String error) {}
 
     /** A domain as the platform sees it: account metadata, not its documents. */
-    record DomainRow(UUID id, String name, String description, String status, String createdBy, Instant createdAt, boolean sendingPaused, boolean auditHold, boolean archivePlan, Instant deleteAfter,
-            long companies) {}
+    record DomainRow(UUID id, String name, String description, String status, String createdBy, Instant createdAt, boolean sendingPaused, long companies) {}
 
     /** The domain of a document, whichever domain it is (SECURITY DEFINER). */
     Optional<UUID> getDocumentDomain(UUID documentId);
