@@ -22,6 +22,18 @@ public final class Prn {
         return of("company", id);
     }
 
+    public static String user(UUID id) {
+        return of("user", id);
+    }
+
+    public static String group(UUID id) {
+        return of("group", id);
+    }
+
+    public static String role(UUID id) {
+        return of("role", id);
+    }
+
     public static String task(UUID id) {
         return of("task", id);
     }

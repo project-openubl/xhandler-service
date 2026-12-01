@@ -18,9 +18,9 @@ public interface CatalogProvider {
      * Live entries of a kind ordered by key; {@code q} (optional) searches key, name, description,
      * document, plate and address.
      */
-    List<CatalogRow> searchEntries(UUID companyId, String kind, String q, int limit, int offset);
+    List<CatalogRow> searchEntries(UUID companyId, String kind, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset);
 
-    long countEntries(UUID companyId, String kind, String q);
+    long countEntries(UUID companyId, String kind, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     Optional<CatalogRow> getEntry(UUID companyId, String kind, UUID id);
 

@@ -73,14 +73,16 @@ public class ConformityResource {
     @Transactional
     public PageRepresentation<ConformityRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Schema(description = "pending, agreed, objected o silent_agreement; sin filtro, todas.") @QueryParam("state") String state,
+            @QueryParam("xh_id__in") String xhIds, @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        return PageRepresentation.of(rows(companyId, state, size, start).stream().map(r -> view(r, null)).toList(),
-                conformityProvider.countConformities(companyId, state), size, start);
+        var query = BaseFilters.with(BaseFilters.own("state", state), xhIds, null, null, q, ordering);
+        return PageRepresentation.of(rows(companyId, state, query, size, start).stream().map(r -> view(r, null)).toList(),
+                conformityProvider.countConformities(companyId, query), size, start);
     }
 
     /** For factoring: facturas negociables and their conformity, as CSV. */
@@ -97,7 +99,7 @@ public class ConformityResource {
         companyManager.getCompany(companyId);
         StringBuilder csv = new StringBuilder("﻿serie_numero,fecha_emision,adquirente_ruc,adquirente,moneda,total,conformidad,"
                 + "aceptada_sunat,vence_plazo,resuelta\r\n");
-        for (ConformityProvider.ConformityRow r : rows(companyId, state, EXPORT_LIMIT, 0)) {
+        for (ConformityProvider.ConformityRow r : rows(companyId, state, BaseFilters.with(BaseFilters.own("state", state), null, null, null, null, null), EXPORT_LIMIT, 0)) {
             csv.append(String.join(",", List.of(r.serie() + "-" + r.numero(), String.valueOf(r.fechaEmision()), nz(r.buyerRuc()),
                     quote(nz(r.customerNombre())), nz(r.moneda()), nz(r.total()), r.state(), String.valueOf(r.acceptedAt()),
                     String.valueOf(r.windowEndsAt()), r.resolvedAt() == null ? "" : String.valueOf(r.resolvedAt())))).append("\r\n");
@@ -110,11 +112,12 @@ public class ConformityResource {
     /** Rows in one CSV export: the most recent ones. */
     private static final int EXPORT_LIMIT = 1000;
 
-    private List<ConformityProvider.ConformityRow> rows(UUID companyId, String state, int limit, int offset) {
+    private List<ConformityProvider.ConformityRow> rows(UUID companyId, String state,
+            io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset) {
         if (state != null && !List.of("pending", "agreed", "objected", "silent_agreement").contains(state)) {
             throw ApiException.invalid("invalid_request", "state debe ser pending, agreed, objected o silent_agreement.", null);
         }
-        return conformityProvider.getConformities(companyId, state, limit, offset);
+        return conformityProvider.getConformities(companyId, query, limit, offset);
     }
 
     /**

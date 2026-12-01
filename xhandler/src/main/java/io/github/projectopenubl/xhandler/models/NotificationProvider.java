@@ -30,9 +30,9 @@ public interface NotificationProvider {
     void addNotification(UUID id, UUID domainId, String kind, String title, String body, UUID documentId);
 
     /** Newest first; only unread ones when {@code unreadOnly}. */
-    List<NotificationRow> getNotifications(boolean unreadOnly, int limit, int offset);
+    List<NotificationRow> getNotifications(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset);
 
-    long countNotifications(boolean unreadOnly);
+    long countNotifications(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     /** False when the notification doesn't exist. */
     boolean markNotificationRead(UUID id);

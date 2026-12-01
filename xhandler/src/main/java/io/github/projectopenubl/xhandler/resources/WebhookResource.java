@@ -179,15 +179,17 @@ public class WebhookResource {
     @Path("/{webhookId}/deliveries")
     @Transactional
     public PageRepresentation<DeliveryRepresentation> deliveries(@PathParam("domain") String domainName, @PathParam("webhookId") UUID webhookId,
-            @QueryParam("status") String status, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+            @QueryParam("status") String status, @QueryParam("xh_id__in") String xhIds, @QueryParam("q") String q,
+            @QueryParam("ordering") String ordering, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
         find(webhookId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        List<WebhookDeliveryModel> page = webhookDeliveryProvider.getWebhookDeliveries(webhookId, status, start, size);
+        var query = BaseFilters.with(BaseFilters.own("status", status), xhIds, null, null, q, ordering);
+        List<WebhookDeliveryModel> page = webhookDeliveryProvider.getWebhookDeliveries(webhookId, query, start, size);
         return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(),
-                webhookDeliveryProvider.countWebhookDeliveries(webhookId, status), size, start);
+                webhookDeliveryProvider.countWebhookDeliveries(webhookId, query), size, start);
     }
 
     @Operation(operationId = "redeliverWebhook")

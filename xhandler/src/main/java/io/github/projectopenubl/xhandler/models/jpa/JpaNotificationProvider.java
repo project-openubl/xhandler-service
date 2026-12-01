@@ -39,20 +39,27 @@ public class JpaNotificationProvider implements NotificationProvider {
                 .execute();
     }
 
+    /** Notifications' filterset: unread ({@code unread=true}), kind, timestamps. */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet NOTIFICATIONS = io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", null)
+            .custom("unread", (v, p) -> Boolean.parseBoolean(v) ? "read_at IS NULL" : "TRUE").exact("kind", "kind")
+            .datetime("read_at", "read_at").timestamps("created_at", null);
+
     @Override
-    public List<NotificationRow> getNotifications(boolean unreadOnly, int limit, int offset) {
+    public List<NotificationRow> getNotifications(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        var q = em.createNativeQuery("SELECT id, kind, title, body, document_id, created_at, read_at FROM xhandler.notification WHERE "
+                + NOTIFICATIONS.where(query, params) + " ORDER BY " + NOTIFICATIONS.orderBy(query, "-xh_created", "id DESC")
+                + " LIMIT " + limit + " OFFSET " + offset);
+        params.values().forEach(q::setParameter);
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery("SELECT id, kind, title, body, document_id, created_at, read_at FROM xhandler.notification"
-                        + (unreadOnly ? " WHERE read_at IS NULL" : "") + " ORDER BY created_at DESC LIMIT :l OFFSET :o")
-                .setParameter("l", limit).setParameter("o", offset).getResultList();
+        List<Object[]> rows = q.getResultList();
         return rows.stream().map(r -> new NotificationRow((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], (UUID) r[4],
                 Times.toInstant(r[5]), Times.toInstant(r[6]))).toList();
     }
 
     @Override
-    public long countNotifications(boolean unreadOnly) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.notification" + (unreadOnly ? " WHERE read_at IS NULL" : ""))
-                .getSingleResult()).longValue();
+    public long countNotifications(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(em, "xhandler.notification", "TRUE", new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params(), NOTIFICATIONS, query);
     }
 
     @Override

@@ -7,7 +7,6 @@ import io.github.projectopenubl.xhandler.representations.idm.DocumentEventRepres
 import io.github.projectopenubl.xhandler.representations.idm.AccessLinkRepresentation;
 import io.github.projectopenubl.xhandler.utils.DocumentFiles;
 import io.github.projectopenubl.xhandler.utils.Ids;
-import io.github.projectopenubl.xhandler.models.DocumentSearch;
 import io.github.projectopenubl.xhandler.models.DocumentFileProvider;
 import io.github.projectopenubl.xhandler.models.DocumentEventProvider;
 import io.github.projectopenubl.xhandler.models.DocumentProvider;
@@ -123,26 +122,27 @@ public class DocumentResource {
             @Schema(description = "Número de documento del comprador (RUC, DNI, …), exacto.") @QueryParam("customer_numero") String customerNumero,
             @Schema(description = "Inicio del nombre o razón social del comprador, sin distinguir mayúsculas.") @QueryParam("customer_nombre")
                     String customerNombre,
+            @QueryParam("xh_id__in") String xhIds, @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
-        Map<String, String> labelFilters = new java.util.LinkedHashMap<>();
+        List<String> labelTerms = new java.util.ArrayList<>();
         for (String label : labels == null ? List.<String>of() : labels) {
             int colon = label.indexOf(':');
             if (colon <= 0) {
-                throw ApiException.invalid("invalid_request", "Filtre etiquetas como label=clave:valor.", null);
+                throw ApiException.field("label", "Filtre etiquetas como label=clave:valor.");
             }
-            labelFilters.put(label.substring(0, colon), label.substring(colon + 1));
+            labelTerms.add((label.substring(0, colon) + "=" + label.substring(colon + 1)).replace(",", "\\,"));
         }
-        DocumentSearch search = new DocumentSearch(companyId, status, tipo, serie, holdReason,
-                customerNumero == null || customerNumero.isBlank() ? null : customerNumero.strip(),
-                customerNombre == null || customerNombre.isBlank() ? null : likePrefix(customerNombre.strip().toLowerCase(java.util.Locale.ROOT)),
-                from, to, labelFilters);
+        var query = BaseFilters.with(BaseFilters.own("company_id", companyId, "status", status, "tipo_comprobante", tipo, "serie", serie,
+                "hold_reason", holdReason, "customer_numero", customerNumero == null || customerNumero.isBlank() ? null : customerNumero.strip(),
+                "customer_nombre", customerNombre == null || customerNombre.isBlank() ? null : customerNombre, "from", from, "to", to,
+                "label", labelTerms.isEmpty() ? null : String.join(",", labelTerms)), xhIds, null, null, q, ordering);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        List<DocumentModel> page = documentProvider.searchDocuments(search, start, size);
-        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(), documentProvider.countDocuments(search), size,
+        List<DocumentModel> page = documentProvider.searchDocuments(query, start, size);
+        return PageRepresentation.of(page.stream().map(modelToRepresentation::toRepresentation).toList(), documentProvider.countDocuments(query), size,
                 start);
     }
 

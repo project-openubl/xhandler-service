@@ -122,7 +122,22 @@
       },
       "CompanyView" : {
         "type" : "object",
+        "required" : [ "xh_href", "prn", "xh_created", "xh_last_updated" ],
         "properties" : {
+          "xh_href" : {
+            "type" : "string"
+          },
+          "prn" : {
+            "type" : "string"
+          },
+          "xh_created" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          },
+          "xh_last_updated" : {
+            "type" : "string",
+            "$ref" : "#/components/schemas/Instant"
+          },
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -959,15 +974,21 @@
       },
       "GroupView" : {
         "type" : "object",
-        "required" : [ "id", "name", "created_at" ],
+        "required" : [ "xh_href", "prn", "id", "name", "xh_created" ],
         "properties" : {
+          "xh_href" : {
+            "type" : "string"
+          },
+          "prn" : {
+            "type" : "string"
+          },
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
           "name" : {
             "type" : "string"
           },
-          "created_at" : {
+          "xh_created" : {
             "type" : "string",
             "$ref" : "#/components/schemas/Instant"
           },
@@ -1724,8 +1745,14 @@
       },
       "RoleView" : {
         "type" : "object",
-        "required" : [ "id", "name", "permissions", "locked", "created_at", "updated_at" ],
+        "required" : [ "xh_href", "prn", "id", "name", "permissions", "locked", "xh_created", "xh_last_updated" ],
         "properties" : {
+          "xh_href" : {
+            "type" : "string"
+          },
+          "prn" : {
+            "type" : "string"
+          },
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -1746,11 +1773,11 @@
             "type" : "boolean",
             "description" : "Rol incorporado: no se puede cambiar ni eliminar."
           },
-          "created_at" : {
+          "xh_created" : {
             "type" : "string",
             "$ref" : "#/components/schemas/Instant"
           },
-          "updated_at" : {
+          "xh_last_updated" : {
             "type" : "string",
             "$ref" : "#/components/schemas/Instant"
           }
@@ -2419,8 +2446,14 @@
       },
       "UserView" : {
         "type" : "object",
-        "required" : [ "id", "kind", "username", "is_active", "date_joined", "groups" ],
+        "required" : [ "xh_href", "prn", "id", "kind", "username", "is_active", "date_joined", "groups" ],
         "properties" : {
+          "xh_href" : {
+            "type" : "string"
+          },
+          "prn" : {
+            "type" : "string"
+          },
           "id" : {
             "$ref" : "#/components/schemas/UUID"
           },
@@ -4009,7 +4042,26 @@
             "format" : "int32"
           }
         }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "description" : "Busca en clave, nombre, descripción, documento, placa y dirección (sin distinguir mayúsculas).",
+          "name" : "search",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
           "in" : "query",
           "schema" : {
             "type" : "string"
@@ -4529,10 +4581,28 @@
             "format" : "int32"
           }
         }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "state",
           "in" : "query",
           "schema" : {
             "description" : "pending, agreed, objected o silent_agreement; sin filtro, todas.",
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
             "type" : "string"
           }
         } ],
@@ -6140,10 +6210,28 @@
             "format" : "int32"
           }
         }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "to",
           "in" : "query",
           "schema" : {
             "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -6373,6 +6461,24 @@
           "schema" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -6991,6 +7097,24 @@
             "type" : "integer",
             "format" : "int32"
           }
+        }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -7477,6 +7601,18 @@
             "format" : "int32"
           }
         }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "serie",
           "in" : "query",
           "schema" : {
@@ -7499,6 +7635,12 @@
           "in" : "query",
           "schema" : {
             "$ref" : "#/components/schemas/LocalDate"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -9305,10 +9447,28 @@
             "format" : "int32"
           }
         }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "status",
           "in" : "query",
           "schema" : {
             "description" : "draft o issued; sin filtro, ambos.",
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
             "type" : "string"
           }
         } ],
@@ -11183,6 +11343,12 @@
             "type" : "string"
           }
         }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "domain",
           "in" : "path",
           "required" : true,
@@ -12086,10 +12252,28 @@
             "format" : "int32"
           }
         }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "unread",
           "in" : "query",
           "schema" : {
             "type" : "boolean"
+          }
+        }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -15315,6 +15499,12 @@
             "type" : "string"
           }
         }, {
+          "name" : "xh_id__in",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "domain",
           "in" : "path",
           "required" : true,
@@ -15849,7 +16039,25 @@
             "format" : "int32"
           }
         }, {
+          "name" : "ordering",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "q",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "status",
+          "in" : "query",
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "xh_id__in",
           "in" : "query",
           "schema" : {
             "type" : "string"

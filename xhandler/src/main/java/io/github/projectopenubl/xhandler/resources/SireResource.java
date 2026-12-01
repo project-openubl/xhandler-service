@@ -200,6 +200,7 @@ public class SireResource {
     @Transactional
     public PageRepresentation<SirePeriodSummaryRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Schema(description = "rvie (ventas) o rce (compras); sin filtro, ambos.") @QueryParam("book") String book,
+            @QueryParam("xh_id__in") String xhIds, @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         if (book != null && !"rvie".equals(book) && !"rce".equals(book)) {
@@ -209,10 +210,11 @@ public class SireResource {
         CompanyModel company = companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        return PageRepresentation.of(sireProvider.getPeriods(companyId, company.getSunatEnv(), book, size, start).stream()
+        var query = BaseFilters.with(BaseFilters.own("book", book), xhIds, null, null, q, ordering);
+        return PageRepresentation.of(sireProvider.getPeriods(companyId, company.getSunatEnv(), query, size, start).stream()
                 .map(r -> new SirePeriodSummaryRepresentation(r.id(), r.book(), r.period(), r.sunatEnv(), r.status(), r.detail(), r.proposalFile(),
                         r.replacementFile(), r.createdAt(), r.updatedAt())).toList(),
-                sireProvider.countPeriods(companyId, company.getSunatEnv(), book), size, start);
+                sireProvider.countPeriods(companyId, company.getSunatEnv(), query), size, start);
     }
 
     /** SUNAT's proposal ({@code proposal}) or the submitted replacement ({@code replacement}), as SUNAT's ZIP. */

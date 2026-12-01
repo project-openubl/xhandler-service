@@ -33,22 +33,27 @@ public class JpaConformityProvider implements ConformityProvider {
         return rows.stream().findFirst().map(JpaConformityProvider::row);
     }
 
+    /** Conformity's filterset: state, buyer, acceptance and window dates, timestamps. */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet CONFORMITIES = io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("c.id", null)
+            .exact("state", "c.state").text("buyer_ruc", "c.buyer_ruc").datetime("accepted_at", "c.accepted_at")
+            .datetime("window_ends_at", "c.window_ends_at").timestamps("c.created_at", null)
+            .orderable("accepted_at", "c.accepted_at").orderable("window_ends_at", "c.window_ends_at");
+
     @Override
-    public List<ConformityRow> getConformities(UUID companyId, String state, int limit, int offset) {
+    public List<ConformityRow> getConformities(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        var q = em.createNativeQuery(SELECT + " WHERE c.company_id = " + params.add(companyId) + " AND (" + CONFORMITIES.where(query, params)
+                + ") ORDER BY " + CONFORMITIES.orderBy(query, "-accepted_at", "c.document_id DESC") + " LIMIT " + limit + " OFFSET " + offset);
+        params.values().forEach(q::setParameter);
         @SuppressWarnings("unchecked")
-        List<Object[]> rows = em.createNativeQuery(SELECT + """
-                         WHERE c.company_id = :c AND (cast(:s AS text) IS NULL OR c.state = :s)
-                        ORDER BY c.accepted_at DESC, c.document_id DESC LIMIT :limit OFFSET :offset""")
-                .setParameter("c", companyId).setParameter("s", state).setParameter("limit", limit).setParameter("offset", offset)
-                .getResultList();
+        List<Object[]> rows = q.getResultList();
         return rows.stream().map(JpaConformityProvider::row).toList();
     }
 
     @Override
-    public long countConformities(UUID companyId, String state) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.conformity c WHERE c.company_id = :c"
-                        + " AND (cast(:s AS text) IS NULL OR c.state = :s)")
-                .setParameter("c", companyId).setParameter("s", state).getSingleResult()).longValue();
+    public long countConformities(UUID companyId, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(em, "xhandler.conformity c", "c.company_id = " + params.add(companyId), params, CONFORMITIES, query);
     }
 
     @Override

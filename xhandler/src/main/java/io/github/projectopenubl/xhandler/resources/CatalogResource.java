@@ -73,7 +73,10 @@ public class CatalogResource {
     @GET
     @Transactional
     public PageRepresentation<EntryRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, @PathParam("kind") String kind,
-            @QueryParam("q") String q, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+            @org.eclipse.microprofile.openapi.annotations.parameters.Parameter(description = "Busca en clave, nombre, descripción,"
+                    + " documento, placa y dirección (sin distinguir mayúsculas).") @QueryParam("search") String search,
+            @QueryParam("xh_id__in") String xhIds, @QueryParam("q") String q, @QueryParam("ordering") String ordering,
+            @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         var scope = access.enter(domainId);
         check(kind);
@@ -81,8 +84,10 @@ public class CatalogResource {
         auditPersonalData(scope, kind, companyId, "list");
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        List<CatalogProvider.CatalogRow> rows = catalogProvider.searchEntries(companyId, kind, q, size, from);
-        return PageRepresentation.of(rows.stream().map(this::entry).toList(), catalogProvider.countEntries(companyId, kind, q), size, from);
+        var query = BaseFilters.with(BaseFilters.own("search", search == null || search.isBlank() ? null : search.strip()), xhIds, null, null, q,
+                ordering);
+        List<CatalogProvider.CatalogRow> rows = catalogProvider.searchEntries(companyId, kind, query, size, from);
+        return PageRepresentation.of(rows.stream().map(this::entry).toList(), catalogProvider.countEntries(companyId, kind, query), size, from);
     }
 
     @Operation(operationId = "getCatalogEntry")

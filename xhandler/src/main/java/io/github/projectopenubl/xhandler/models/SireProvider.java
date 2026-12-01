@@ -57,9 +57,9 @@ public interface SireProvider {
 
     PeriodView getPeriodView(UUID id);
 
-    List<PeriodSummary> getPeriods(UUID companyId, String sunatEnv, String book, int limit, int offset);
+    List<PeriodSummary> getPeriods(UUID companyId, String sunatEnv, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset);
 
-    long countPeriods(UUID companyId, String sunatEnv, String book);
+    long countPeriods(UUID companyId, String sunatEnv, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 
     /** The file key of SUNAT's proposal, if stored. */
     Optional<String> getProposalRef(UUID id);

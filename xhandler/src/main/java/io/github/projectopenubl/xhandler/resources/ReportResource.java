@@ -76,7 +76,7 @@ public class ReportResource {
         reportProvider.setReportJob(id, job.getId());
         auditor.record(scope, "report.requested", "company", companyId,
                 Map.of("register", request.register(), "format", request.format(), "period", request.period()));
-        job.setCreatedResources(List.of(Map.of("href", ApiPaths.domainApi(domainName) + "companies/" + companyId + "/reports/" + id + "/",
+        job.setCreatedResources(List.of(Map.of("href", ApiPaths.reportHref(domainName, companyId, id),
                 "prn", io.github.projectopenubl.xhandler.utils.Prn.of("report", id))));
         return TaskResource.accepted(domainName, job);
     }
@@ -85,14 +85,16 @@ public class ReportResource {
     @GET
     @Transactional
     public PageRepresentation<ReportRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
+            @QueryParam("xh_id__in") String xhIds, @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        List<UUID> ids = reportProvider.getReportIds(companyId, size, start);
-        return PageRepresentation.of(ids.stream().map(this::view).toList(), reportProvider.countReports(companyId), size, start);
+        var query = BaseFilters.with(BaseFilters.own(), xhIds, null, null, q, ordering);
+        List<UUID> ids = reportProvider.getReportIds(companyId, query, size, start);
+        return PageRepresentation.of(ids.stream().map(this::view).toList(), reportProvider.countReports(companyId, query), size, start);
     }
 
     @Operation(operationId = "getReport")

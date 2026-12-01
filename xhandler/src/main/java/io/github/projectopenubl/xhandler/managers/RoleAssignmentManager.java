@@ -70,7 +70,7 @@ public class RoleAssignmentManager {
 
     /** pulp's role assignment filters: role lookups, content_object and domain (an href, or {@code "null"}). */
     public record Filter(String role, List<String> roleIn, String roleContains, String roleIcontains, String roleStartswith,
-            String contentObject, String domain, String ordering) {}
+            String contentObject, String domain, String ordering, List<UUID> ids) {}
 
     public List<RoleAssignmentRepresentation> list(Principal principal, UUID principalId, Filter filter) {
         requirePrincipal(principal, principalId);
@@ -98,6 +98,10 @@ public class RoleAssignmentManager {
                 ObjectRef object = resolveObject(filter.contentObject(), null);
                 keep = keep.and(a -> object.model().label().equals(a.contentType()) && object.id().toString().equals(a.objectId()));
             }
+        }
+        if (filter.ids() != null) {
+            // pulp's pulp_id__in
+            keep = keep.and(a -> filter.ids().contains(a.id()));
         }
         if (filter.domain() != null) {
             if ("null".equals(filter.domain())) {
@@ -278,7 +282,7 @@ public class RoleAssignmentManager {
             case GROUP -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "groups/" + id + "/";
             case USER -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "users/" + id + "/";
             case ROLE -> ApiPaths.domainApi(DomainsConfig.DEFAULT) + "roles/" + id + "/";
-            case COMPANY -> assignments.getObjectDomainName("company", id).map(d -> ApiPaths.domainApi(d) + "companies/" + id + "/").orElse(null);
+            case COMPANY -> assignments.getObjectDomainName("company", id).map(d -> ApiPaths.companyHref(d, id)).orElse(null);
             case TASK -> assignments.getObjectDomainName("task", id).map(d -> ApiPaths.taskHref(d, id)).orElse(null);
             default -> null;
         };

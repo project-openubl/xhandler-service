@@ -33,13 +33,21 @@ import java.util.UUID;
 public class ModelToRepresentation {
 
     private final ObjectMapper json;
+    private final io.github.projectopenubl.xhandler.models.MembershipProvider membership;
 
-    public ModelToRepresentation(ObjectMapper json) {
+    public ModelToRepresentation(ObjectMapper json, io.github.projectopenubl.xhandler.models.MembershipProvider membership) {
         this.json = json;
+        this.membership = membership;
+    }
+
+    /** A company's href, under its domain (looked up by id: the domain can be renamed). */
+    public String companyHref(UUID domainId, UUID companyId) {
+        return ApiPaths.companyHref(membership.getDomainName(domainId).orElse(io.github.projectopenubl.xhandler.security.DomainsConfig.DEFAULT), companyId);
     }
 
     public CompanyRepresentation toRepresentation(CompanyModel c) {
-        return new CompanyRepresentation(c.getId(), c.getRuc(), c.getRazonSocial(), c.getNombreComercial(), c.getSunatEnv(), c.getEmissionMode(),
+        return new CompanyRepresentation(companyHref(c.getDomainId(), c.getId()), io.github.projectopenubl.xhandler.utils.Prn.company(c.getId()),
+                c.getCreatedAt(), c.getUpdatedAt(), c.getId(), c.getRuc(), c.getRazonSocial(), c.getNombreComercial(), c.getSunatEnv(), c.getEmissionMode(),
                 c.getRucVerifiedAt(), c.getEmail(), c.isDeliveredOnEmitDefault(), c.getDireccion(), c.getPdfFormat(),
                 c.isEmailOnAccept(), c.getLogoRef() != null, c.getLibroReclamacionesUrl(), c.isActive(), c.getEmailSubject(),
                 c.getEmailBody());

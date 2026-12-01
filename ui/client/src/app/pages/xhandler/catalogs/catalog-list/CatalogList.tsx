@@ -96,15 +96,18 @@ export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
   const kind = catalogKindBySlug(filters.catalogo);
   const toFirstPage = () => setPagination((prev) => ({ ...prev, page: 1 }));
   const clearAllFilters = () => {
-    setFilters((prev) => ({ ...prev, q: "" }));
+    setFilters((prev) => ({ ...prev, texto: "" }));
     toFirstPage();
   };
-  const debouncedQ = useDebouncedValue({ value: filters.q.trim() });
+  const debouncedTexto = useDebouncedValue({ value: filters.texto.trim() });
 
   const { data, isLoading, error } = useCatalogEntriesListQuery({
     companyId,
     kind: kind.kind,
-    params: { ...toPageParams(pagination), q: debouncedQ || undefined },
+    params: {
+      ...toPageParams(pagination),
+      search: debouncedTexto || undefined,
+    },
   });
   const entries = data?.results ?? [];
 
@@ -164,7 +167,7 @@ export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
     ],
   }));
 
-  const isFiltered = Boolean(filters.q);
+  const isFiltered = Boolean(filters.texto);
   const { activeState, bodyStates } = dataViewBodyStates({
     columnCount: columns.length,
     isLoading,
@@ -236,7 +239,7 @@ export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
         <Tabs
           activeKey={kind.slug}
           onSelect={(_event, key) => {
-            setFilters({ catalogo: String(key), q: "" });
+            setFilters({ catalogo: String(key), texto: "" });
             toFirstPage();
           }}
           aria-label="Catálogos"
@@ -257,14 +260,14 @@ export const CatalogList: React.FC<ICatalogListProps> = ({ companyId }) => {
             }
             filters={
               <DataViewFilters
-                values={{ q: filters.q }}
+                values={{ texto: filters.texto }}
                 onChange={(_key, next) => {
                   setFilters((prev) => ({ ...prev, ...next }));
                   toFirstPage();
                 }}
               >
                 <DataViewTextFilter
-                  filterId="q"
+                  filterId="texto"
                   title="Buscar"
                   placeholder="Buscar por código, nombre, documento o placa"
                 />

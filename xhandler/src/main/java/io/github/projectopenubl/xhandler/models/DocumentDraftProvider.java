@@ -33,7 +33,8 @@ public interface DocumentDraftProvider {
     void flush();
 
     /** Drafts not deleted, newest first; {@code companyId} and {@code status} are optional filters. */
-    List<DocumentDraftModel> getDocumentDrafts(UUID companyId, String status, int offset, int limit);
+    /** A page of drafts not deleted, by the drafts' filterset and pulp's base filters. */
+    List<DocumentDraftModel> searchDrafts(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int offset, int limit);
 
-    long countDocumentDrafts(UUID companyId, String status);
+    long countDrafts(io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query);
 }

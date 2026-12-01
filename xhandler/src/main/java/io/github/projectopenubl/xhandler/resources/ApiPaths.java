@@ -50,6 +50,26 @@ public final class ApiPaths {
         return domainApi(DomainsConfig.DEFAULT) + "users/" + id + "/";
     }
 
+    /** A group's href (groups are global: under the default domain). */
+    public static String groupHref(java.util.UUID id) {
+        return domainApi(DomainsConfig.DEFAULT) + "groups/" + id + "/";
+    }
+
+    /** A role's href (roles are global: under the default domain). */
+    public static String roleHref(java.util.UUID id) {
+        return domainApi(DomainsConfig.DEFAULT) + "roles/" + id + "/";
+    }
+
+    /** A company's href, under its domain. */
+    public static String companyHref(String domain, java.util.UUID id) {
+        return domainApi(domain) + "companies/" + id + "/";
+    }
+
+    /** A report's href, under its company. */
+    public static String reportHref(String domain, java.util.UUID companyId, java.util.UUID id) {
+        return companyHref(domain, companyId) + "reports/" + id + "/";
+    }
+
     /** Endpoints anyone can call: status and the public ones (keep in step with the auth paths in the config). */
     public static boolean isPublic(String path) {
         return !path.startsWith(root()) || path.equals(api() + "status") || path.startsWith(api() + "public/")

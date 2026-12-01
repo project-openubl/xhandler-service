@@ -175,9 +175,11 @@ public class GroupResource {
             @QueryParam("role__icontains") String roleIcontains, @QueryParam("role__startswith") String roleStartswith,
             @Parameter(description = "href del objeto, o `null`: las asignaciones sin objeto.") @QueryParam("content_object") String contentObject,
             @Parameter(description = "href del dominio, o `null`: las asignaciones sin dominio.") @QueryParam("domain") String domain,
-            @QueryParam("ordering") String ordering, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
+            @QueryParam("xh_id__in") String xhIds, @QueryParam("ordering") String ordering, @QueryParam("limit") Integer limit,
+            @QueryParam("offset") Integer offset) {
         List<RoleAssignmentRepresentation> all = assignments.list(Principal.GROUP, principalId, new RoleAssignmentManager.Filter(role,
-                roleIn == null ? null : List.of(roleIn.split(",")), roleContains, roleIcontains, roleStartswith, contentObject, domain, ordering));
+                roleIn == null ? null : List.of(roleIn.split(",")), roleContains, roleIcontains, roleStartswith, contentObject, domain, ordering,
+                xhIds == null ? null : io.github.projectopenubl.xhandler.models.jpa.filters.Filters.uuids(xhIds, "xh_id__in")));
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         return PageRepresentation.of(all.subList(Math.min(from, all.size()), Math.min(from + size, all.size())), all.size(), size, from);
@@ -214,7 +216,8 @@ public class GroupResource {
     }
 
     static GroupRepresentation toRepresentation(GroupModel g, GroupProvider.GroupCounts counts) {
-        return new GroupRepresentation(g.id(), g.name(), g.createdAt(), counts == null ? null : counts.users(),
+        return new GroupRepresentation(ApiPaths.groupHref(g.id()), io.github.projectopenubl.xhandler.utils.Prn.group(g.id()), g.id(), g.name(),
+                g.createdAt(), counts == null ? null : counts.users(),
                 counts == null ? null : counts.roles());
     }
 

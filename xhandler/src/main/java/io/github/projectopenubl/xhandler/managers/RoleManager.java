@@ -120,6 +120,7 @@ public class RoleManager {
     }
 
     public static RoleRepresentation toRepresentation(RoleModel r) {
-        return new RoleRepresentation(r.id(), r.name(), r.description(), r.permissions(), r.locked(), r.createdAt(), r.updatedAt());
+        return new RoleRepresentation(io.github.projectopenubl.xhandler.resources.ApiPaths.roleHref(r.id()),
+                io.github.projectopenubl.xhandler.utils.Prn.role(r.id()), r.id(), r.name(), r.description(), r.permissions(), r.locked(), r.createdAt(), r.updatedAt());
     }
 }

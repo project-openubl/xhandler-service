@@ -51,14 +51,16 @@ public class NotificationResource {
     @Path("/notifications")
     @Transactional
     public PageRepresentation<NotificationRepresentation> list(@PathParam("domain") String domainName, @QueryParam("unread") Boolean unread,
+            @QueryParam("xh_id__in") String xhIds, @QueryParam("q") String q, @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
-        return PageRepresentation.of(notificationProvider.getNotifications(Boolean.TRUE.equals(unread), size, from).stream()
+        var query = BaseFilters.with(BaseFilters.own("unread", Boolean.TRUE.equals(unread) ? true : null), xhIds, null, null, q, ordering);
+        return PageRepresentation.of(notificationProvider.getNotifications(query, size, from).stream()
                 .map(r -> new NotificationRepresentation(r.id(), r.kind(), r.title(), r.body(), r.documentId(), r.createdAt(), r.readAt())).toList(),
-                notificationProvider.countNotifications(Boolean.TRUE.equals(unread)), size, from);
+                notificationProvider.countNotifications(query), size, from);
     }
 
     @APIResponse(responseCode = "204", description = "Notificación marcada como leída.")

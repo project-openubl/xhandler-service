@@ -144,15 +144,17 @@ public class ReceptionResource {
     @GET
     @Transactional
     public PageRepresentation<ReceptionRepresentation> list(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
-            @QueryParam("from") LocalDate from, @QueryParam("to") LocalDate to, @QueryParam("limit") Integer limit,
+            @QueryParam("from") LocalDate from, @QueryParam("to") LocalDate to, @QueryParam("xh_id__in") String xhIds,
+            @QueryParam("q") String q, @QueryParam("ordering") String ordering, @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
         access.enter(domainId);
         companyManager.getCompany(companyId);
         int size = PageRepresentation.limit(limit);
         int start = PageRepresentation.offset(offset);
-        List<UUID> ids = receptionProvider.getReceptionIds(companyId, from, to, size, start);
-        return PageRepresentation.of(ids.stream().map(this::find).toList(), receptionProvider.countReceptions(companyId, from, to), size, start);
+        var query = BaseFilters.with(BaseFilters.own("from", from, "to", to), xhIds, null, null, q, ordering);
+        List<UUID> ids = receptionProvider.getReceptionIds(companyId, query, size, start);
+        return PageRepresentation.of(ids.stream().map(this::find).toList(), receptionProvider.countReceptions(companyId, query), size, start);
     }
 
     @Operation(operationId = "getReception")

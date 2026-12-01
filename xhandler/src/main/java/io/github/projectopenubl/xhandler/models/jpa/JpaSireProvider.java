@@ -85,25 +85,31 @@ public class JpaSireProvider implements SireProvider {
                 (Boolean) r[7], (Boolean) r[8], Times.toInstant(r[9]), Times.toInstant(r[10]));
     }
 
+    /** The SIRE periods' filterset: book, period, status, timestamps. */
+    static final io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet PERIODS = io.github.projectopenubl.xhandler.models.jpa.filters.FilterSet.of("id", null)
+            .exact("book", "book").text("period", "period").exact("status", "status").timestamps("created_at", "updated_at")
+            .orderable("period", "period").orderable("book", "book");
+
     @Override
-    public List<PeriodSummary> getPeriods(UUID companyId, String sunatEnv, String book, int limit, int offset) {
-        return rows(em.createNativeQuery("""
+    public List<PeriodSummary> getPeriods(UUID companyId, String sunatEnv, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query, int limit, int offset) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        String where = "company_id = " + params.add(companyId) + " AND sunat_env = " + params.add(sunatEnv) + " AND ("
+                + PERIODS.where(query, params) + ")";
+        var q = em.createNativeQuery("""
                         SELECT id, book, period, sunat_env, status, detail, proposal_ref IS NOT NULL, replacement_ref IS NOT NULL, created_at,
                                updated_at
-                        FROM xhandler.sire_period WHERE company_id = :c AND sunat_env = :env AND (CAST(:b AS text) IS NULL OR book = :b)
-                        ORDER BY period DESC, book LIMIT :l OFFSET :o""")
-                .setParameter("c", companyId).setParameter("env", sunatEnv).setParameter("b", book).setParameter("l", limit)
-                .setParameter("o", offset))
-                .stream().map(r -> new PeriodSummary((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4],
+                        FROM xhandler.sire_period""" + " WHERE " + where + " ORDER BY " + PERIODS.orderBy(query, "-period,book", "id")
+                + " LIMIT " + limit + " OFFSET " + offset);
+        params.values().forEach(q::setParameter);
+        return rows(q).stream().map(r -> new PeriodSummary((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], (String) r[4],
                         (String) r[5], (Boolean) r[6], (Boolean) r[7], Times.toInstant(r[8]), Times.toInstant(r[9]))).toList();
     }
 
     @Override
-    public long countPeriods(UUID companyId, String sunatEnv, String book) {
-        return ((Number) em.createNativeQuery("""
-                        SELECT count(*) FROM xhandler.sire_period WHERE company_id = :c AND sunat_env = :env
-                          AND (CAST(:b AS text) IS NULL OR book = :b)""")
-                .setParameter("c", companyId).setParameter("env", sunatEnv).setParameter("b", book).getSingleResult()).longValue();
+    public long countPeriods(UUID companyId, String sunatEnv, io.github.projectopenubl.xhandler.models.jpa.filters.ListQuery query) {
+        io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params params = new io.github.projectopenubl.xhandler.models.jpa.filters.Sql.Params();
+        return io.github.projectopenubl.xhandler.models.jpa.filters.ListSql.count(em, "xhandler.sire_period", "company_id = " + params.add(companyId) + " AND sunat_env = "
+                + params.add(sunatEnv), params, PERIODS, query);
     }
 
     @Override

@@ -6,6 +6,10 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 
 @Schema(name = "CompanyView")
 public record CompanyRepresentation(
+        @Schema(required = true) String xhHref,
+        @Schema(required = true) String prn,
+        @Schema(required = true) Instant xhCreated,
+        @Schema(required = true) Instant xhLastUpdated,
         UUID id, String ruc, String razonSocial, String nombreComercial, String sunatEnv,
         String emissionMode, Instant rucVerifiedAt, String email, boolean deliveredOnEmitDefault,
         String direccion, String pdfFormat, boolean emailOnAccept, boolean hasLogo,

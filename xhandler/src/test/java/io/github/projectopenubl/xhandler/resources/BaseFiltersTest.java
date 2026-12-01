@@ -17,7 +17,14 @@ import org.junit.jupiter.api.Test;
 
 /** pulpcore's BaseFilterSet on the lists: xh_id__in, prn__in, q expressions and ordering. */
 @QuarkusTest
+@io.quarkus.test.common.QuarkusTestResource(io.github.projectopenubl.xhandler.xml.EngineStub.class)
 class BaseFiltersTest {
+
+    @jakarta.inject.Inject
+    TestCompanies companies;
+
+    @jakarta.inject.Inject
+    TestDocuments docs;
 
     @Test
     void groups_filter_by_id_prn_and_q_and_order_by_name() {
@@ -59,5 +66,53 @@ class BaseFiltersTest {
         as("alice").queryParam("q", "ruc=" + ruc + " OR xh_id__in=" + UUID.randomUUID()).get(base).then().body("count", equalTo(1));
         as("alice").queryParam("prn__in", "prn:xhandler.company:" + company).queryParam("ordering", "-xh_created").get(base).then()
                 .body("results.id", hasItem(company.toString()));
+    }
+
+    @Test
+    void documents_take_q_ordering_and_their_own_filters() {
+        UUID domain = domainOf("alice");
+        UUID company = companies.verified(domain, "fake");
+        UUID accepted = docs.pending(domain, company, "fake:bill", d -> d.setStatus("accepted")).id();
+        UUID rejected = docs.pending(domain, company, "fake:bill", d -> d.setStatus("rejected")).id();
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1/documents";
+        // The list's own filter (company_id) combined with q over its filterset
+        as("alice").queryParam("company_id", company).queryParam("q", "status=accepted OR status=rejected").queryParam("ordering", "xh_created")
+                .get(base).then().statusCode(200).body("count", equalTo(2)).body("results.id", equalTo(List.of(accepted.toString(),
+                        rejected.toString())));
+        as("alice").queryParam("xh_id__in", rejected).get(base).then().body("count", equalTo(1)).body("results[0].id", equalTo(rejected.toString()));
+        as("alice").queryParam("company_id", company).queryParam("q", "NOT status=accepted").get(base).then().body("count", equalTo(1));
+        as("alice").queryParam("q", "nope=1").get(base).then().statusCode(400);
+    }
+
+    @Test
+    void drafts_receptions_reports_and_notifications_take_the_base_filters() {
+        UUID domain = domainOf("alice");
+        String base = "/xhandler/" + nameOf(domain) + "/api/v1/";
+        UUID company = companies.verified(domain, "fake");
+        as("alice").queryParam("xh_id__in", UUID.randomUUID()).get(base + "drafts").then().statusCode(200).body("count", equalTo(0));
+        as("alice").queryParam("q", "status=draft").queryParam("ordering", "-xh_created").get(base + "drafts").then().statusCode(200);
+        as("alice").queryParam("q", "fecha_emision__gte=2020-01-01").get(base + "companies/" + company + "/receptions").then().statusCode(200);
+        as("alice").queryParam("ordering", "period").get(base + "companies/" + company + "/reports").then().statusCode(200);
+        as("alice").queryParam("q", "unread=true").get(base + "notifications").then().statusCode(200);
+        as("alice").queryParam("search", "x").queryParam("ordering", "-key").get(base + "companies/" + company + "/catalogs/customer").then()
+                .statusCode(200);
+    }
+
+    @Test
+    void users_groups_roles_and_companies_carry_href_and_prn() {
+        String alice = Api.userId("alice");
+        as("olga").get("/xhandler/default/api/v1/users/" + alice).then().statusCode(200)
+                .body("xh_href", equalTo("/xhandler/default/api/v1/users/" + alice + "/")).body("prn", equalTo("prn:xhandler.user:" + alice));
+        String group = as("olga").body(Map.of("name", Api.randomName("bf-href"))).post("/xhandler/default/api/v1/groups").then().statusCode(201)
+                .body("prn", org.hamcrest.Matchers.startsWith("prn:xhandler.group:")).extract().path("id");
+        as("olga").get("/xhandler/default/api/v1/groups/" + group).then().body("xh_href", equalTo("/xhandler/default/api/v1/groups/" + group + "/"));
+        as("olga").queryParam("name", "xhandler.domain_owner").get("/xhandler/default/api/v1/roles").then()
+                .body("results[0].prn", org.hamcrest.Matchers.startsWith("prn:xhandler.role:"))
+                .body("results[0].xh_created", org.hamcrest.Matchers.notNullValue());
+        UUID domain = domainOf("alice");
+        UUID company = createCompany("alice", domain, randomRuc());
+        as("alice").get("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company).then().statusCode(200)
+                .body("xh_href", equalTo("/xhandler/" + nameOf(domain) + "/api/v1/companies/" + company + "/"))
+                .body("prn", equalTo("prn:xhandler.company:" + company));
     }
 }
