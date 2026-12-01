@@ -76,7 +76,12 @@ public class JpaRoleProvider implements RoleProvider {
             return parts.length == 3 && parts[1].startsWith("xhandler.") ? parts[1].substring("xhandler.".length()) : value;
         }
         if (value.contains("/")) {
-            String[] segments = value.replaceAll("/+$", "").split("/");
+            // Trailing slashes trimmed by hand: no backtracking regex over user input
+            int end = value.length();
+            while (end > 0 && value.charAt(end - 1) == '/') {
+                end--;
+            }
+            String[] segments = value.substring(0, end).split("/");
             for (int i = segments.length - 1; i >= 0; i--) {
                 if (SEGMENTS.containsKey(segments[i])) {
                     return SEGMENTS.get(segments[i]);
