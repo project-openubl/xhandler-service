@@ -33,8 +33,8 @@ a different role in each. Like Pulp's domains, a domain has a unique **name** (l
 - [ ] The sidebar always shows the domain links, as Pulp's does. They point at the domain in the
       address, else the last domain the user opened (if they still hold a role there), else their
       first domain by name; a user without domains sees them disabled. The domain selector, not
-      the sidebar, is how the domain changes. The last domain is forgotten on logout. A domain's links include **Acceso**:
-      who holds which role on it (ADR 0017).
+      the sidebar, is how the domain changes. The last domain is forgotten on logout. A domain has no access page: its roles are
+      assigned in Administración (ADR 0017).
 - [ ] Renaming a domain moves its pages to the new name: the settings page follows it (replacing
       the address) and says beforehand that links and bookmarks to the old name stop working.
 - [ ] A domain or company that doesn't exist, or that the user can't see, is the same 404 page:

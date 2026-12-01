@@ -180,7 +180,7 @@ public class EmitManager {
             if (platform) {
                 access.enterAsPlatform(domainId);
             } else {
-                access.enter(domainId, Permission.EMIT_DOCUMENT);
+                access.enter(domainId);
             }
         });
         UUID claim = null;
@@ -273,7 +273,7 @@ public class EmitManager {
     private JsonNode emitInTransaction(UUID domainId, UUID companyId, UUID documentId, String idempotencyKey, UUID claim,
             EmitRequestRepresentation request, String correlationId, boolean platform, Long numeroDado, String origin,
             DraftIssue draft) {
-        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId, Permission.EMIT_DOCUMENT);
+        DomainScope scope = platform ? access.enterAsPlatform(domainId) : access.enter(domainId);
         // Waits on the series row (another emit holds it across engine, HSM and storage) are bounded
         boundLockWaits();
         // Lock order: company → draft → series → documents (§10.8 rule 4). FOR SHARE: an environment

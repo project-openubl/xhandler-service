@@ -61,7 +61,7 @@ public class DomainExit {
     @Transactional
     public Response export(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.EXPORT_DOMAIN);
+        DomainScope scope = access.enter(domainId);
         if (exits.hasPendingExport()) {
             throw ApiException.conflict("export_in_progress", "Ya hay una exportación en curso. Espere a que termine.");
         }
@@ -81,7 +81,7 @@ public class DomainExit {
     @Transactional
     public List<ExportRepresentation> exports(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.EXPORT_DOMAIN);
+        access.enter(domainId);
         // An export whose job died (a crashed worker) is failed, not pending forever
         exits.failInterruptedExports();
         List<UUID> ids = exits.getRecentExportIds();
@@ -97,7 +97,7 @@ public class DomainExit {
     @Transactional
     public Response part(@PathParam("domain") String domainName, @PathParam("exportId") UUID exportId, @PathParam("index") int index) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.EXPORT_DOMAIN);
+        DomainScope scope = access.enter(domainId);
         List<Map<String, Object>> parts = storedParts(exportId);
         if (index < 0 || index >= parts.size()) {
             throw ApiException.notFound();

@@ -236,8 +236,8 @@ class EmitTest {
     void other_domains_cannot_emit_or_read() {
         String id = emit(invoice(Map.of()), null).path("id");
         domainOf("bob");
-        as("bob").body(invoice(Map.of())).post(base + "/companies/" + company + "/documents").then().statusCode(404);
-        as("bob").get(base + "/documents/" + id).then().statusCode(404);
+        as("bob").body(invoice(Map.of())).post(base + "/companies/" + company + "/documents").then().statusCode(403);
+        as("bob").get(base + "/documents/" + id).then().statusCode(403);
     }
 
     @Test

@@ -45,12 +45,16 @@ import { notifyBatchResult } from "@app/utils/batchNotify";
 import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { toPageParams } from "@app/utils/listState";
 
-import { domainOptions } from "./domainOptions";
+import { domainHref, domainOptions, hrefName } from "./domainOptions";
 import { ADD_ROLE_ASSIGNMENT_STATE } from "./roleAssignmentsState";
 
 type RoleRow = DataViewTrObject & { roleName: string };
 
-type Scope = "global" | "domain";
+/**
+ * pulp's three scopes: global, on the objects inside a domain (`domain`), or on the Domain object
+ * itself (`content_object`).
+ */
+type Scope = "global" | "domain" | "domain-object";
 
 interface IAddRoleAssignmentModalInnerProps {
   kind: RoleAssignee;
@@ -109,7 +113,9 @@ const AddRoleAssignmentModalInner: React.FC<
         result,
         noun: ["rol", "roles"],
         target: `${kind === "user" ? "al usuario" : "al grupo"} ${name}${
-          variables.domain ? ` en el dominio ${variables.domain}` : ""
+          variables.domain || variables.contentObject
+            ? ` en el dominio ${hrefName(variables.domain ?? variables.contentObject ?? "")}`
+            : ""
         }`,
       }),
   });
@@ -149,7 +155,7 @@ const AddRoleAssignmentModalInner: React.FC<
     matchOption: (a, b) => a.id === b.id,
   });
   const selectedCount = selection.selected.length;
-  const isDomainMissing = scope === "domain" && !domain.trim();
+  const isDomainMissing = scope !== "global" && !domain.trim();
   const isSubmitting = addAssignments.isPending;
 
   const { activeState, bodyStates } = dataViewBodyStates({
@@ -174,7 +180,9 @@ const AddRoleAssignmentModalInner: React.FC<
         kind,
         id,
         roles: selection.selected.map((row) => row.roleName),
-        domain: scope === "domain" ? domain.trim() : undefined,
+        domain: scope === "domain" ? domainHref(domain.trim()) : undefined,
+        contentObject:
+          scope === "domain-object" ? domainHref(domain.trim()) : undefined,
       },
       // Keep the selection for a retry when nothing went through
       { onSuccess: ({ succeeded }) => succeeded.length > 0 && onClose() },
@@ -219,12 +227,19 @@ const AddRoleAssignmentModalInner: React.FC<
             <Radio
               id="role-scope-domain"
               name="role-scope"
-              label="En un dominio"
+              label="Sobre los objetos de un dominio (empresas, comprobantes, …)"
               isChecked={scope === "domain"}
               onChange={() => setScope("domain")}
             />
+            <Radio
+              id="role-scope-domain-object"
+              name="role-scope"
+              label="Sobre el dominio mismo"
+              isChecked={scope === "domain-object"}
+              onChange={() => setScope("domain-object")}
+            />
           </FormGroup>
-          {scope === "domain" ? (
+          {scope !== "global" ? (
             <FormGroup label="Dominio" fieldId="role-domain" isRequired>
               <TypeaheadSelect
                 id="role-domain"

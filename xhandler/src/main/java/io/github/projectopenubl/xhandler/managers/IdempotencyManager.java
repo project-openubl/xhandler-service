@@ -4,7 +4,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import io.github.projectopenubl.xhandler.resources.exceptions.ApiException;
 import io.github.projectopenubl.xhandler.files.FileStore;
-import io.github.projectopenubl.xhandler.security.Permission;
 import io.github.projectopenubl.xhandler.security.DomainAccess;
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -53,11 +52,11 @@ public class IdempotencyManager {
     /**
      * A {@code 201} create under an optional {@code Idempotency-Key} (company, series and
      * webhook creates; DESIGN.md §12). {@code work} runs in a transaction of its own and must open
-     * the domain itself ({@link DomainAccess#enter}); with a key, the caller is authorized at
-     * {@code permission} before the key is touched, and {@code stored} gives the body kept for replay
+     * the domain itself ({@link DomainAccess#enter}); the caller was authorized by the access
+     * policy before the key is touched, and {@code stored} gives the body kept for replay
      * (a secret shown once is left out of it, never stored).
      */
-    public <T> Response create(UUID domainId, Permission permission, String key, String requestHash, Supplier<T> work, Function<T, Object> stored) {
+    public <T> Response create(UUID domainId, String key, String requestHash, Supplier<T> work, Function<T, Object> stored) {
         if (key == null) {
             return Response.status(201).entity(QuarkusTransaction.requiringNew().call(work::get)).build();
         }
@@ -65,7 +64,7 @@ public class IdempotencyManager {
             throw ApiException.invalid("invalid_request", "La Idempotency-Key debe tener entre 1 y 255 caracteres.", null);
         }
         // Authorize before touching the idempotency table
-        QuarkusTransaction.requiringNew().run(() -> access.enter(domainId, permission));
+        QuarkusTransaction.requiringNew().run(() -> access.enter(domainId));
         Begun begun = begin(domainId, key, requestHash);
         if (begun.replay() != null) {
             return Response.status(begun.replay().status()).entity(begun.replay().body()).build();

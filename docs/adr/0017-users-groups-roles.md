@@ -21,9 +21,13 @@ the domains' data.
 
 ## Rules
 
-- [ ] An **Administración** section shows to a user with any global permission to view users,
-      groups or roles (a platform administrator always); each of its pages shows only with its own
-      view permission, else the unauthorized state.
+- [ ] Roles follow pulpcore's RBAC (DESIGN.md §6): a role is assigned **globally**, **on a
+      domain** (its permissions on the objects inside it) or **on one object** (pulp's
+      `content_object`); users, roles and role assignments are the **superuser's** (Keycloak's
+      `platform-admin`, pulp's viewsets without access policy), groups follow pulp's group policy.
+- [ ] An **Administración** section shows to the superuser, or to a user holding a group
+      permission globally; **Usuarios** and **Roles** pages show only to the superuser, else the
+      unauthorized state.
 - [ ] **Usuarios** lists users (username linking to the user, name, email, Activo/Inactivo,
       number of groups, date joined), filtered by username and by exact email in the address,
       and says users are created in Keycloak and appear at their first sign-in. A row
@@ -39,10 +43,12 @@ the domains' data.
       list (Usuario, Correo, Nombre; filtered by username and exact email; members can't be picked)
       for those who may see users; without that permission it takes one exact username. Removing
       asks first.
-- [ ] A user's or group's **Roles** tab lists their assignments (role, description, number of
-      permissions, the domain or "Global", date), filtered by role and by domain. **Asignar rol**
-      picks one or more roles from a paged, selectable list and a scope: global, or one domain
-      (one of the user's own, or any name typed exactly). Each role is assigned on its own: one
+- [ ] A user's or group's **Roles** tab (superuser only) lists their assignments (role,
+      description, number of permissions, where: "Global", "Objetos de <dominio>", "Dominio
+      <dominio>" or the object's PRN, date), filtered by role and by domain. **Asignar rol** picks
+      one or more roles from a paged, selectable list and a scope: global, on the objects of a
+      domain, or on the domain itself (a domain picked from those listed, or any name typed
+      exactly). Each role is assigned on its own: one
       toast says how many went through, another names those that failed and why. Removing asks
       first.
 - [ ] **Roles** lists roles (name, description, number of permissions, Bloqueado/Propio),
@@ -50,13 +56,11 @@ the domains' data.
       permissions, picked from the service's catalog grouped by scope (domain or global) and
       searchable; at least one is required. Locked roles can't be edited or deleted: their
       actions are disabled with the reason.
-- [ ] Each domain has an **Acceso** page: a row per role held on the domain, with its users and
-      groups as removable labels (removing asks first). **Asignar rol** picks one role (the locked
-      domain roles first, then those held there, and those the user may list; a typed name too)
-      and adds users and groups by an **exact** username, email or group name: found ones become
-      chips, otherwise the page says nobody matched. Roles given globally aren't listed there.
-- [ ] The server's refusals (the last owner of a domain, assigning permissions the user doesn't
-      hold, unknown users or roles, inactive users, a role already held) are shown as returned:
+- [ ] Domains have no access page: pulpcore manages a domain's roles through the users' and
+      groups' role assignments, which the superuser handles in Administración.
+- [ ] The server's refusals (unknown users, roles or objects, a domain and an object at once, a
+      role without permissions on that object or on a domain's objects, a role already held) are
+      shown as returned:
       in the form for a single submission, in the toast for a row action or a batch.
 - [ ] Every action is gated by the permission its endpoint requires, never by a role's name:
       disabled with "No tienes permiso para …" (ADR 0004).

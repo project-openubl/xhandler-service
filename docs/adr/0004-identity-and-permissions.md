@@ -24,10 +24,12 @@ globally, and each domain answers the caller's permissions there (DESIGN.md §6)
       linked from **Mi perfil**. xhandler's users appear at their first sign-in; the UI only
       activates them, groups them and gives them roles (**Administración**, ADR 0017).
 - [ ] **Mi perfil** shows who the user is, their searchpe permissions and their domains.
-- [ ] An xhandler action is gated by the permission its endpoint requires: domain actions by the
-      domain's `permissions` (from the domains list), identity and access actions by the global
-      ones of `GET /me` (a platform admin holds them all). The UI never infers access from a
-      role's name.
+- [ ] An xhandler action is gated by the permission its endpoint's access policy requires
+      (pulpcore's RBAC): domain actions by the caller's permissions in the domain
+      (`GET /domains/{name}/my_permissions`: global, on the domain's objects and on the Domain
+      itself), platform actions by the global ones of `GET /me`; users, roles and role assignments
+      by being the superuser (`is_platform_admin`, who may do anything). The UI never infers access
+      from a role's name.
 - [ ] Buttons and menu actions the user can't run stay visible, disabled, with the tooltip
       "No tienes permiso para …" naming the action (for searchpe, the permission they need).
       Small inline controls may be omitted instead.

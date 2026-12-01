@@ -85,6 +85,7 @@ class DomainStorageTest {
         assertFalse(body.contains("SECRET-NEVER-RETURNED") || body.contains("AKIDTENANT"), body);
         UUID id = UUID.fromString(io.restassured.path.json.JsonPath.from(body).getString("id"));
         Api.named(id, name);
+        Api.assignRoles("alice", id, Api.INSIDE_OWNER);
         return id;
     }
 
@@ -180,9 +181,9 @@ class DomainStorageTest {
     @Test
     void the_default_domain_keeps_the_installations_storage() {
         String dave = Api.userId("dave");
-        int status = as("olga").body(Map.of("role", "xhandler.domain_owner", "domain", "default"))
+        int status = as("olga").body(Map.of("role", "xhandler.domain_owner", "content_object", "/xhandler/default/api/v1/domains/default/"))
                 .post("/xhandler/default/api/v1/users/" + dave + "/roles").then().extract().statusCode();
-        assertTrue(status == 201 || status == 409, "assigned: " + status);
+        assertTrue(status == 201 || status == 400, "assigned: " + status);
         as("dave").get("/xhandler/default/api/v1/domains/default").then().statusCode(200).body("storage_class", equalTo("default"));
         as("dave").body(Map.of("storage_class", "s3", "storage_settings", s3Settings("tenant-a"))).post("/xhandler/default/api/v1/domains/default/migrate")
                 .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio predeterminado no se puede modificar ni eliminar."));

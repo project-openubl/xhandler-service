@@ -60,8 +60,6 @@ public interface JobQueueProvider {
     void dispatchTask(UUID id, UUID domainId, String name, int priorityClass, String args, List<String> resources, String correlationId,
             UUID createdBy);
 
-    /** The domain of task {@code id} if {@code userId} dispatched it ({@code xhandler.dispatched_task}). */
-    java.util.Optional<UUID> getDispatchedTaskDomain(UUID id, UUID userId);
 
     void notifyWakeup();
 

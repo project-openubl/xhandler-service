@@ -56,7 +56,7 @@ Summary: Assigning a role on a domain from a user's Roles tab lists it with the 
 Seed: the domain auth.setup prepared
 
 Given my user's "Roles" tab
-When I choose "Asignar rol", pick "En un dominio" and the domain, select "xhandler.domain_viewer"
+When I choose "Asignar rol", pick "Sobre los objetos de un dominio" and the domain, select "xhandler.company_viewer"
 and press "Asignar (1)"
 Then a success toast "Se agregó 1 rol al usuario <me> en el dominio <domain>" shows
 And the row shows the role with a link to the domain

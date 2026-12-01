@@ -38,6 +38,9 @@ public interface RoleProvider {
     /** Serializes catalog syncs across pods until the transaction ends. */
     void lockCatalog();
 
-    /** Upserts every permission of {@code catalog} (codename → description) and deletes the others. */
-    void syncPermissions(Map<String, String> catalog);
+    /** A permission of the catalog: its description and the model it is about. */
+    record CatalogEntry(String description, String contentType) {}
+
+    /** Upserts every permission of {@code catalog} (by codename) and deletes the others. */
+    void syncPermissions(Map<String, CatalogEntry> catalog);
 }

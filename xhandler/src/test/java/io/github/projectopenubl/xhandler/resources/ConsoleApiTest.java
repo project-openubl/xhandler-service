@@ -59,36 +59,6 @@ class ConsoleApiTest {
     }
 
     @Test
-    void admins_give_and_take_roles_but_a_domain_keeps_an_owner() {
-        UUID domain = newDomain();
-        String base = "/xhandler/" + nameOf(domain) + "/api/v1";
-        Api.grant("alice", domain, "xhandler.domain_admin", "dave");
-        as("dave").get(Api.self(base) + "/roles").then().statusCode(200)
-                .body("find { it.role == 'xhandler.domain_owner' }.users.username", contains("alice"))
-                .body("find { it.role == 'xhandler.domain_admin' }.users.username", contains("dave"));
-
-        // No escalation: an admin can't give or take the owner role
-        as("dave").body(Map.of("role", "xhandler.domain_owner", "users", List.of("dave"))).post(Api.self(base) + "/roles/add")
-                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No puede asignar ni quitar un rol con permisos que usted no tiene"));
-        as("dave").body(Map.of("role", "xhandler.domain_owner", "users", List.of("alice"))).post(Api.self(base) + "/roles/remove")
-                .then().statusCode(403).body(org.hamcrest.Matchers.containsString("No puede asignar ni quitar un rol con permisos que usted no tiene"));
-        // The last direct owner stays
-        as("alice").body(Map.of("role", "xhandler.domain_owner", "users", List.of("alice"))).post(Api.self(base) + "/roles/remove")
-                .then().statusCode(409).body(org.hamcrest.Matchers.containsString("El dominio debe conservar al menos un propietario."));
-
-        as("alice").body(Map.of("role", "xhandler.domain_viewer", "users", List.of("dave"))).post(Api.self(base) + "/roles/add").then().statusCode(200);
-        as("alice").body(Map.of("role", "xhandler.domain_admin", "users", List.of("dave"))).post(Api.self(base) + "/roles/remove").then().statusCode(200)
-                .body("users", hasSize(0));
-        as("dave").get(Api.self(base) + "/roles").then().statusCode(403);
-        as("dave").get(Api.self(base)).then().statusCode(200).body("permissions", not(hasItem("xhandler.change_domain")));
-
-        as("alice").body(Map.of("role", "xhandler.domain_viewer", "users", List.of("dave"))).post(Api.self(base) + "/roles/remove").then().statusCode(200);
-        as("dave").get(Api.self(base)).then().statusCode(404);
-        // Another domain's roles are invisible
-        as("dave").get("/xhandler/default/api/v1/domains/" + nameOf(newDomain()) + "/roles").then().statusCode(404);
-    }
-
-    @Test
     void admins_rename_the_domain_and_read_its_notification_email() {
         UUID domain = newDomain();
         String renamed = Api.randomDomainName();
@@ -188,7 +158,7 @@ class ConsoleApiTest {
         as("alice").get(base + "?book=rvie&limit=1").then().statusCode(200).body("results.period", contains("202602")).body("count", equalTo(2));
         as("alice").get(base + "?book=otro").then().statusCode(400);
         as("alice").get(base + "/rvie/202601").then().statusCode(200).body("book", equalTo("rvie"));
-        as("bob").get(base).then().statusCode(404);
+        as("bob").get(base).then().statusCode(403);
     }
 
     @Test
@@ -215,7 +185,7 @@ class ConsoleApiTest {
                 .body("events", contains("document.*")).body("secret", nullValue());
         as("alice").delete(base + "/" + id).then().statusCode(204);
         as("alice").get(base + "/" + id).then().statusCode(404);
-        as("bob").get(base + "/" + id).then().statusCode(404);
+        as("bob").get(base + "/" + id).then().statusCode(403);
     }
 
     @Test

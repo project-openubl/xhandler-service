@@ -66,7 +66,7 @@ const permissionCount = (count: number) =>
 export const DomainSettings: React.FC = () => {
   const domainName = useSelectedDomain();
   const navigate = useNavigate();
-  const { disabledProps } = useDomainPermissions();
+  const { disabledProps, permissions: myPermissions } = useDomainPermissions();
   const [isEditOpen, setIsEditOpen] = useState(false);
   const {
     data: domain,
@@ -133,7 +133,7 @@ export const DomainSettings: React.FC = () => {
             <DescriptionListGroup>
               <DescriptionListTerm>Mis permisos</DescriptionListTerm>
               <DescriptionListDescription>
-                {permissionCount(domain.permissions?.length ?? 0)}
+                {permissionCount(myPermissions.length)}
               </DescriptionListDescription>
             </DescriptionListGroup>
           </DescriptionList>

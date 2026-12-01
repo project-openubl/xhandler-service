@@ -22,5 +22,4 @@ public record DomainRepresentation(
         @Schema(description = "Si las descargas redirigen al bucket propio con un enlace temporal, como redirect_to_object_storage de pulpcore.")
         boolean redirectToObjectStorage,
         Instant createdAt,
-        Instant updatedAt,
-        @Schema(description = "Permisos del usuario en el dominio (códigos `xhandler.*`).") List<String> permissions) {}
+        Instant updatedAt) {}

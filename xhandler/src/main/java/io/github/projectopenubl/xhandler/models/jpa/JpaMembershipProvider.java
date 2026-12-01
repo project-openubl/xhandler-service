@@ -19,15 +19,6 @@ public class JpaMembershipProvider implements MembershipProvider {
     }
 
     @Override
-    public List<String> getDomainPermissions(UUID domainId, UUID userId) {
-        Object codenames = em.createNativeQuery("SELECT array_to_string(xhandler.domain_permissions(:domain, :user), ',')")
-                .setParameter("domain", domainId)
-                .setParameter("user", userId)
-                .getSingleResult();
-        return split((String) codenames);
-    }
-
-    @Override
     public void setDomain(UUID domainId) {
         em.createNativeQuery("SELECT set_config('app.domain_id', :domain, true)")
                 .setParameter("domain", domainId.toString())
@@ -41,15 +32,16 @@ public class JpaMembershipProvider implements MembershipProvider {
     }
 
     @Override
-    public List<MemberDomain> getDomainsOf(UUID userId) {
+    public List<VisibleDomain> getVisibleDomains(boolean all, java.util.Collection<UUID> ids) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery(
-                        "SELECT id, name, description, status, cast(labels AS text), created_at, updated_at,"
-                                + " array_to_string(permissions, ',') FROM xhandler.domains_of(:user)")
-                .setParameter("user", userId)
+                        "SELECT id, name, description, status, cast(labels AS text), created_at, updated_at"
+                                + " FROM xhandler.visible_domains(:all, CAST(:ids AS uuid[]))")
+                .setParameter("all", all)
+                .setParameter("ids", ids.stream().map(UUID::toString).toArray(String[]::new))
                 .getResultList();
-        return rows.stream().map(r -> new MemberDomain((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], labels((String) r[4]),
-                instant(r[5]), instant(r[6]), split((String) r[7]))).toList();
+        return rows.stream().map(r -> new VisibleDomain((UUID) r[0], (String) r[1], (String) r[2], (String) r[3], labels((String) r[4]),
+                instant(r[5]), instant(r[6]))).toList();
     }
 
     private static java.util.Map<String, String> labels(String json) {

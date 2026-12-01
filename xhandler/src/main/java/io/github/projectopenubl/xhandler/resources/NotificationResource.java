@@ -53,7 +53,7 @@ public class NotificationResource {
     public PageRepresentation<NotificationRepresentation> list(@PathParam("domain") String domainName, @QueryParam("unread") Boolean unread,
             @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_NOTIFICATION);
+        access.enter(domainId);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
         return PageRepresentation.of(notificationProvider.getNotifications(Boolean.TRUE.equals(unread), size, from).stream()
@@ -68,7 +68,7 @@ public class NotificationResource {
     @Transactional
     public Response read(@PathParam("domain") String domainName, @PathParam("id") UUID id) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_NOTIFICATION);
+        access.enter(domainId);
         if (!notificationProvider.markNotificationRead(id)) {
             throw ApiException.notFound();
         }
@@ -82,7 +82,7 @@ public class NotificationResource {
     @Transactional
     public Response readAll(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_NOTIFICATION);
+        access.enter(domainId);
         notificationProvider.markAllNotificationsRead();
         return Response.noContent().build();
     }
@@ -93,7 +93,7 @@ public class NotificationResource {
     @Transactional
     public List<PreferenceRepresentation> preferences(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_NOTIFICATION);
+        access.enter(domainId);
         return notificationProvider.getNotificationPreferences().stream().map(r -> new PreferenceRepresentation(r.kind(), r.email(), r.inApp())).toList();
     }
 
@@ -103,7 +103,7 @@ public class NotificationResource {
     @Transactional
     public List<PreferenceRepresentation> setPreferences(@PathParam("domain") String domainName, List<@Valid PreferenceRepresentation> preferences) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_NOTIFICATION);
+        DomainScope scope = access.enter(domainId);
         for (PreferenceRepresentation p : preferences) {
             notificationProvider.setNotificationPreference(domainId, p.kind(), p.email(), p.inApp());
         }
@@ -117,7 +117,7 @@ public class NotificationResource {
     @Transactional
     public NotificationSettingsRepresentation getSettings(@PathParam("domain") String domainName) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_NOTIFICATION);
+        access.enter(domainId);
         DomainModel domain = domainProvider.getDomain(domainId).orElse(null);
         if (domain == null) {
             throw ApiException.notFound();
@@ -131,7 +131,7 @@ public class NotificationResource {
     @Transactional
     public NotificationSettingsRepresentation settings(@PathParam("domain") String domainName, @Valid NotificationSettingsRepresentation settings) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_NOTIFICATION);
+        DomainScope scope = access.enter(domainId);
         DomainModel domain = domainProvider.getDomainForUpdate(domainId).orElse(null);
         domain.setNotificationEmail(settings.notificationEmail() == null || settings.notificationEmail().isBlank()
                 ? null : settings.notificationEmail().strip());

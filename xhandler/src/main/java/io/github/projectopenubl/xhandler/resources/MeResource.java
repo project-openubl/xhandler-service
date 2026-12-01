@@ -4,7 +4,7 @@ import io.github.projectopenubl.xhandler.managers.UserManager;
 import io.github.projectopenubl.xhandler.models.UserModel;
 import io.github.projectopenubl.xhandler.representations.idm.MeRepresentation;
 import io.github.projectopenubl.xhandler.security.CurrentActor;
-import io.github.projectopenubl.xhandler.security.IamAccess;
+import io.github.projectopenubl.xhandler.security.Rbac;
 import io.github.projectopenubl.xhandler.security.Permission;
 import jakarta.transaction.Transactional;
 import jakarta.ws.rs.GET;
@@ -18,12 +18,12 @@ public class MeResource {
 
     private final CurrentActor currentActor;
     private final UserManager users;
-    private final IamAccess iam;
+    private final Rbac rbac;
 
-    public MeResource(CurrentActor currentActor, UserManager users, IamAccess iam) {
+    public MeResource(CurrentActor currentActor, UserManager users, Rbac rbac) {
         this.currentActor = currentActor;
         this.users = users;
-        this.iam = iam;
+        this.rbac = rbac;
     }
 
     @Operation(operationId = "getMe", summary = "El usuario que llama y sus permisos globales")
@@ -31,8 +31,8 @@ public class MeResource {
     @Transactional
     public MeRepresentation get() {
         UserModel user = users.getUser(currentActor.userId());
-        List<String> permissions = List.copyOf(Permission.globalOnly(iam.globalPermissions()));
-        return new MeRepresentation(user.id(), user.username(), user.email(), user.firstName(), user.lastName(), iam.isPlatformAdmin(),
+        List<String> permissions = List.copyOf(rbac.modelPermissions());
+        return new MeRepresentation(user.id(), user.username(), user.email(), user.firstName(), user.lastName(), rbac.isSuperuser(),
                 permissions);
     }
 }

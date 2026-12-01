@@ -105,13 +105,15 @@ public class JpaRoleProvider implements RoleProvider {
     }
 
     @Override
-    public void syncPermissions(Map<String, String> catalog) {
-        for (Map.Entry<String, String> permission : catalog.entrySet()) {
+    public void syncPermissions(Map<String, CatalogEntry> catalog) {
+        for (Map.Entry<String, CatalogEntry> permission : catalog.entrySet()) {
             em.createNativeStatement("""
-                            INSERT INTO xhandler.permission (codename, description) VALUES (:c, :d)
-                            ON CONFLICT (codename) DO UPDATE SET description = EXCLUDED.description
-                            WHERE xhandler.permission.description IS DISTINCT FROM EXCLUDED.description""")
-                    .setParameter("c", permission.getKey()).setParameter("d", permission.getValue()).execute();
+                            INSERT INTO xhandler.permission (codename, description, content_type) VALUES (:c, :d, :t)
+                            ON CONFLICT (codename) DO UPDATE SET description = EXCLUDED.description, content_type = EXCLUDED.content_type
+                            WHERE (xhandler.permission.description, xhandler.permission.content_type)
+                                  IS DISTINCT FROM (EXCLUDED.description, EXCLUDED.content_type)""")
+                    .setParameter("c", permission.getKey()).setParameter("d", permission.getValue().description())
+                    .setParameter("t", permission.getValue().contentType()).execute();
         }
         em.createNativeStatement("DELETE FROM xhandler.permission WHERE codename NOT IN (:codenames)")
                 .setParameter("codenames", catalog.keySet()).execute();

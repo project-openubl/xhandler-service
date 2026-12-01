@@ -82,7 +82,7 @@ test(
  * Seed: a new group
  *
  * Given the group's "Roles (0)" tab
- * When I assign "xhandler.iam_viewer" globally
+ * When I assign "xhandler.company_viewer" globally
  * Then the row shows the role with the scope "Global" and the tab reads "Roles (1)"
  * When I remove it
  * Then the row is gone
@@ -102,8 +102,8 @@ test(
     await page.getByRole("tab", { name: "Roles (0)" }).click();
 
     const roles = new RoleAssignmentsTab(page);
-    const assigned = { role: "xhandler.iam_viewer", scope: "Global" };
-    await roles.assign({ filter: "iam_viewer", roles: [assigned.role] });
+    const assigned = { role: "xhandler.company_viewer", scope: "Global" };
+    await roles.assign({ filter: "company_viewer", roles: [assigned.role] });
     await expect(roles.row(assigned)).toBeVisible();
     await expect(page.getByRole("tab", { name: "Roles (1)" })).toBeVisible();
     await roles.remove(assigned);

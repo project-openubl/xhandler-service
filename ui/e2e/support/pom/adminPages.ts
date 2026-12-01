@@ -159,7 +159,9 @@ export class RoleAssignmentsTab {
     await this.page.getByRole("button", { name: "Asignar rol" }).click();
     const dialog = this.page.getByRole("dialog", { name: "Asignar rol" });
     if (domain) {
-      await dialog.getByRole("radio", { name: "En un dominio" }).check();
+      await dialog
+        .getByRole("radio", { name: /Sobre los objetos de un dominio/ })
+        .check();
       await pickOption({ page: this.page, label: "Dominio", value: domain });
     }
     await dialog.getByPlaceholder("Filtrar por nombre").fill(filter);

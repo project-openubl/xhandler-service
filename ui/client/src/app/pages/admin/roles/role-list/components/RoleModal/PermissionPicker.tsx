@@ -21,13 +21,26 @@ interface IPermissionPickerProps {
   isDisabled?: boolean;
 }
 
-const SCOPES: { scope: PermissionView["scope"]; title: string }[] = [
-  { scope: "domain", title: "En un dominio" },
-  { scope: "global", title: "Globales (usuarios, grupos y roles)" },
+/** The models permissions are about (their content type), in the order the picker groups them. */
+const MODELS: { model: string; title: string }[] = [
+  { model: "domain", title: "Dominios" },
+  { model: "company", title: "Empresas" },
+  { model: "document", title: "Comprobantes" },
+  { model: "draft", title: "Borradores" },
+  { model: "report", title: "Reportes" },
+  { model: "reception", title: "Recepciones" },
+  { model: "sire", title: "SIRE" },
+  { model: "catalog", title: "Catálogos" },
+  { model: "webhook", title: "Webhooks" },
+  { model: "senderdomain", title: "Dominios de envío" },
+  { model: "emailsuppression", title: "Supresión de correo" },
+  { model: "notification", title: "Avisos" },
+  { model: "task", title: "Tareas" },
+  { model: "group", title: "Grupos" },
 ];
 
 /**
- * Picks a role's permissions from the catalog, grouped by scope and searchable by codename or
+ * Picks a role's permissions from the catalog, grouped by model and searchable by codename or
  * description (pulp-ui-2 has a free-text input: pulpcore lists no permissions).
  */
 export const PermissionPicker: React.FC<IPermissionPickerProps> = ({
@@ -65,17 +78,17 @@ export const PermissionPicker: React.FC<IPermissionPickerProps> = ({
             : `${value.length} permisos elegidos`}
         </Content>
       </StackItem>
-      {SCOPES.map(({ scope, title }) => {
+      {MODELS.map(({ model, title }) => {
         const shown = permissions.filter(
           (permission) =>
-            permission.scope === scope &&
+            permission.content_type === model &&
             (!query ||
               permission.codename.toLowerCase().includes(query) ||
               permission.description.toLowerCase().includes(query)),
         );
         if (shown.length === 0) return null;
         return (
-          <StackItem key={scope}>
+          <StackItem key={model}>
             <Content component={ContentVariants.h4}>{title}</Content>
             {shown.map((permission) => (
               <Checkbox

@@ -28,8 +28,11 @@ public class JobStore {
 
     private final JobQueueProvider queue;
     private final ObjectMapper json;
+    private final jakarta.enterprise.inject.Instance<io.github.projectopenubl.xhandler.security.policy.CreationHooks> creationHooks;
 
-    public JobStore(JobQueueProvider queue, ObjectMapper json) {
+    public JobStore(JobQueueProvider queue, ObjectMapper json,
+            jakarta.enterprise.inject.Instance<io.github.projectopenubl.xhandler.security.policy.CreationHooks> creationHooks) {
+        this.creationHooks = creationHooks;
         this.queue = queue;
         this.json = json;
     }
@@ -118,12 +121,10 @@ public class JobStore {
             UUID createdBy) {
         UUID id = io.github.projectopenubl.xhandler.utils.Ids.newId();
         queue.dispatchTask(id, domainId, name, priorityClass, write(args), resources, correlationId, createdBy);
+        if (createdBy != null) {
+            creationHooks.get().afterDispatch(id);
+        }
         return id;
-    }
-
-    @Transactional(Transactional.TxType.MANDATORY)
-    public java.util.Optional<UUID> dispatchedTaskDomain(UUID id, UUID userId) {
-        return queue.getDispatchedTaskDomain(id, userId);
     }
 
     @Transactional(Transactional.TxType.MANDATORY)

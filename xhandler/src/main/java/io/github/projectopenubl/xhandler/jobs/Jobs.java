@@ -24,8 +24,11 @@ public class Jobs {
     private final JobProvider jobProvider;
 
     private final JobStore store;
+    private final jakarta.enterprise.inject.Instance<io.github.projectopenubl.xhandler.security.policy.CreationHooks> creationHooks;
 
-    public Jobs(JobStore store, JobProvider jobProvider) {
+    public Jobs(JobStore store, JobProvider jobProvider,
+            jakarta.enterprise.inject.Instance<io.github.projectopenubl.xhandler.security.policy.CreationHooks> creationHooks) {
+        this.creationHooks = creationHooks;
         this.jobProvider = jobProvider;
         this.store = store;
     }
@@ -65,6 +68,9 @@ public class Jobs {
         job.setCreatedAt(job.getRunAt());
         job.setUpdatedAt(job.getRunAt());
         jobProvider.persist(job);
+        if (job.getCreatedBy() != null) {
+            creationHooks.get().afterDispatch(job.getId());
+        }
         store.notifyWakeup();
         return job;
     }

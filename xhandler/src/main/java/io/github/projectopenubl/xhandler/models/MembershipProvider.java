@@ -10,13 +10,9 @@ import java.util.UUID;
  */
 public interface MembershipProvider {
 
-    /** A domain where the user holds an assignment, with their permission codenames there. */
-    record MemberDomain(UUID id, String name, String description, String status, java.util.Map<String, String> labels,
-            java.time.Instant createdAt, java.time.Instant updatedAt, List<String> permissions) {}
-
-    /** The user's permission codenames on the domain ({@code xhandler.domain_permissions}); empty if none. */
-    List<String> getDomainPermissions(UUID domainId, UUID userId);
-
+    /** A domain the caller may see (pulp's domain list scoped by view_domain). */
+    record VisibleDomain(UUID id, String name, String description, String status, java.util.Map<String, String> labels,
+            java.time.Instant createdAt, java.time.Instant updatedAt) {}
 
     /** {@code set_config('app.domain_id', domainId, true)}: row-level security shows that domain until the transaction ends. */
     void setDomain(UUID domainId);
@@ -24,6 +20,6 @@ public interface MembershipProvider {
     /** The live domain named {@code name} ({@code xhandler.domain_id_by_name}); empty if none. */
     Optional<UUID> getDomainIdByName(String name);
 
-    /** The domains of the user ({@code xhandler.domains_of}). */
-    List<MemberDomain> getDomainsOf(UUID userId);
+    /** Every live domain ({@code all}), or those of {@code ids} ({@code xhandler.visible_domains}). */
+    List<VisibleDomain> getVisibleDomains(boolean all, java.util.Collection<UUID> ids);
 }

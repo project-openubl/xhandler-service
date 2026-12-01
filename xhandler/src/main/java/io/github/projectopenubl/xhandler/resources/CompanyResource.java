@@ -1,5 +1,11 @@
 package io.github.projectopenubl.xhandler.resources;
 
+import io.github.projectopenubl.xhandler.security.policy.CreationHooks;
+
+import io.github.projectopenubl.xhandler.security.Permission.Model;
+
+import io.github.projectopenubl.xhandler.security.Rbac;
+
 import io.github.projectopenubl.xhandler.models.utils.RepresentationToModel;
 import io.github.projectopenubl.xhandler.models.utils.ModelToRepresentation;
 import io.github.projectopenubl.xhandler.representations.idm.UpdateSeriesRepresentation;
@@ -77,12 +83,18 @@ public class CompanyResource {
     private final AuditManager auditor;
     private final IdempotencyManager idempotency;
 
+    private final Rbac rbac;
+    private final CreationHooks creationHooks;
+
     public CompanyResource(
             DomainAccess access,
             AuditManager auditor,
             IdempotencyManager idempotency,
             CompanyProvider companyProvider, SeriesProvider seriesProvider, CompanyManager companyManager, ModelToRepresentation modelToRepresentation, RepresentationToModel representationToModel,
-            Jobs jobs, DomainProvider domainProvider) {
+            Jobs jobs, DomainProvider domainProvider,
+            Rbac rbac, CreationHooks creationHooks) {
+        this.rbac = rbac;
+        this.creationHooks = creationHooks;
         this.jobs = jobs;
         this.domainProvider = domainProvider;
         this.representationToModel = representationToModel;
@@ -104,8 +116,8 @@ public class CompanyResource {
     public Response create(@PathParam("domain") String domainName, @HeaderParam("Idempotency-Key") String idempotencyKey,
             @Valid CreateCompanyRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        return idempotency.create(domainId, Permission.ADD_COMPANY, idempotencyKey, idempotency.hash("company", domainId, request), () -> {
-            DomainScope scope = access.enter(domainId, Permission.ADD_COMPANY);
+        return idempotency.create(domainId, idempotencyKey, idempotency.hash("company", domainId, request), () -> {
+            DomainScope scope = access.enter(domainId);
             // Share-locks the domain: a domain deletion (FOR UPDATE) can't miss a new company
             DomainModel domain = domainProvider.getDomainForShare(domainId).orElseThrow(ApiException::notFound);
             if ("deleting".equals(domain.getStatus())) {
@@ -116,6 +128,7 @@ public class CompanyResource {
             representationToModel.updateCompany(request, company);
             // Unverified duplicates of a RUC are allowed: the RUC is claimed at verification (P3)
             companyProvider.persist(company);
+            creationHooks.afterCreate("companies", Model.COMPANY, company.getId());
             for (DefaultSeries.Entry entry : DefaultSeries.ENTRIES) {
                 SeriesModel series = seriesProvider.newSeries(Ids.newId());
                 series.setDomainId(domainId);
@@ -137,9 +150,17 @@ public class CompanyResource {
     public PageRepresentation<CompanyRepresentation> list(
             @PathParam("domain") String domainName, @QueryParam("limit") Integer limit, @QueryParam("offset") Integer offset) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_COMPANY);
+        access.enter(domainId);
         int size = PageRepresentation.limit(limit);
         int from = PageRepresentation.offset(offset);
+        // pulp's queryset scoping: every company with view_company on the model or the domain, else
+        // those with it on the object
+        Rbac.Scope visible = rbac.scope(Permission.VIEW_COMPANY, domainId);
+        if (!visible.all()) {
+            List<CompanyModel> mine = companyProvider.getCompanies(0, Integer.MAX_VALUE).stream().filter(c -> visible.allows(c.getId())).toList();
+            return PageRepresentation.of(mine.subList(Math.min(from, mine.size()), Math.min(from + size, mine.size())).stream()
+                    .map(modelToRepresentation::toRepresentation).toList(), mine.size(), size, from);
+        }
         List<CompanyModel> companies = companyProvider.getCompanies(from, size);
         return PageRepresentation.of(companies.stream().map(modelToRepresentation::toRepresentation).toList(), companyProvider.countLiveCompanies(),
                 size, from);
@@ -151,7 +172,7 @@ public class CompanyResource {
     @Transactional
     public CompanyRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_COMPANY);
+        access.enter(domainId);
         return modelToRepresentation.toRepresentation(companyManager.getCompany(companyId));
     }
 
@@ -172,7 +193,7 @@ public class CompanyResource {
     @Transactional
     public Response delete(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.DELETE_COMPANY);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (companyProvider.isBusy(companyId)) {
             throw ApiException.conflict("company_busy",
@@ -193,7 +214,7 @@ public class CompanyResource {
     @Transactional
     public CompanyRepresentation deactivate(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (company.isActive()) {
             company.setActive(false);
@@ -213,7 +234,7 @@ public class CompanyResource {
     @Transactional
     public CompanyRepresentation activate(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (!company.isActive()) {
             company.setActive(true);
@@ -237,7 +258,7 @@ public class CompanyResource {
     @Transactional
     public List<SeriesRepresentation> series(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_COMPANY);
+        access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         List<SeriesModel> series = seriesProvider.getSeries(company.getId(), company.getSunatEnv());
         return series.stream().map(modelToRepresentation::toRepresentation).toList();
@@ -253,8 +274,8 @@ public class CompanyResource {
     public Response createSeries(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @HeaderParam("Idempotency-Key") String idempotencyKey, @Valid CreateSeriesRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        return idempotency.create(domainId, Permission.CHANGE_COMPANY, idempotencyKey, idempotency.hash("series", companyId, request), () -> {
-            DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        return idempotency.create(domainId, idempotencyKey, idempotency.hash("series", companyId, request), () -> {
+            DomainScope scope = access.enter(domainId);
             CompanyModel company = companyManager.getCompany(companyId);
             SeriesModel series = seriesProvider.newSeries(Ids.newId());
             series.setDomainId(domainId);
@@ -293,7 +314,7 @@ public class CompanyResource {
     public SeriesRepresentation updateSeries(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @PathParam("seriesId") UUID seriesId, @Valid UpdateSeriesRepresentation request) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        DomainScope scope = access.enter(domainId);
         companyManager.getCompany(companyId);
         if (!seriesProvider.seriesExists(companyId, seriesId)) {
             throw ApiException.notFound();

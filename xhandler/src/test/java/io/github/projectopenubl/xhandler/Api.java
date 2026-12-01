@@ -45,7 +45,13 @@ public final class Api {
                 .then().statusCode(200).extract().path("results");
         domains.forEach(d -> NAMES.put(UUID.fromString(d.get("id")), d.get("name")));
         if (!domains.isEmpty()) {
-            return UUID.fromString(domains.get(0).get("id"));
+            UUID first = UUID.fromString(domains.get(0).get("id"));
+            // A domain the user created with a plain POST holds only pulp's creation-hook role
+            // (domain_owner on the Domain object): give the domain-level roles once per run
+            if (WORKING.add(user + "@" + first)) {
+                assignRoles(user, first, INSIDE_OWNER);
+            }
+            return first;
         }
         return createDomain(user, "Dominio de " + user);
     }
@@ -58,7 +64,44 @@ public final class Api {
                 .then().statusCode(201).extract().path("id");
         UUID domainId = UUID.fromString(id);
         NAMES.put(domainId, name);
+        // pulp's creation hook makes the creator domain_owner of the Domain object only; working inside
+        // it takes domain-level roles, which an administrator gives (as before, an owner works there)
+        assignRoles(user, domainId, INSIDE_OWNER);
         return domainId;
+    }
+
+    private static final java.util.Set<String> WORKING = ConcurrentHashMap.newKeySet();
+
+    /** What the old domain-wide roles became (pulp's per-model roles on the domain, V10__pulp_rbac.sql). */
+    public static final List<String> INSIDE_OWNER = List.of("company_creator", "company_owner", "document_owner", "draft_owner", "report_owner",
+            "reception_owner", "sire_owner", "catalog_owner", "webhook_owner", "senderdomain_owner", "emailsuppression_owner",
+            "notification_owner", "task_owner");
+    static final List<String> INSIDE_OPERATOR = List.of("document_owner", "draft_owner", "report_owner", "reception_owner", "sire_owner",
+            "catalog_owner", "task_owner", "company_viewer", "webhook_viewer", "senderdomain_viewer", "emailsuppression_viewer",
+            "notification_viewer");
+    static final List<String> INSIDE_VIEWER = List.of("company_viewer", "document_viewer", "draft_viewer", "report_viewer",
+            "reception_viewer", "sire_viewer", "catalog_viewer", "webhook_viewer", "senderdomain_viewer", "emailsuppression_viewer",
+            "notification_viewer", "task_viewer");
+
+    /** olga (a platform administrator, pulp's superuser) gives {@code roles} to {@code user} on the domain (domain-level). */
+    public static void assignRoles(String user, UUID domainId, List<String> roles) {
+        String id = userId(user);
+        for (String role : roles) {
+            assign(id, Map.of("role", "xhandler." + role, "domain", "/xhandler/default/api/v1/domains/" + nameOf(domainId) + "/"));
+        }
+    }
+
+    /** olga gives {@code role} to {@code user} on the Domain object itself (object-level). */
+    public static void assignOnDomain(String user, UUID domainId, String role) {
+        assign(userId(user), Map.of("role", role, "content_object", "/xhandler/default/api/v1/domains/" + nameOf(domainId) + "/"));
+    }
+
+    private static void assign(String userId, Map<String, String> body) {
+        int status = as("olga").body(body).post("/xhandler/default/api/v1/users/" + userId + "/roles").then().extract().statusCode();
+        // 400: assigned by an earlier run (the database outlives runs)
+        if (status != 201 && status != 400) {
+            throw new IllegalStateException("couldn't assign " + body + ": " + status);
+        }
     }
 
     private static final java.util.Set<String> CREATORS = ConcurrentHashMap.newKeySet();
@@ -73,7 +116,7 @@ public final class Api {
         }
         int status = as("olga").body(Map.of("role", "xhandler.domain_creator")).post("/xhandler/default/api/v1/users/" + userId(user) + "/roles")
                 .then().extract().statusCode();
-        if (status != 201 && status != 409) {
+        if (status != 201 && status != 400) {
             throw new IllegalStateException("couldn't make " + user + " a domain creator: " + status);
         }
         CREATORS.add(user);
@@ -145,11 +188,32 @@ public final class Api {
         return as(user).get("/xhandler/default/api/v1/me").then().statusCode(200).extract().path("id");
     }
 
-    /** {@code owner} gives {@code role} on the domain to {@code user}, mirroring the user first. */
+    /**
+     * Gives {@code user} what one of the old domain roles meant ({@code xhandler.domain_owner},
+     * {@code _admin}, {@code _operator}, {@code _viewer}), as V10__pulp_rbac.sql maps them: a role on
+     * the Domain object plus per-model roles on the domain; any other role is assigned on the domain.
+     * olga assigns (pulp's role assignments are superuser-only); {@code owner} is kept for the callers.
+     */
     public static void grant(String owner, UUID domainId, String role, String user) {
-        userId(user);
-        as(owner).body(Map.of("role", role, "users", List.of(user))).post("/xhandler/default/api/v1/domains/" + nameOf(domainId) + "/roles/add")
-                .then().statusCode(200);
+        switch (role) {
+            case "xhandler.domain_owner" -> {
+                assignOnDomain(user, domainId, "xhandler.domain_owner");
+                assignRoles(user, domainId, INSIDE_OWNER);
+            }
+            case "xhandler.domain_admin" -> {
+                assignOnDomain(user, domainId, "xhandler.domain_viewer");
+                assignRoles(user, domainId, INSIDE_OWNER);
+            }
+            case "xhandler.domain_operator" -> {
+                assignOnDomain(user, domainId, "xhandler.domain_viewer");
+                assignRoles(user, domainId, INSIDE_OPERATOR);
+            }
+            case "xhandler.domain_viewer" -> {
+                assignOnDomain(user, domainId, "xhandler.domain_viewer");
+                assignRoles(user, domainId, INSIDE_VIEWER);
+            }
+            default -> assign(userId(user), Map.of("role", role, "domain", "/xhandler/default/api/v1/domains/" + nameOf(domainId) + "/"));
+        }
     }
 
     /** A name no other run uses (the database outlives test runs). */

@@ -118,7 +118,8 @@ class TaxComplianceTest {
 
         // Purchases come from receptions (none yet) and another domain sees nothing
         assertEquals(0, report("purchases", "csv").get("rows"));
-        as("bob").get(base + "/reports").then().statusCode(404);
+        // pulp: a known domain without permission is 403
+        as("bob").get(base + "/reports").then().statusCode(403);
 
         // Listed a page at a time, the most recent first
         List<String> first = as("alice").get(base + "/reports?limit=2").then().statusCode(200)

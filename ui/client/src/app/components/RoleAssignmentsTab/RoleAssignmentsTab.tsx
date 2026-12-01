@@ -37,6 +37,7 @@ import type { DataViewTh } from "@app/utils/dataViewTypes";
 import { toPageParams } from "@app/utils/listState";
 
 import { AddRoleAssignmentModal } from "./AddRoleAssignmentModal";
+import { domainHref, hrefName } from "./domainOptions";
 import { ROLE_ASSIGNMENTS_STATE } from "./roleAssignmentsState";
 
 interface IRoleAssignmentsTabProps {
@@ -111,7 +112,7 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
     params: {
       ...toPageParams(pagination),
       role: debouncedRol || undefined,
-      domain: debouncedDominio || undefined,
+      domain: debouncedDominio ? domainHref(debouncedDominio) : undefined,
     },
   });
   const assignments = data?.results ?? [];
@@ -120,13 +121,13 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
     { cell: "Rol", props: { width: 25 } },
     { cell: "Descripción", props: { width: 30 } },
     { cell: "Permisos", props: { width: 10 } },
-    { cell: "Dominio", props: { width: 20 } },
+    { cell: "Dónde", props: { width: 20 } },
     { cell: "Asignado", props: { width: 15 } },
     { cell: "", props: { screenReaderText: "Acciones" } },
   ];
 
   const rows: DataViewTr[] = assignments.map((assignment) => ({
-    id: assignment.id,
+    id: assignment.xh_href,
     row: [
       { cell: assignment.role, props: { modifier: "truncate" as const } },
       {
@@ -135,16 +136,10 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
       },
       { cell: String(assignment.permissions.length) },
       {
-        cell: assignment.domain ? (
-          <Link to="/dominios/$domain" params={{ domain: assignment.domain }}>
-            {assignment.domain}
-          </Link>
-        ) : (
-          "Global"
-        ),
+        cell: <AssignmentPlace assignment={assignment} />,
         props: { modifier: "truncate" as const },
       },
-      { cell: dayjs(assignment.created_at).format(RENDER_DATE_FORMAT) },
+      { cell: dayjs(assignment.xh_created).format(RENDER_DATE_FORMAT) },
       {
         cell: (
           <ActionsColumn
@@ -252,9 +247,7 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
         isOpen={removeTarget !== null}
         title="¿Quitar el rol?"
         body={`${name} dejará de tener el rol ${removeTarget?.role ?? ""} ${
-          removeTarget?.domain
-            ? `en el dominio ${removeTarget.domain}`
-            : "global"
+          removeTarget ? placeText(removeTarget) : ""
         }.`}
         confirmLabel="Quitar"
         isConfirming={removeAssignment.isPending}
@@ -267,6 +260,43 @@ export const RoleAssignmentsTab: React.FC<IRoleAssignmentsTabProps> = ({
         }
         onCancel={() => setRemoveTarget(null)}
       />
+    </>
+  );
+};
+
+/** Where an assignment applies, in words (pulp's three scopes). */
+const placeText = (assignment: RoleAssignmentView): string => {
+  if (assignment.domain) {
+    return `sobre los objetos del dominio ${hrefName(assignment.domain)}`;
+  }
+  if (assignment.content_object_prn?.startsWith("prn:xhandler.domain:")) {
+    return `sobre el dominio ${hrefName(assignment.content_object ?? "")}`;
+  }
+  if (assignment.content_object_prn) {
+    return `sobre ${assignment.content_object_prn}`;
+  }
+  return "global";
+};
+
+interface IAssignmentPlaceProps {
+  assignment: RoleAssignmentView;
+}
+
+const AssignmentPlace: React.FC<IAssignmentPlaceProps> = ({ assignment }) => {
+  const domainName = assignment.domain
+    ? hrefName(assignment.domain)
+    : assignment.content_object_prn?.startsWith("prn:xhandler.domain:")
+      ? hrefName(assignment.content_object ?? "")
+      : undefined;
+  if (!domainName) {
+    return <>{assignment.content_object_prn ?? "Global"}</>;
+  }
+  return (
+    <>
+      {assignment.domain ? "Objetos de " : "Dominio "}
+      <Link to="/dominios/$domain" params={{ domain: domainName }}>
+        {domainName}
+      </Link>
     </>
   );
 };

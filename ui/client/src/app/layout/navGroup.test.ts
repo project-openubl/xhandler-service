@@ -6,7 +6,6 @@ describe("navGroupOf", () => {
   it("groups a domain's pages as Pulp does", () => {
     expect(navGroupOf("/dominios")).toBe("sistema");
     expect(navGroupOf("/dominios/bodega/configuracion")).toBe("sistema");
-    expect(navGroupOf("/dominios/bodega/acceso")).toBe("sistema");
     expect(navGroupOf("/dominios/bodega/empresas")).toBe("comprobantes");
     expect(navGroupOf("/dominios/bodega/empresas/c1/sire")).toBe(
       "comprobantes",

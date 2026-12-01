@@ -2,7 +2,7 @@ package io.github.projectopenubl.xhandler.resources;
 
 import io.github.projectopenubl.xhandler.jobs.JobStore;
 import io.github.projectopenubl.xhandler.jobs.Jobs;
-import io.github.projectopenubl.xhandler.security.CurrentActor;
+import io.github.projectopenubl.xhandler.security.Rbac;
 import io.github.projectopenubl.xhandler.jobs.handlers.TaskPurge;
 import io.github.projectopenubl.xhandler.models.JobModel;
 import io.github.projectopenubl.xhandler.models.JobProvider;
@@ -50,13 +50,10 @@ public class TaskResource {
     private final Jobs jobs;
     private final JobProvider jobProvider;
     private final ModelToRepresentation modelToRepresentation;
-    private final JobStore jobStore;
-    private final CurrentActor currentActor;
+    private final Rbac rbac;
 
-    public TaskResource(DomainAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation, JobStore jobStore,
-            CurrentActor currentActor) {
-        this.jobStore = jobStore;
-        this.currentActor = currentActor;
+    public TaskResource(DomainAccess access, Jobs jobs, JobProvider jobProvider, ModelToRepresentation modelToRepresentation, Rbac rbac) {
+        this.rbac = rbac;
         this.access = access;
         this.jobs = jobs;
         this.jobProvider = jobProvider;
@@ -105,10 +102,19 @@ public class TaskResource {
             @QueryParam("ordering") String ordering,
             @QueryParam("limit") Integer limit,
             @QueryParam("offset") Integer offset) {
-        access.enter(domain, Permission.VIEW_TASK);
+        DomainScope scope = access.enter(domain);
         List<UUID> ids = new ArrayList<>(uuids("xh_id__in", idIn));
         for (String prn : csv(prnIn)) {
             ids.add(taskIdOfPrn(prn));
+        }
+        // pulp's queryset scoping: every task with view_task on the model or the domain, else those
+        // with it on the object
+        Rbac.Scope visible = rbac.scope(Permission.VIEW_TASK, scope.domainId());
+        if (!visible.all()) {
+            ids = ids.isEmpty() ? new ArrayList<>(visible.ids()) : new ArrayList<>(ids.stream().filter(visible.ids()::contains).toList());
+            if (ids.isEmpty()) {
+                return PageRepresentation.of(List.of(), 0, PageRepresentation.limit(limit), PageRepresentation.offset(offset));
+            }
         }
         List<TaskFilter.Bound> bounds = new ArrayList<>();
         bound(bounds, "created_at", "xh_created", createdLt, createdLte, createdGt, createdGte);
@@ -132,8 +138,12 @@ public class TaskResource {
     @Path("/{taskId}")
     @Transactional
     public TaskRepresentation get(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId) {
-        enterTask(domain, taskId, Permission.VIEW_TASK);
-        return view(domain, task(taskId));
+        DomainScope scope = access.enter(domain);
+        JobModel task = task(taskId);
+        if (!rbac.scope(Permission.VIEW_TASK, scope.domainId()).allows(taskId)) {
+            throw ApiException.notFound();
+        }
+        return view(domain, task);
     }
 
     /** pulpcore's task cancel: only {@code {"state": "canceled"}}; 200 once canceling or canceled, else 409 with the task. */
@@ -146,7 +156,7 @@ public class TaskResource {
     @Path("/{taskId}")
     @Transactional
     public Response cancel(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId, TaskCancelRequest request) {
-        enterTask(domain, taskId, Permission.CHANGE_TASK);
+        access.enter(domain);
         if (request == null || !"canceled".equals(request.state())) {
             throw ApiException.field("state", "El único estado que se puede asignar es 'canceled'.");
         }
@@ -169,7 +179,7 @@ public class TaskResource {
     @Path("/{taskId}")
     @Transactional
     public Response delete(@PathParam("domain") String domain, @PathParam("taskId") UUID taskId) {
-        access.enter(domain, Permission.DELETE_TASK);
+        access.enter(domain);
         JobModel task = task(taskId);
         if (!FINAL_STATES.contains(task.getState())) {
             return Response.status(409).build();
@@ -186,7 +196,7 @@ public class TaskResource {
     @Path("/purge")
     @Transactional
     public Response purge(@PathParam("domain") String domain, TaskPurgeRequest request) {
-        DomainScope scope = access.enter(domain, Permission.DELETE_TASK);
+        DomainScope scope = access.enter(domain);
         Instant before = request == null || request.finishedBefore() == null ? Instant.now().minusSeconds(30L * 24 * 3600)
                 : instant("finished_before", request.finishedBefore());
         List<String> states = request == null || request.states() == null || request.states().isEmpty()
@@ -209,24 +219,6 @@ public class TaskResource {
     public record TaskCancelRequest(String state) {}
 
     public record TaskPurgeRequest(String finishedBefore, List<String> states) {}
-
-    /**
-     * Enters the domain to act on one task: with {@code permission} there, or as the task's
-     * dispatcher (pulp's task_user_dispatcher role: whoever dispatched a task may see and cancel it,
-     * e.g. a domain deletion that runs in the default domain).
-     */
-    private void enterTask(String domain, UUID taskId, Permission permission) {
-        try {
-            access.enter(domain, permission);
-        } catch (ApiException e) {
-            UUID user = currentActor.get().userId();
-            UUID domainId = access.idOf(domain);
-            if (user == null || jobStore.dispatchedTaskDomain(taskId, user).filter(domainId::equals).isEmpty()) {
-                throw e;
-            }
-            access.enterAsPlatform(domainId);
-        }
-    }
 
     private TaskRepresentation view(String domain, JobModel task) {
         return modelToRepresentation.toRepresentation(task, domain,

@@ -72,8 +72,8 @@ export const EmailSuppressionTable: React.FC = () => {
     {
       title: "Quitar de la lista",
       onClick: () => setRemoveTarget(suppression),
-      isAriaDisabled: !can("xhandler.change_email_suppression"),
-      tooltipProps: disabledProps("xhandler.change_email_suppression")
+      isAriaDisabled: !can("xhandler.change_emailsuppression"),
+      tooltipProps: disabledProps("xhandler.change_emailsuppression")
         .tooltipProps,
     },
   ];

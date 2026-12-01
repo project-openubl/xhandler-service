@@ -100,7 +100,7 @@ public class CompanyEnvironmentResource {
     public CompanyRepresentation settings(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid SettingsRepresentation settings) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (settings.nombreComercial() != null) {
             company.setNombreComercial(settings.nombreComercial().strip());
@@ -146,7 +146,7 @@ public class CompanyEnvironmentResource {
     @Transactional
     public CompanyRepresentation logo(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId, byte[] image) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         company.setLogoRef(files.put(company.getDomainId(), LogoManager.normalize(image)).key());
         auditor.record(scope, "company.logo_changed", "company", companyId);
@@ -162,7 +162,7 @@ public class CompanyEnvironmentResource {
     public CompanyRepresentation environment(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId,
             @Valid EnvironmentChangeRepresentation change) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+        DomainScope scope = access.enter(domainId);
         CompanyModel company = companyProvider.getCompanyForUpdate(companyId).orElse(null);
         if (company == null || company.getDeletedAt() != null) {
             throw ApiException.notFound();
@@ -222,7 +222,7 @@ public class CompanyEnvironmentResource {
         UUID domainId = access.idOf(domainName);
         record Check(String ruc, EngineModels.Credentials credentials) {}
         Check check = QuarkusTransaction.requiringNew().call(() -> {
-            DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+            DomainScope scope = access.enter(domainId);
             CompanyModel company = companyManager.getCompany(companyId);
             // Not a password-guessing oracle against SUNAT: failures per RUC, across domains
             if (companyProvider.countRecentFailedVerifications(company.getRuc()) >= MAX_FAILURES_PER_HOUR) {
@@ -245,7 +245,7 @@ public class CompanyEnvironmentResource {
         }
         if (answer.code() != null && SOL_ERRORS.contains(answer.code())) {
             QuarkusTransaction.requiringNew().run(() -> {
-                DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+                DomainScope scope = access.enter(domainId);
                 companyProvider.recordFailedVerification(check.ruc());
                 auditor.record(scope, "company.ruc_verification_failed", "company", companyId, Map.of("ruc", check.ruc(), "code", answer.code()));
             });
@@ -255,7 +255,7 @@ public class CompanyEnvironmentResource {
             throw new ApiException(503, "sunat_unavailable", "SUNAT no respondió. Intente nuevamente.");
         }
         return QuarkusTransaction.requiringNew().call(() -> {
-            DomainScope scope = access.enter(domainId, Permission.CHANGE_COMPANY);
+            DomainScope scope = access.enter(domainId);
             CompanyModel company = companyManager.getCompanyForUpdate(companyId);
             if (company.getRucVerifiedAt() == null) {
                 company.setRucVerifiedAt(Instant.now());

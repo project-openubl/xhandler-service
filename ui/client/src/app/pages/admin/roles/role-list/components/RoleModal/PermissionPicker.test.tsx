@@ -9,37 +9,39 @@ const PERMISSIONS: PermissionView[] = [
   {
     codename: "xhandler.emit_document",
     description: "Emitir comprobantes.",
-    scope: "domain",
+    content_type: "company",
   },
   {
     codename: "xhandler.view_company",
     description: "Ver empresas.",
-    scope: "domain",
+    content_type: "company",
   },
   {
-    codename: "xhandler.view_user",
+    codename: "xhandler.view_group",
     description: "Ver usuarios.",
-    scope: "global",
+    content_type: "group",
   },
 ];
 
 describe("PermissionPicker", () => {
-  it("groups the catalog by scope and counts the chosen ones", async () => {
+  it("groups the catalog by model and counts the chosen ones", async () => {
     const screen = await render(
       <PermissionPicker
         id="p"
         permissions={PERMISSIONS}
-        value={["xhandler.view_user"]}
+        value={["xhandler.view_group"]}
         onChange={vi.fn()}
       />,
     );
-    await expect.element(screen.getByText("En un dominio")).toBeVisible();
     await expect
-      .element(screen.getByText("Globales (usuarios, grupos y roles)"))
+      .element(screen.getByRole("heading", { name: "Empresas" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("heading", { name: "Grupos" }))
       .toBeVisible();
     await expect.element(screen.getByText("1 permiso elegido")).toBeVisible();
     await expect
-      .element(screen.getByRole("checkbox", { name: "xhandler.view_user" }))
+      .element(screen.getByRole("checkbox", { name: "xhandler.view_group" }))
       .toBeChecked();
   });
 

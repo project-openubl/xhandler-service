@@ -88,8 +88,8 @@ export const SenderDomainTable: React.FC = () => {
     {
       title: "Verificar",
       onClick: () => verify.mutate(senderDomain),
-      isAriaDisabled: !can("xhandler.change_sender_domain"),
-      tooltipProps: disabledProps("xhandler.change_sender_domain").tooltipProps,
+      isAriaDisabled: !can("xhandler.change_senderdomain"),
+      tooltipProps: disabledProps("xhandler.change_senderdomain").tooltipProps,
     },
   ];
 
@@ -172,7 +172,7 @@ export const SenderDomainTable: React.FC = () => {
               <GatedButton
                 variant="primary"
                 onClick={() => setIsAddOpen(true)}
-                {...disabledProps("xhandler.change_sender_domain")}
+                {...disabledProps("xhandler.change_senderdomain")}
               >
                 Nuevo dominio de correo
               </GatedButton>

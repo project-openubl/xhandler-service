@@ -21,16 +21,17 @@ const mockMe = (
   } as unknown as ReturnType<typeof useMeQuery>);
 
 describe("hasGlobalPermission", () => {
-  it("grants a held permission, and every one to a platform admin", () => {
+  it("grants a held model permission, superuser-only actions to the superuser, and every one to it", () => {
     const viewer = {
       is_platform_admin: false,
-      permissions: ["xhandler.view_user"],
+      permissions: ["xhandler.view_group", "xhandler.view_user"],
     };
     expect(
-      hasGlobalPermission({ me: viewer, permission: "xhandler.view_user" }),
+      hasGlobalPermission({ me: viewer, permission: "xhandler.view_group" }),
     ).toBe(true);
+    // pulpcore's users endpoints have no policy: superuser only, whatever the user holds
     expect(
-      hasGlobalPermission({ me: viewer, permission: "xhandler.change_user" }),
+      hasGlobalPermission({ me: viewer, permission: "xhandler.view_user" }),
     ).toBe(false);
     expect(
       hasGlobalPermission({
@@ -42,8 +43,8 @@ describe("hasGlobalPermission", () => {
 });
 
 describe("useGlobalPermissions", () => {
-  it("opens Administración with any view permission", async () => {
-    mockMe({ is_platform_admin: false, permissions: ["xhandler.view_role"] });
+  it("opens Administración with a group permission", async () => {
+    mockMe({ is_platform_admin: false, permissions: ["xhandler.view_group"] });
     const { result } = await renderHook(() => useGlobalPermissions());
     expect(result.current.canAdminister).toBe(true);
     expect(result.current.disabledProps("xhandler.add_role")).toEqual({

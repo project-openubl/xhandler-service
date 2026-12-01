@@ -53,15 +53,18 @@ design is `docs/DESIGN.md` §12; behaviour notes are in
 ## Permissions
 
 xhandler follows pulpcore's RBAC ([ADR 0017](../../../docs/adr/0017-users-groups-roles.md)):
-roles are sets of `xhandler.*` permissions assigned to users and groups, on a domain or globally.
+roles are sets of `xhandler.*` permissions assigned to users and groups globally, on a domain (its
+objects) or on one object, and each endpoint's access policy decides.
 
-- Gate a domain action with the permission its endpoint requires (the `Permission` in its
-  `access.enter(domainId, Permission.X)`, or the operation's summary):
-  `useDomainPermissions().can("xhandler.emit_document")` / `disabledProps(…)`, read from the
-  domain's `permissions` in `GET /domains`. Never infer access from a role's name.
-- Gate an identity and access action (users, groups, roles, their assignments) with
-  `useGlobalPermissions()` (`GET /me`; a platform admin holds every such permission); its pages
-  sit behind `IamGate`. Codenames and their tooltip wording live in `utils/permissions.ts`.
+- Gate a domain action with the permission its endpoint's access policy requires (the
+  condition in `DefaultAccessPolicies`, or the operation's summary):
+  `useDomainPermissions().can("xhandler.emit_document")` / `disabledProps(…)`, read from
+  `GET /domains/{name}/my_permissions`. A list spanning domains gates each row with that domain's
+  `my_permissions`. Never infer access from a role's name.
+- Gate a platform action with `useGlobalPermissions()` (`GET /me`: the global permissions, and
+  `is_platform_admin`, the superuser, who may do anything). Users, roles and role assignments are
+  superuser-only (`SUPERUSER_ONLY`); their pages sit behind `IamGate`. Codenames and their tooltip
+  wording live in `utils/permissions.ts`.
 - A page whose list needs a permission the user lacks shows the unauthorized state instead of
   calling it.
 - Batches (several roles, several groups) are one call per item through `settleBatch`, toasted

@@ -5,16 +5,22 @@ import {
   GLOBAL_PERMISSION_ACTIONS,
   type GlobalPermission,
   type IGateProps,
+  SUPERUSER_ONLY,
 } from "@app/utils/permissions";
 
-/** Whether `me` holds a global permission: a platform admin holds them all (`IamAccess#has`). */
+/**
+ * Whether `me` may: the superuser (`platform-admin`) may do anything; the superuser-only actions
+ * need it; the others need the model-level permission (pulpcore's global role).
+ */
 export const hasGlobalPermission = ({
   me,
   permission,
 }: {
   me: { is_platform_admin: boolean; permissions: readonly string[] };
   permission: GlobalPermission;
-}): boolean => me.is_platform_admin || me.permissions.includes(permission);
+}): boolean =>
+  me.is_platform_admin ||
+  (!SUPERUSER_ONLY.has(permission) && me.permissions.includes(permission));
 
 /**
  * The user's platform-wide identity and access permissions, from `GET /me` (ADR 0004, 0017).

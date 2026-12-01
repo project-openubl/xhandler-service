@@ -20,7 +20,7 @@ import prettier from "prettier";
 
 const E2E_ROOT = path.resolve(fileURLToPath(import.meta.url), "..", "..");
 const SPEC_DIR = path.join(E2E_ROOT, "specs");
-const SPEC_FILES = ["users.md", "groups.md", "roles.md", "domain-access.md"];
+const SPEC_FILES = ["users.md", "groups.md", "roles.md"];
 // Scan the whole test tree: transform() only acts on tests carrying an @<ID> tag or an
 // ID-prefixed title, so untagged specs elsewhere are left untouched.
 const TESTS_DIR = path.join(E2E_ROOT, "tests");

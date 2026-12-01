@@ -23,31 +23,14 @@ public class JpaRoleAssignmentProvider implements RoleAssignmentProvider {
     // The domain is named through a SECURITY DEFINER function: domains are behind row-level security
     private static String select(Principal p) {
         return "SELECT a.id, a." + p.column + ", r.id, r.name, r.description, a.domain_id,"
-                + " CASE WHEN a.domain_id IS NULL THEN NULL ELSE xhandler.domain_name(a.domain_id) END, a.created_at"
+                + " CASE WHEN a.domain_id IS NULL THEN NULL ELSE xhandler.domain_name(a.domain_id) END, a.content_type, a.object_id, a.created_at"
                 + " FROM xhandler." + p.table + " a JOIN xhandler.role r ON r.id = a.role_id ";
     }
 
     @Override
-    public List<RoleAssignmentModel> getAssignments(Principal p, UUID principalId, String role, String domainName, int offset, int limit) {
-        return all(em.createNativeQuery(select(p) + "WHERE a." + p.column + " = :p"
-                        + " AND (CAST(:r AS text) IS NULL OR r.name ILIKE '%' || CAST(:r AS text) || '%')"
-                        + " AND (CAST(:d AS text) IS NULL"
-                        + "      OR (CAST(:d AS text) = '' AND a.domain_id IS NULL)"
-                        + "      OR (a.domain_id IS NOT NULL AND xhandler.domain_name(a.domain_id) = CAST(:d AS text)))"
-                        + " ORDER BY a.created_at, a.id LIMIT :limit OFFSET :offset")
-                .setParameter("p", principalId).setParameter("r", JpaUserProvider.blankToNull(role)).setParameter("d", domainName)
-                .setParameter("limit", limit).setParameter("offset", offset).getResultList());
-    }
-
-    @Override
-    public long countAssignments(Principal p, UUID principalId, String role, String domainName) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM (" + select(p) + "WHERE a." + p.column + " = :p"
-                        + " AND (CAST(:r AS text) IS NULL OR r.name ILIKE '%' || CAST(:r AS text) || '%')"
-                        + " AND (CAST(:d AS text) IS NULL"
-                        + "      OR (CAST(:d AS text) = '' AND a.domain_id IS NULL)"
-                        + "      OR (a.domain_id IS NOT NULL AND xhandler.domain_name(a.domain_id) = CAST(:d AS text)))) q")
-                .setParameter("p", principalId).setParameter("r", JpaUserProvider.blankToNull(role)).setParameter("d", domainName)
-                .getSingleResult()).longValue();
+    public List<RoleAssignmentModel> getAssignments(Principal p, UUID principalId) {
+        return all(em.createNativeQuery(select(p) + "WHERE a." + p.column + " = :p ORDER BY a.created_at, a.id")
+                .setParameter("p", principalId).getResultList());
     }
 
     @Override
@@ -57,19 +40,11 @@ public class JpaRoleAssignmentProvider implements RoleAssignmentProvider {
     }
 
     @Override
-    public Optional<RoleAssignmentModel> findAssignment(Principal p, UUID principalId, UUID roleId, UUID domainId) {
-        return all(em.createNativeQuery(select(p) + "WHERE a." + p.column + " = :p AND a.role_id = :r"
-                        + " AND a.domain_id IS NOT DISTINCT FROM CAST(:d AS uuid)")
-                .setParameter("p", principalId).setParameter("r", roleId).setParameter("d", domainId).getResultList())
-                .stream().findFirst();
-    }
-
-    @Override
-    public boolean addAssignment(Principal p, UUID id, UUID principalId, UUID roleId, UUID domainId) {
-        return em.createNativeStatement("INSERT INTO xhandler." + p.table + " (id, " + p.column + ", role_id, domain_id)"
-                        + " VALUES (:id, :p, :r, CAST(:d AS uuid)) ON CONFLICT DO NOTHING")
+    public boolean addAssignment(Principal p, UUID id, UUID principalId, UUID roleId, UUID domainId, String contentType, String objectId) {
+        return em.createNativeStatement("INSERT INTO xhandler." + p.table + " (id, " + p.column + ", role_id, domain_id, content_type, object_id)"
+                        + " VALUES (:id, :p, :r, CAST(:d AS uuid), CAST(:t AS text), CAST(:o AS text)) ON CONFLICT DO NOTHING")
                 .setParameter("id", id).setParameter("p", principalId).setParameter("r", roleId).setParameter("d", domainId)
-                .execute() == 1;
+                .setParameter("t", contentType).setParameter("o", objectId).execute() == 1;
     }
 
     @Override
@@ -78,49 +53,32 @@ public class JpaRoleAssignmentProvider implements RoleAssignmentProvider {
     }
 
     @Override
-    public List<DomainAssignment> getDomainAssignments(UUID domainId) {
+    public Optional<String> getObjectDomainName(String contentType, UUID objectId) {
+        return Optional.ofNullable((String) em.createNativeQuery("SELECT xhandler.object_domain_name(:t, :o)")
+                .setParameter("t", contentType).setParameter("o", objectId).getSingleResult());
+    }
+
+    @Override
+    public List<Grant> getGrants(UUID userId) {
         @SuppressWarnings("unchecked")
         List<Object[]> rows = em.createNativeQuery("""
-                        SELECT r.name, r.description, 'USER', u.id, u.username FROM xhandler.user_role a
-                        JOIN xhandler.role r ON r.id = a.role_id JOIN xhandler.app_user u ON u.id = a.user_id
-                        WHERE a.domain_id = :d
-                        UNION ALL
-                        SELECT r.name, r.description, 'GROUP', g.id, g.name FROM xhandler.group_role a
-                        JOIN xhandler.role r ON r.id = a.role_id JOIN xhandler.app_group g ON g.id = a.group_id
-                        WHERE a.domain_id = :d
-                        ORDER BY 1, 3 DESC, 5""")
-                .setParameter("d", domainId).getResultList();
-        return rows.stream()
-                .map(r -> new DomainAssignment((String) r[0], (String) r[1], Principal.valueOf((String) r[2]), (UUID) r[3], (String) r[4]))
-                .toList();
-    }
-
-    @Override
-    public long countUserAssignments(UUID roleId, UUID domainId) {
-        return ((Number) em.createNativeQuery("SELECT count(*) FROM xhandler.user_role WHERE role_id = :r AND domain_id = :d")
-                .setParameter("r", roleId).setParameter("d", domainId).getSingleResult()).longValue();
-    }
-
-    @Override
-    public List<String> getGlobalPermissions(UUID userId) {
-        @SuppressWarnings("unchecked")
-        List<String> rows = em.createNativeQuery("""
-                        SELECT DISTINCT rp.codename FROM xhandler.app_user u
-                        JOIN (SELECT ur.role_id FROM xhandler.user_role ur WHERE ur.user_id = :u AND ur.domain_id IS NULL
+                        SELECT rp.codename, p.content_type, a.domain_id, a.content_type, a.object_id FROM xhandler.app_user u
+                        JOIN (SELECT ur.role_id, ur.domain_id, ur.content_type, ur.object_id FROM xhandler.user_role ur WHERE ur.user_id = :u
                               UNION ALL
-                              SELECT gr.role_id FROM xhandler.group_role gr JOIN xhandler.group_user gu ON gu.group_id = gr.group_id
-                              WHERE gu.user_id = :u AND gr.domain_id IS NULL) a ON true
+                              SELECT gr.role_id, gr.domain_id, gr.content_type, gr.object_id FROM xhandler.group_role gr
+                              JOIN xhandler.group_user gu ON gu.group_id = gr.group_id WHERE gu.user_id = :u) a ON true
                         JOIN xhandler.role_permission rp ON rp.role_id = a.role_id
-                        WHERE u.id = :u AND u.is_active ORDER BY rp.codename""")
+                        JOIN xhandler.permission p ON p.codename = rp.codename
+                        WHERE u.id = :u AND u.is_active""")
                 .setParameter("u", userId).getResultList();
-        return rows;
+        return rows.stream().map(r -> new Grant((String) r[0], (String) r[1], (UUID) r[2], (String) r[3], (String) r[4])).toList();
     }
 
     @SuppressWarnings("unchecked")
     private static List<RoleAssignmentModel> all(List<?> rows) {
         return ((List<Object[]>) rows).stream()
                 .map(r -> new RoleAssignmentModel((UUID) r[0], (UUID) r[1], (UUID) r[2], (String) r[3], (String) r[4], (UUID) r[5],
-                        (String) r[6], Times.toInstant(r[7])))
+                        (String) r[6], (String) r[7], (String) r[8], Times.toInstant(r[9])))
                 .toList();
     }
 }

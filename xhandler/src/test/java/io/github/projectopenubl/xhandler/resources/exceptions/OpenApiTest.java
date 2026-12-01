@@ -136,7 +136,6 @@ class OpenApiTest {
                 Map.entry("updateNotificationSettings", "NotificationSettings"),
                 Map.entry("updateUser", "UserView"),
                 Map.entry("updateRole", "RoleView"),
-                Map.entry("addDomainRole", "DomainRoleView"),
                 Map.entry("updateSeries", "SeriesView"));
         expected.forEach((id, schema) -> assertEquals("#/components/schemas/" + schema,
                 operation(id).at("/responses/200/content/application~1json/schema/$ref").asString(), id));

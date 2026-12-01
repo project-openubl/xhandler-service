@@ -71,7 +71,7 @@ public class CertificateResource {
             @RestForm("file") FileUpload file,
             @RestForm("password") String password) {
         UUID domainId = access.idOf(domainName);
-        DomainScope scope = access.enter(domainId, Permission.CHANGE_CERTIFICATE);
+        DomainScope scope = access.enter(domainId);
         // Serializes concurrent uploads for the same company
         CompanyModel company = companyManager.getCompanyForUpdate(companyId);
         if (file == null || password == null) {
@@ -143,7 +143,7 @@ public class CertificateResource {
     @Transactional
     public CertificateRepresentation get(@PathParam("domain") String domainName, @PathParam("companyId") UUID companyId) {
         UUID domainId = access.idOf(domainName);
-        access.enter(domainId, Permission.VIEW_COMPANY);
+        access.enter(domainId);
         CompanyModel company = companyManager.getCompany(companyId);
         return signingKeyProvider.getActiveSigningKey(company.getId()).map(k -> modelToRepresentation.toRepresentation(k, company)).orElseThrow(ApiException::notFound);
     }
