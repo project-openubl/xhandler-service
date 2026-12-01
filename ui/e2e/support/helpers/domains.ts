@@ -162,14 +162,14 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
   );
   const xml = await ok(
     await page.request.get(
-      `${api}/domains/${domain}/documents/${issued.id}/files/xml`,
+      `${api}/${domain}/api/v1/documents/${issued.id}/files/xml`,
       { headers },
     ),
     "GET the issued XML",
   );
   await ok(
     await page.request.post(
-      `${api}/domains/${domain}/companies/${company.id}/receptions`,
+      `${api}/${domain}/api/v1/companies/${company.id}/receptions`,
       {
         headers,
         multipart: {
@@ -188,7 +188,7 @@ export const ensureFixtures = async (page: Page): Promise<IE2eFixtures> => {
   const webhooks = await get<unknown[]>(`/${domain}/api/v1/webhooks`);
   if (webhooks.length === 0) {
     const created = await page.request.post(
-      `${api}/domains/${domain}/webhooks`,
+      `${api}/${domain}/api/v1/webhooks`,
       {
         headers,
         data: {

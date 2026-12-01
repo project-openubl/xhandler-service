@@ -229,8 +229,8 @@ export const JobToolsCard: React.FC = () => {
       />
       <ConfirmActionModal
         isOpen={confirm === "purge"}
-        title="¿Purgar los tareas terminadas?"
-        body={`Se borran los tareas terminadas de hace más de ${(hours ?? 0).toLocaleString("es-PE")} horas, de todos los dominios. No se puede deshacer.`}
+        title="¿Purgar las tareas terminadas?"
+        body={`Se borran las tareas terminadas de hace más de ${(hours ?? 0).toLocaleString("es-PE")} horas, de todos los dominios. No se puede deshacer.`}
         confirmLabel="Purgar tareas"
         cancelLabel="Volver"
         titleIconVariant="warning"
