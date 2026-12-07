@@ -4,13 +4,13 @@ name: Auto-merge Dependabot PRs
 # checks on main (JVM Tests, Native Tests, UI Tests, Operator Tests, UI E2E Tests) pass.
 # See project-openubl/release-tools README.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened]
     branches: [main]
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
+  pull-requests: read
 
 jobs:
   auto-merge:
