@@ -36,7 +36,7 @@
     "@tanstack/react-query-devtools": "^5.61.0",
     "@tanstack/react-router": "^1.170.18",
     "@tanstack/react-router-devtools": "^1.167.0",
-    "axios": "^1.7.2",
+    "axios": "^1.22.0",
     "dayjs": "^1.11.18",
     "oidc-client-ts": "^3.5.0",
     "react": "^19.1.1",
