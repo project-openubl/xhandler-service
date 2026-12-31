@@ -81,7 +81,7 @@
     "oxlint": "^1.89.0",
     "oxlint-tsgolint": "^7.0.2005",
     "prettier": "^3.9.6",
-    "rimraf": "^6.0.1",
+    "rimraf": "^6.1.7",
     "rollup": "^4.54.0",
     "rollup-plugin-copy": "^3.5.0",
     "rulesync": "43.11.0",
